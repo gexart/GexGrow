@@ -365,3 +365,4 @@ export const businessUsages = sqliteTable(
     businessDateIdx: uniqueIndex('business_usages_business_date_idx').on(table.businessId, table.date),
   }),
 );
+

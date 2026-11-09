@@ -432,3 +432,4 @@ export function AccountingPage({ defaultTab = 'TRIAL_BALANCE' }: { defaultTab?: 
     </div>
   );
 }
+

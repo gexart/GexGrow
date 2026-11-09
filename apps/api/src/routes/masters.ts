@@ -252,3 +252,4 @@ mastersRoutes.get('/taxes', async (c) => {
   const taxes = await stub.listTaxRates();
   return c.json({ taxRates: taxes });
 });
+

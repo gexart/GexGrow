@@ -113,3 +113,4 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     </Dialog>
   );
 };
+

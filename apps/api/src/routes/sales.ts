@@ -221,3 +221,4 @@ salesRoutes.get('/public/:token', async (c) => {
 
   return c.json({ ok: true, ...result });
 });
+

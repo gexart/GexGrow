@@ -220,3 +220,4 @@ onboardingRoutes.post('/complete', async (c) => {
     message: 'Business provisioned successfully',
   });
 });
+

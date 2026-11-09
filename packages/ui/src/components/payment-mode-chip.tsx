@@ -38,3 +38,4 @@ export const PaymentModeChip: React.FC<PaymentModeChipProps> = ({ mode, classNam
     </span>
   );
 };
+

@@ -411,3 +411,4 @@ export function InvoicePrintView({
     </div>
   );
 }
+

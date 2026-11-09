@@ -259,3 +259,4 @@ CREATE TABLE IF NOT EXISTS business_usages (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS business_usages_business_date_idx ON business_usages(business_id, date);
 `;
+

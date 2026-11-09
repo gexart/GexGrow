@@ -276,3 +276,4 @@ erDiagram
         text status "PRINTED, PREPARING, READY, SERVED"
     }
 ```
+

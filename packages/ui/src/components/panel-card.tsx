@@ -46,3 +46,4 @@ export const PanelCard: React.FC<PanelCardProps> = ({
     </div>
   );
 };
+

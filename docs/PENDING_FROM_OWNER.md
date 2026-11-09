@@ -10,3 +10,4 @@ This file tracks all third-party API credentials, secrets, and Cloudflare accoun
 | **Razorpay Key & Secret** | SaaS billing for GexPro modules | Simulated test mode / mock checkout | Provide Razorpay live Key ID and Secret + Webhook Secret |
 | **Cloudflare Turnstile Secret** | Bot protection on public signup and demo forms | Test key `1x0000000000000000000000000000000AA` always passes | Generate Turnstile widget in Cloudflare dashboard and supply sitekey + secret |
 | **JWT & Encryption Secrets** | JWT signing and DB field AES-GCM encryption | Seeded in `.dev.vars` | Generate strong 32-byte random keys for production via `wrangler secret put` |
+
