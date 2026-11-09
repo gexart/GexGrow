@@ -12,6 +12,7 @@ import { PartyDetailPage } from './pages/parties/detail';
 import { ItemsPage } from './pages/items';
 import { ItemsImportPage } from './pages/items/import';
 import { BankingPage } from './pages/banking';
+import { AccountingPage } from './pages/accounting';
 import { EmptyState } from '@gexpro/ui';
 
 function ModulePlaceholder({ title, description }: { title: string; description: string }) {
@@ -126,15 +127,10 @@ export function App() {
                       />
                     }
                   />
-                  <Route
-                    path="/accounting/*"
-                    element={
-                      <ModulePlaceholder
-                        title="Accounting & Double Entry"
-                        description="Chart of accounts, journal entries, and trial balance active in Step 7."
-                      />
-                    }
-                  />
+                  <Route path="/accounting" element={<AccountingPage />} />
+                  <Route path="/accounting/trial-balance" element={<AccountingPage defaultTab="TRIAL_BALANCE" />} />
+                  <Route path="/accounting/chart-of-accounts" element={<AccountingPage defaultTab="CHART" />} />
+                  <Route path="/accounting/*" element={<AccountingPage />} />
                   <Route
                     path="/reports/*"
                     element={

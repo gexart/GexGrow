@@ -6,6 +6,7 @@ import { seedControlDatabase } from './db/seeds/control';
 import { authRoutes } from './routes/auth';
 import { onboardingRoutes } from './routes/onboarding';
 import { mastersRoutes } from './routes/masters';
+import { accountingRoutes } from './routes/accounting';
 import type { Env } from './types';
 
 export { BusinessDO };
@@ -150,6 +151,7 @@ app.route('/api/onboarding', onboardingRoutes);
 
 // Mount Business Masters Routes (Guarded by requireBusinessMembership)
 businessRoutes.route('/masters', mastersRoutes);
+businessRoutes.route('/accounting', accountingRoutes);
 businessRoutes.route('/', mastersRoutes);
 
 app.route('/api/business', businessRoutes);
@@ -158,5 +160,10 @@ const mastersApp = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
 mastersApp.use('*', requireBusinessMembership);
 mastersApp.route('/', mastersRoutes);
 app.route('/api/masters', mastersApp);
+
+const accountingApp = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
+accountingApp.use('*', requireBusinessMembership);
+accountingApp.route('/', accountingRoutes);
+app.route('/api/accounting', accountingApp);
 
 export default app;

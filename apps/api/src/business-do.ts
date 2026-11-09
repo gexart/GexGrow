@@ -4,6 +4,18 @@ import { seedBusinessDatabase, SeedBusinessOptions } from './db/seeds/business';
 import { PartyService, PartyInput, PartyRecord } from './services/party';
 import { ItemService, ItemInput, ItemRecord } from './services/item';
 import { BankService, BankAccountInput, BankAccountRecord } from './services/bank';
+import {
+  PostingService,
+  PostInvoiceParams,
+  PostCreditNoteParams,
+  PostPurchaseBillParams,
+  PostDebitNoteParams,
+  PostPaymentInParams,
+  PostPaymentOutParams,
+  PostExpenseParams,
+  PostStockAdjustmentParams,
+  TrialBalanceRow,
+} from './services/posting';
 import type { Env } from './types';
 
 export class BusinessDO extends DurableObject {
@@ -213,6 +225,10 @@ export class BusinessDO extends DurableObject {
     );
   }
 
+  private get postingService(): PostingService {
+    return new PostingService((this.ctx.storage as any).sql);
+  }
+
   async createParty(data: PartyInput): Promise<PartyRecord> {
     return (this.ctx.storage as any).transactionSync(() => {
       return this.partyService.create(data);
@@ -304,6 +320,84 @@ export class BusinessDO extends DurableObject {
     const sql = (this.ctx.storage as any).sql;
     if (!sql) return [];
     const cursor = sql.exec('SELECT * FROM tax_rates WHERE is_active = 1 ORDER BY rate_basis_points ASC');
+    const results: any[] = [];
+    let row = cursor.next();
+    while (!row.done && row.value) {
+      results.push(row.value);
+      row = cursor.next();
+    }
+    return results;
+  }
+
+  // --- Double-Entry Accounting RPC Methods ---
+
+  async postInvoice(params: PostInvoiceParams): Promise<{ entryId: string; totalDebitPaise: number }> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.postingService.postInvoice(params);
+    });
+  }
+
+  async postCreditNote(params: PostCreditNoteParams): Promise<{ entryId: string; totalDebitPaise: number }> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.postingService.postCreditNote(params);
+    });
+  }
+
+  async postPurchaseBill(params: PostPurchaseBillParams): Promise<{ entryId: string; totalDebitPaise: number }> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.postingService.postPurchaseBill(params);
+    });
+  }
+
+  async postDebitNote(params: PostDebitNoteParams): Promise<{ entryId: string; totalDebitPaise: number }> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.postingService.postDebitNote(params);
+    });
+  }
+
+  async postPaymentIn(params: PostPaymentInParams): Promise<{ entryId: string; totalDebitPaise: number }> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.postingService.postPaymentIn(params);
+    });
+  }
+
+  async postPaymentOut(params: PostPaymentOutParams): Promise<{ entryId: string; totalDebitPaise: number }> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.postingService.postPaymentOut(params);
+    });
+  }
+
+  async postExpense(params: PostExpenseParams): Promise<{ entryId: string; totalDebitPaise: number }> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.postingService.postExpense(params);
+    });
+  }
+
+  async postStockAdjustment(params: PostStockAdjustmentParams): Promise<{ entryId: string; totalDebitPaise: number }> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.postingService.postStockAdjustment(params);
+    });
+  }
+
+  async reverseDocument(docType: string, docId: string, narrationPrefix?: string): Promise<boolean> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.postingService.reverseDocument(docType, docId, narrationPrefix);
+    });
+  }
+
+  async getTrialBalance(asOfDate?: string): Promise<{
+    accounts: TrialBalanceRow[];
+    totalDebitPaise: number;
+    totalCreditPaise: number;
+    differencePaise: number;
+  }> {
+    return this.postingService.getTrialBalance(asOfDate);
+  }
+
+  async listAccounts(): Promise<any[]> {
+    const sql = (this.ctx.storage as any).sql;
+    if (!sql) return [];
+    const cursor = sql.exec('SELECT * FROM accounts ORDER BY code ASC');
     const results: any[] = [];
     let row = cursor.next();
     while (!row.done && row.value) {
