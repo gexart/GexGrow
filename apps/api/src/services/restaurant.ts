@@ -104,7 +104,7 @@ export class RestaurantService {
     // Fetch tables
     const resultFloors = [];
     for (const floor of floors) {
-      let tables: any[] = [];
+      const tables: any[] = [];
       if (rawSql?.exec) {
         const tCursor = rawSql.exec(
           `SELECT t.*, o.order_no, o.guest_count, o.subtotal_paise, o.steward_id ` +

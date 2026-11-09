@@ -15,6 +15,7 @@ import { posRoutes } from './routes/pos';
 import { restaurantRoutes } from './routes/restaurant';
 import { reportRoutes } from './routes/reports';
 import { settingsRoutes } from './routes/settings';
+import { saasRoutes } from './routes/saas';
 import type { Env } from './types';
 
 export { BusinessDO };
@@ -156,6 +157,10 @@ app.route('/api/auth', authRoutes);
 // Mount Onboarding Routes
 app.route('/onboarding', onboardingRoutes);
 app.route('/api/onboarding', onboardingRoutes);
+
+// Mount SaaS Subscriptions & Razorpay Routes
+app.route('/saas', saasRoutes);
+app.route('/api/saas', saasRoutes);
 
 // Mount Business Masters Routes (Guarded by requireBusinessMembership)
 businessRoutes.route('/masters', mastersRoutes);

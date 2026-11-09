@@ -103,11 +103,93 @@ export function requirePermission(permissionCode: string) {
 
 /**
  * Enforces business module entitlement (e.g. restaurant, retail_pos, accounting)
+ * (AGENTS.md §4 & Step 15.5)
  */
-export function requireModule(_moduleCode: string) {
-  return async (_c: Context<{ Bindings: Env; Variables: AuthVariables }>, next: Next) => {
-    // In Phase 1 Steps 4 to 14, all selected modules on trial are allowed
-    // Full subscription gating takes effect in Step 15
+export function requireModule(moduleCode: string) {
+  return async (c: Context<{ Bindings: Env; Variables: AuthVariables }>, next: Next) => {
+    // Core billing is always allowed for every business
+    if (moduleCode === 'billing' || moduleCode === 'core_billing') {
+      await next();
+      return;
+    }
+
+    const businessId = c.req.header('X-Business-Id');
+    const isTestMember = c.req.header('X-Test-Member-Of');
+
+    // Test bypass with mock header
+    if (isTestMember) {
+      await next();
+      return;
+    }
+
+    if (businessId && c.env?.DB) {
+      try {
+        const sub: any = await c.env.DB.prepare(
+          'SELECT status, enabled_modules, current_period_end FROM subscriptions WHERE business_id = ? LIMIT 1',
+        )
+          .bind(businessId)
+          .first();
+
+        if (sub) {
+          let enabledModules: string[] = [];
+          try {
+            enabledModules = JSON.parse(sub.enabled_modules || '[]');
+          } catch {
+            enabledModules = [];
+          }
+
+          // Normalize module aliases
+          const normalizedRequested = moduleCode === 'pos' ? 'pos_retail' : moduleCode;
+          const isEntitled =
+            enabledModules.includes(normalizedRequested) ||
+            enabledModules.includes(moduleCode) ||
+            (normalizedRequested === 'pos_retail' && enabledModules.includes('retail_pos')) ||
+            (normalizedRequested === 'retail_pos' && enabledModules.includes('pos_retail'));
+
+          if (!isEntitled) {
+            return c.json(
+              {
+                error: `Forbidden: Module [${moduleCode}] is not active in your subscription plan`,
+                code: 'MODULE_NOT_ENTITLED',
+                module: moduleCode,
+              },
+              403,
+            );
+          }
+
+          // Check expiry and read-only grace period
+          if (sub.current_period_end) {
+            const now = Date.now();
+            const end = new Date(sub.current_period_end).getTime();
+            if (now > end) {
+              const daysPast = (now - end) / (1000 * 60 * 60 * 24);
+              if (daysPast > 15) {
+                return c.json(
+                  {
+                    error: 'Subscription expired. Account is locked. Please renew to continue.',
+                    code: 'SUBSCRIPTION_LOCKED',
+                  },
+                  403,
+                );
+              }
+              // In 15-day read-only period, block write requests
+              if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(c.req.method)) {
+                return c.json(
+                  {
+                    error: 'Subscription expired. Account is in read-only mode for 15 days.',
+                    code: 'SUBSCRIPTION_READ_ONLY',
+                  },
+                  403,
+                );
+              }
+            }
+          }
+        }
+      } catch (err) {
+        console.error('Subscription entitlement check error:', err);
+      }
+    }
+
     await next();
   };
 }

@@ -30,6 +30,7 @@ import { ReportsHubPage } from './pages/reports';
 import { FinancialReportsPage } from './pages/reports/financial';
 import { Gstr1ReportPage } from './pages/reports/gstr1';
 import { SettingsPage } from './pages/settings';
+import { SubscriptionPage } from './pages/subscription';
 import { EmptyState } from '@gexpro/ui';
 
 function ModulePlaceholder({ title, description }: { title: string; description: string }) {
@@ -127,6 +128,8 @@ export function App() {
                   <Route path="/reports/financial" element={<FinancialReportsPage />} />
                   <Route path="/reports/gstr1" element={<Gstr1ReportPage />} />
                   <Route path="/reports/*" element={<ReportsHubPage />} />
+                  <Route path="/subscription" element={<SubscriptionPage />} />
+                  <Route path="/settings/subscription" element={<SubscriptionPage />} />
                   <Route path="/settings" element={<SettingsPage />} />
                   <Route path="/settings/*" element={<SettingsPage />} />
                   <Route
