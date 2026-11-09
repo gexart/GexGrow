@@ -19,6 +19,9 @@ This document records all architectural choices, assumptions, and trade-offs mad
   - Quantities are stored as `INTEGER` thousandths (1.5 kg -> 1500).
   - Rates are stored as `INTEGER` basis points (18% -> 1800).
   - Inside TypeScript code, `decimal.js` is used exclusively for math, converted at DB boundary with helpers in `@gexpro/shared/conversion`.
+- **Port Allocation**:
+  - GexPro API Worker local port configured as **8788** (with Vite proxies in `apps/app` and `apps/admin` routing `/api` to 8788) to prevent port collisions with other local Cloudflare Wrangler dev sessions.
+  - Apps: `connect.gexpro.com` (app) on 5173, `admin.gexpro.com` (admin) on 5174, `gexpro.com` (web marketing) on 4321.
 - **Reference Code & Clean-Room Architecture**:
   - Reference materials in `docs/reference/` and patterns from `D:\SOFTWARE DEVELOPMENT\RESTURANT POS` (as well as Petpooja / Swipe / Vyapar benchmarks) are used strictly as conceptual patterns.
   - All GexPro code is written custom to adhere strictly to GexPro's Cloudflare Durable Object architecture, design system, Indian GST rules, and decimal math requirements.

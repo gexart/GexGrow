@@ -11,7 +11,7 @@ Made by **Gexart Technologies (a unit of Gexart Ventures), Kolkata, India**.
 
 | App / Package | Domain | Stack | Local Port |
 |---|---|---|---|
-| `apps/api` | `api.gexpro.com` | Cloudflare Workers + Hono + Drizzle ORM | **8787** |
+| `apps/api` | `api.gexpro.com` | Cloudflare Workers + Hono + Drizzle ORM | **8788** |
 | `apps/app` | `connect.gexpro.com` | Vite + React + React Router + TanStack Query + Tailwind | **5173** |
 | `apps/admin` | `admin.gexpro.com` | Vite + React + React Router + TanStack Query + Tailwind | **5174** |
 | `apps/web` | `gexpro.com` | Astro (static) + React islands | **4321** |
@@ -32,9 +32,9 @@ pnpm dev
 ```
 
 All 4 applications will boot simultaneously:
-- **API Worker**: [http://localhost:8787/api/health](http://localhost:8787/api/health)
-- **App (Connect)**: [http://localhost:5173](http://localhost:5173) (proxies `/api` to 8787)
-- **Admin**: [http://localhost:5174](http://localhost:5174) (proxies `/api` to 8787)
+- **API Worker**: [http://localhost:8788/api/health](http://localhost:8788/api/health)
+- **App (Connect)**: [http://localhost:5173](http://localhost:5173) (proxies `/api` to 8788)
+- **Admin**: [http://localhost:5174](http://localhost:5174) (proxies `/api` to 8788)
 - **Marketing Site**: [http://localhost:4321](http://localhost:4321)
 
 ---
