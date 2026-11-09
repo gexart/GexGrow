@@ -1,0 +1,25 @@
+import type { BusinessDO } from './business-do';
+
+export interface Env {
+  ENVIRONMENT: string;
+  DB: D1Database;
+  BUSINESS_DO: DurableObjectNamespace<BusinessDO>;
+  FILES: R2Bucket;
+  PUBLIC_FILES: R2Bucket;
+  CACHE: KVNamespace;
+  JOBS: Queue<any>;
+  AUTH_LIMITER: { limit: (options: { key: string }) => Promise<{ success: boolean }> };
+  API_LIMITER: { limit: (options: { key: string }) => Promise<{ success: boolean }> };
+  JWT_SECRET: string;
+  OTP_PEPPER: string;
+  ENCRYPTION_KEY: string;
+  MSG91_AUTH_KEY?: string;
+  MSG91_SENDER_ID?: string;
+  MSG91_DLT_TE_ID?: string;
+  RESEND_API_KEY?: string;
+  RAZORPAY_KEY_ID?: string;
+  RAZORPAY_KEY_SECRET?: string;
+  RAZORPAY_WEBHOOK_SECRET?: string;
+  TURNSTILE_SECRET?: string;
+}
+

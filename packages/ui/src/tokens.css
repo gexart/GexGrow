@@ -1,0 +1,69 @@
+:root {
+  /* GexPro Brand Design Tokens */
+  --midnight: #111C2E;
+  --flux-orange: #FF7A1A;
+  --graphite-blue: #2E3F5C;
+  --ledger-green: #12B76A;
+  --paper: #F7F5F2;
+  --mist: #EBEFF4;
+  --canvas: #F6F7F9;
+  --card: #FFFFFF;
+  --text: #111827;
+  --text-muted: #6B7280;
+  --danger: #E5484D;
+  --warning: #F5A524;
+  --info: #3B82F6;
+
+  /* Radix / Shadcn compatible variables */
+  --background: 210 20% 98%; /* #F6F7F9 */
+  --foreground: 222 47% 11%; /* #111827 */
+  --card-bg: 0 0% 100%; /* #FFFFFF */
+  --card-foreground: 222 47% 11%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 47% 11%;
+  --primary: 217 45% 12%; /* Midnight #111C2E */
+  --primary-foreground: 210 40% 98%;
+  --secondary: 210 24% 94%; /* Mist #EBEFF4 */
+  --secondary-foreground: 222 47% 11%;
+  --muted: 210 24% 94%;
+  --muted-foreground: 215 16% 47%; /* #6B7280 */
+  --accent: 25 100% 55%; /* Flux Orange #FF7A1A */
+  --accent-foreground: 0 0% 100%;
+  --destructive: 358 75% 59%; /* #E5484D */
+  --destructive-foreground: 210 40% 98%;
+  --border: 214 28% 94%; /* Mist */
+  --input: 214 28% 94%;
+  --ring: 25 100% 55%; /* Flux Orange */
+  --radius: 0.625rem; /* 10px */
+}
+
+.dark {
+  --canvas: #0B1220;
+  --card: #111C2E;
+  --mist: #22314A;
+  --text: #E6EAF2;
+  --text-muted: #8A94A6;
+  --midnight: #0B1220;
+  --graphite-blue: #1C2A42;
+
+  --background: 220 48% 8%; /* #0B1220 */
+  --foreground: 220 28% 93%; /* #E6EAF2 */
+  --card-bg: 217 45% 12%; /* #111C2E */
+  --card-foreground: 220 28% 93%;
+  --popover: 217 45% 12%;
+  --popover-foreground: 220 28% 93%;
+  --primary: 25 100% 55%; /* Flux Orange in dark mode */
+  --primary-foreground: 0 0% 100%;
+  --secondary: 218 37% 21%; /* #22314A */
+  --secondary-foreground: 220 28% 93%;
+  --muted: 218 37% 21%;
+  --muted-foreground: 218 14% 60%; /* #8A94A6 */
+  --accent: 25 100% 55%;
+  --accent-foreground: 0 0% 100%;
+  --destructive: 358 75% 59%;
+  --destructive-foreground: 210 40% 98%;
+  --border: 218 37% 21%; /* #22314A */
+  --input: 218 37% 21%;
+  --ring: 25 100% 55%;
+}
+

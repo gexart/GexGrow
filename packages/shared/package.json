@@ -1,0 +1,60 @@
+{
+  "name": "@gexpro/shared",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "import": "./src/index.ts",
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./gst": {
+      "import": "./src/gst/calculator.ts",
+      "types": "./src/gst/calculator.ts",
+      "default": "./src/gst/calculator.ts"
+    },
+    "./money": {
+      "import": "./src/money/format.ts",
+      "types": "./src/money/format.ts",
+      "default": "./src/money/format.ts"
+    },
+    "./conversion": {
+      "import": "./src/money/conversion.ts",
+      "types": "./src/money/conversion.ts",
+      "default": "./src/money/conversion.ts"
+    },
+    "./words": {
+      "import": "./src/money/words.ts",
+      "types": "./src/money/words.ts",
+      "default": "./src/money/words.ts"
+    },
+    "./permissions": {
+      "import": "./src/constants/permissions.ts",
+      "types": "./src/constants/permissions.ts",
+      "default": "./src/constants/permissions.ts"
+    },
+    "./states": {
+      "import": "./src/constants/states.ts",
+      "types": "./src/constants/states.ts",
+      "default": "./src/constants/states.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "lint": "eslint \"src/**/*.ts\""
+  },
+  "dependencies": {
+    "decimal.js": "^10.5.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@gexpro/config": "workspace:*",
+    "@types/node": "^22.13.5",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.6"
+  }
+}
