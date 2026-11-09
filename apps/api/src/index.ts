@@ -4,6 +4,7 @@ import { BusinessDO } from './business-do';
 import { requireBusinessMembership, type BusinessVariables } from './middleware/tenant';
 import { seedControlDatabase } from './db/seeds/control';
 import { authRoutes } from './routes/auth';
+import { onboardingRoutes } from './routes/onboarding';
 import type { Env } from './types';
 
 export { BusinessDO };
@@ -141,6 +142,10 @@ businessRoutes.get('/next-number/:docType', async (c) => {
 // Mount Authentication Routes
 app.route('/auth', authRoutes);
 app.route('/api/auth', authRoutes);
+
+// Mount Onboarding Routes
+app.route('/onboarding', onboardingRoutes);
+app.route('/api/onboarding', onboardingRoutes);
 
 app.route('/api/business', businessRoutes);
 

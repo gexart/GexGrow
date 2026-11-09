@@ -25,6 +25,46 @@ import {
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const [period, setPeriod] = React.useState('This month');
+  const [showChecklist, setShowChecklist] = React.useState(() => {
+    return localStorage.getItem('gexpro_dismiss_getting_started') !== 'true';
+  });
+
+  const [checklistTasks] = React.useState([
+    {
+      id: 'biz_profile',
+      title: 'Business profile & GST',
+      desc: 'Trade name, GSTIN and document series configured',
+      done: true,
+      actionLabel: 'View profile',
+      action: () => navigate('/settings/profile'),
+    },
+    {
+      id: 'add_item',
+      title: 'Add your first product / item',
+      desc: 'Enter goods or services with HSN, price and GST rate',
+      done: false,
+      actionLabel: 'Add item',
+      action: () => navigate('/items'),
+    },
+    {
+      id: 'create_invoice',
+      title: 'Create your first invoice',
+      desc: 'Generate a GST tax invoice or fast counter POS receipt',
+      done: false,
+      actionLabel: 'New invoice',
+      action: () => navigate('/sales/invoices/new'),
+    },
+    {
+      id: 'add_staff',
+      title: 'Invite your staff & cashiers',
+      desc: 'Assign roles with dedicated POS switch PINs',
+      done: false,
+      actionLabel: 'Invite staff',
+      action: () => navigate('/settings/team'),
+    },
+  ]);
+
+  const completedCount = checklistTasks.filter((t) => t.done).length;
 
   return (
     <div className="space-y-6">
@@ -55,6 +95,85 @@ export const DashboardPage: React.FC = () => {
           <ChevronDown className="h-3.5 w-3.5 text-muted-foreground absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         </div>
       </div>
+
+      {/* Getting Started Checklist Card */}
+      {showChecklist && (
+        <div className="rounded-2xl border border-primary/20 bg-card p-6 shadow-xs relative overflow-hidden">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
+            <div>
+              <div className="flex items-center space-x-2">
+                <span className="text-base font-bold text-foreground">Getting started with GexPro</span>
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary/10 text-primary">
+                  {completedCount} of {checklistTasks.length} completed
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Complete these key steps to get your store and billing ready for customers.
+              </p>
+            </div>
+            <button
+              onClick={() => {
+                setShowChecklist(false);
+                localStorage.setItem('gexpro_dismiss_getting_started', 'true');
+              }}
+              className="text-xs text-muted-foreground hover:text-foreground font-medium self-start sm:self-auto"
+            >
+              Dismiss
+            </button>
+          </div>
+
+          <div className="w-full bg-muted h-1.5 rounded-full my-4 overflow-hidden">
+            <div
+              className="bg-primary h-full transition-all duration-300"
+              style={{ width: `${(completedCount / checklistTasks.length) * 100}%` }}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+            {checklistTasks.map((task) => (
+              <div
+                key={task.id}
+                className={`p-3.5 rounded-xl border flex flex-col justify-between transition ${
+                  task.done
+                    ? 'border-emerald-200 bg-emerald-50/40 dark:border-emerald-950 dark:bg-emerald-950/20'
+                    : 'border-border bg-canvas hover:border-slate-300 dark:hover:border-slate-700'
+                }`}
+              >
+                <div className="flex items-start space-x-2.5">
+                  <div className="pt-0.5">
+                    {task.done ? (
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                    ) : (
+                      <div className="h-4 w-4 rounded-full border-2 border-muted-foreground/40" />
+                    )}
+                  </div>
+                  <div>
+                    <div
+                      className={`text-xs font-bold ${
+                        task.done
+                          ? 'text-emerald-900 dark:text-emerald-200 line-through'
+                          : 'text-foreground'
+                      }`}
+                    >
+                      {task.title}
+                    </div>
+                    <div className="text-[11px] text-muted-foreground mt-0.5">{task.desc}</div>
+                  </div>
+                </div>
+
+                {!task.done && (
+                  <button
+                    onClick={task.action}
+                    className="mt-3 text-[11px] font-semibold text-primary hover:underline self-start flex items-center"
+                  >
+                    {task.actionLabel} &rarr;
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* KPI Cards Grid — 10 cards matching crm-dashboard.png */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">

@@ -4,6 +4,8 @@ import { ThemeProvider } from './context/theme-context';
 import { DashboardPage } from './pages/dashboard';
 import { DevUiPage } from './pages/dev-ui';
 import { LoginPage } from './pages/login';
+import { SignupPage } from './pages/signup';
+import { OnboardingWizardPage } from './pages/onboarding/wizard';
 import { ProfilePage } from './pages/profile';
 import { EmptyState } from '@gexpro/ui';
 
@@ -27,6 +29,9 @@ export function App() {
         <Routes>
           {/* Unauthenticated Full-screen Routes */}
           <Route path="/auth/login" element={<LoginPage />} />
+          <Route path="/auth/signup" element={<SignupPage />} />
+          <Route path="/signup" element={<SignupPage />} />
+          <Route path="/onboarding" element={<OnboardingWizardPage />} />
 
           {/* Authenticated Routes wrapped in AppShell */}
           <Route

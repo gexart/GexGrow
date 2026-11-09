@@ -152,6 +152,38 @@ export class BusinessDO extends DurableObject {
   }
 
   /**
+   * Saves a key-value setting in SQLite
+   */
+  async setSetting(key: string, value: any): Promise<{ success: boolean }> {
+    const sql = (this.ctx.storage as any).sql;
+    if (!sql) return { success: false };
+    const now = new Date().toISOString();
+    const valJson = JSON.stringify(value).replace(/'/g, "''");
+    sql.exec(
+      `INSERT INTO settings (id, key, value_json, updated_at)
+       VALUES ('set_${key}', '${key}', '${valJson}', '${now}')
+       ON CONFLICT(key) DO UPDATE SET value_json = '${valJson}', updated_at = '${now}'`,
+    );
+    return { success: true };
+  }
+
+  /**
+   * Retrieves a key-value setting from SQLite
+   */
+  async getSetting(key: string): Promise<any | null> {
+    const sql = (this.ctx.storage as any).sql;
+    if (!sql) return null;
+    const cursor = sql.exec(`SELECT value_json FROM settings WHERE key = '${key}' LIMIT 1`);
+    const row = cursor.next();
+    if (row.done || !row.value) return null;
+    try {
+      return JSON.parse(String(row.value.value_json));
+    } catch {
+      return null;
+    }
+  }
+
+  /**
    * Tenant isolation test helper — verifies DO is bound only to its business ID
    */
   async getTenantContext(): Promise<{ isHealthy: boolean; timestamp: string }> {
