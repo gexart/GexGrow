@@ -708,4 +708,27 @@ CREATE TABLE IF NOT EXISTS stock_adjustment_lines (
   rate_paise INTEGER NOT NULL DEFAULT 0,
   value_paise INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS pos_cash_movements (
+  id TEXT PRIMARY KEY,
+  shift_id TEXT NOT NULL REFERENCES pos_shifts(id) ON DELETE CASCADE,
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  type TEXT NOT NULL,
+  amount_paise INTEGER NOT NULL,
+  reason TEXT NOT NULL,
+  created_by_id TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS pos_held_bills (
+  id TEXT PRIMARY KEY,
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  cashier_id TEXT NOT NULL,
+  label TEXT NOT NULL,
+  cart_json TEXT NOT NULL,
+  customer_phone TEXT,
+  customer_name TEXT,
+  total_paise INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
 `;

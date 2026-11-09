@@ -244,3 +244,4 @@ inventoryRoutes.post('/recipes/consume', async (c) => {
     return c.json({ error: err.message || 'Recipe consumption failed' }, 400);
   }
 });
+

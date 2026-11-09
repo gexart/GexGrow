@@ -37,6 +37,14 @@ import {
   CreateBatchInput,
   CreateRecipeInput,
 } from './services/inventory';
+import {
+  PosService,
+  PosCheckoutInput,
+  OpenShiftInput,
+  CloseShiftInput,
+  PosCashMovementInput,
+  HoldBillInput,
+} from './services/pos';
 import type { Env } from './types';
 
 export class BusinessDO extends DurableObject {
@@ -260,6 +268,10 @@ export class BusinessDO extends DurableObject {
 
   private get inventoryService(): InventoryService {
     return new InventoryService((this.ctx.storage as any).sql, this.postingService);
+  }
+
+  private get posService(): PosService {
+    return new PosService((this.ctx.storage as any).sql, this.invoiceService, this.postingService);
   }
 
   async createParty(data: PartyInput): Promise<PartyRecord> {
@@ -570,5 +582,54 @@ export class BusinessDO extends DurableObject {
 
   async getLowStockItems(warehouseId?: string): Promise<any> {
     return this.inventoryService.getLowStockItems(warehouseId);
+  }
+
+  // --- Retail POS RPC Methods ---
+  async scanPosBarcode(barcode: string): Promise<any> {
+    return this.posService.scanBarcode(barcode);
+  }
+
+  async openPosShift(input: OpenShiftInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.posService.openShift(input);
+    });
+  }
+
+  async getPosCurrentShift(branchId: string, cashierId: string): Promise<any> {
+    return this.posService.getCurrentShift(branchId, cashierId);
+  }
+
+  async recordPosCashMovement(input: PosCashMovementInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.posService.recordCashMovement(input);
+    });
+  }
+
+  async closePosShift(input: CloseShiftInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.posService.closeShift(input);
+    });
+  }
+
+  async posCheckout(input: PosCheckoutInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.posService.checkout(input);
+    });
+  }
+
+  async holdPosBill(input: HoldBillInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.posService.holdBill(input);
+    });
+  }
+
+  async listPosHeldBills(branchId: string, cashierId: string): Promise<any> {
+    return this.posService.listHeldBills(branchId, cashierId);
+  }
+
+  async recallPosHeldBill(id: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.posService.recallHeldBill(id);
+    });
   }
 }

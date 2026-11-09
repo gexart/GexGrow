@@ -912,3 +912,29 @@ export const stockAdjustmentLines = sqliteTable('stock_adjustment_lines', {
   valuePaise: integer('value_paise').notNull().default(0),
 });
 
+// 47. POS Cash Movements (Cash In / Cash Out per shift)
+export const posCashMovements = sqliteTable('pos_cash_movements', {
+  id: text('id').primaryKey(),
+  shiftId: text('shift_id').notNull().references(() => posShifts.id, { onDelete: 'cascade' }),
+  branchId: text('branch_id').notNull().references(() => branches.id),
+  type: text('type').notNull(), // 'CASH_IN', 'CASH_OUT'
+  amountPaise: integer('amount_paise').notNull(),
+  reason: text('reason').notNull(),
+  createdById: text('created_by_id').notNull(),
+  createdAt: text('created_at').notNull(),
+});
+
+// 48. POS Held / Parked Bills
+export const posHeldBills = sqliteTable('pos_held_bills', {
+  id: text('id').primaryKey(),
+  branchId: text('branch_id').notNull().references(() => branches.id),
+  cashierId: text('cashier_id').notNull(),
+  label: text('label').notNull(),
+  cartJson: text('cart_json').notNull(),
+  customerPhone: text('customer_phone'),
+  customerName: text('customer_name'),
+  totalPaise: integer('total_paise').notNull().default(0),
+  createdAt: text('created_at').notNull(),
+});
+
+

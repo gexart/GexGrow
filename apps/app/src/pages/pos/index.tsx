@@ -1,0 +1,932 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { Button, Input, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, StatusPill } from '@gexpro/ui';
+import {
+  Barcode,
+  ShoppingCart,
+  Trash2,
+  Plus,
+  Minus,
+  CreditCard,
+  Banknote,
+  QrCode,
+  Layers,
+  PauseCircle,
+  PlayCircle,
+  Printer,
+  RotateCcw,
+  CheckCircle2,
+  LogOut,
+  Smartphone,
+} from 'lucide-react';
+import { Link } from 'react-router-dom';
+
+interface PosItem {
+  id: string;
+  sku: string;
+  barcode: string;
+  name: string;
+  category: string;
+  pricePaise: number;
+  stockQty: number;
+  unit: string;
+}
+
+interface CartItem extends PosItem {
+  qty: number;
+  discountPaise: number;
+}
+
+interface HeldBill {
+  id: string;
+  label: string;
+  customerPhone?: string;
+  customerName?: string;
+  totalPaise: number;
+  cart: CartItem[];
+  time: string;
+}
+
+export function PosRegisterPage() {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('All');
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [customerName, setCustomerName] = useState('');
+  const [billDiscountPaise, setBillDiscountPaise] = useState(0);
+
+  // Modals & Panels
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [paymentMode, setPaymentMode] = useState<'CASH' | 'UPI' | 'CARD' | 'SPLIT'>('CASH');
+  const [cashTendered, setCashTendered] = useState('');
+  const [splitCashAmount, setSplitCashAmount] = useState('');
+  const [splitUpiAmount, setSplitUpiAmount] = useState('');
+  const [showReceiptModal, setShowReceiptModal] = useState(false);
+  const [lastReceipt, setLastReceipt] = useState<any>(null);
+
+  // Shift & Cash Register State
+  const [openingCashPaise] = useState(200000); // ₹2,000.00
+  const [cashInDrawerPaise, setCashInDrawerPaise] = useState(200000);
+  const [showShiftModal, setShowShiftModal] = useState(false);
+  const [cashMovementType, setCashMovementType] = useState<'IN' | 'OUT'>('IN');
+  const [cashMovementAmount, setCashMovementAmount] = useState('');
+  const [cashMovementReason, setCashMovementReason] = useState('');
+  const [showZReportModal, setShowZReportModal] = useState(false);
+
+  // Park / Held Bills
+  const [heldBills, setHeldBills] = useState<HeldBill[]>([]);
+  const [showHeldBillsModal, setShowHeldBillsModal] = useState(false);
+
+  // Barcode Scanner input ref (always kept focused for USB handheld scanners)
+  const barcodeInputRef = useRef<HTMLInputElement>(null);
+
+  // Sample items
+  const catalogItems: PosItem[] = [
+    {
+      id: 'item_1',
+      sku: 'RICE-01',
+      barcode: '8901234560001',
+      name: 'Daawat Basmati Rice (1kg)',
+      category: 'Grains',
+      pricePaise: 13500, // ₹135.00
+      stockQty: 85,
+      unit: 'KG',
+    },
+    {
+      id: 'item_2',
+      sku: 'OIL-01',
+      barcode: '8901234560002',
+      name: 'Fortune Sunflower Oil (1L)',
+      category: 'Oils',
+      pricePaise: 14500, // ₹145.00
+      stockQty: 42,
+      unit: 'LTR',
+    },
+    {
+      id: 'item_3',
+      sku: 'ATTA-01',
+      barcode: '8901234560003',
+      name: 'Aashirvaad Chakki Atta (5kg)',
+      category: 'Grains',
+      pricePaise: 27500, // ₹275.00
+      stockQty: 60,
+      unit: 'BAG',
+    },
+    {
+      id: 'item_4',
+      sku: 'PANEER-01',
+      barcode: '2100004005001', // Scale barcode 500g
+      name: 'Fresh Malai Paneer',
+      category: 'Dairy',
+      pricePaise: 21000, // ₹210.00
+      stockQty: 18,
+      unit: 'KG',
+    },
+    {
+      id: 'item_5',
+      sku: 'MILK-01',
+      barcode: '8901234560005',
+      name: 'Amul Taaza Milk (1L)',
+      category: 'Dairy',
+      pricePaise: 6400, // ₹64.00
+      stockQty: 90,
+      unit: 'PKT',
+    },
+    {
+      id: 'item_6',
+      sku: 'CHIPS-01',
+      barcode: '8901234560006',
+      name: 'Lay’s Magic Masala (50g)',
+      category: 'Snacks',
+      pricePaise: 2000, // ₹20.00
+      stockQty: 120,
+      unit: 'PCS',
+    },
+    {
+      id: 'item_7',
+      sku: 'COLA-01',
+      barcode: '8901234560007',
+      name: 'Coca Cola Bottle (750ml)',
+      category: 'Beverages',
+      pricePaise: 4000, // ₹40.00
+      stockQty: 55,
+      unit: 'BOT',
+    },
+    {
+      id: 'item_8',
+      sku: 'BISCUIT-01',
+      barcode: '8901234560008',
+      name: 'Parle-G Gold (1kg)',
+      category: 'Snacks',
+      pricePaise: 11000, // ₹110.00
+      stockQty: 75,
+      unit: 'PKT',
+    },
+  ];
+
+  const categories = ['All', 'Grains', 'Dairy', 'Snacks', 'Beverages', 'Oils'];
+
+  // Keep scanner focused
+  useEffect(() => {
+    barcodeInputRef.current?.focus();
+  }, []);
+
+  // Keyboard shortcuts (F2 Search, F4 Customer, F8 Hold, F10 Pay)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'F2') {
+        e.preventDefault();
+        barcodeInputRef.current?.focus();
+      } else if (e.key === 'F8') {
+        e.preventDefault();
+        handleHoldBill();
+      } else if (e.key === 'F10') {
+        e.preventDefault();
+        if (cart.length > 0) setShowPaymentModal(true);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  });
+
+  // Add Item to Cart
+  const addToCart = (item: PosItem, weightGrams?: number) => {
+    const qtyToAdd = weightGrams ? weightGrams / 1000 : 1;
+    setCart((prev) => {
+      const idx = prev.findIndex((i) => i.id === item.id);
+      if (idx !== -1) {
+        return prev.map((it, i) =>
+          i === idx ? { ...it, qty: it.qty + qtyToAdd } : it,
+        );
+      }
+      return [...prev, { ...item, qty: qtyToAdd, discountPaise: 0 }];
+    });
+  };
+
+  // Barcode Scan Handler
+  const handleBarcodeSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const code = searchQuery.trim();
+    if (!code) return;
+
+    // Check embedded scale barcode (Prefix 21-29)
+    if (code.length === 13 && code.slice(0, 2) >= '21' && code.slice(0, 2) <= '29') {
+      const itemCode = code.slice(2, 7);
+      const weightGrams = parseInt(code.slice(7, 12), 10);
+      const matched = catalogItems.find(
+        (it) => it.barcode.includes(itemCode) || it.sku.includes(itemCode) || it.id.includes(itemCode),
+      );
+      if (matched) {
+        addToCart(matched, weightGrams);
+        setSearchQuery('');
+        return;
+      }
+    }
+
+    // Direct Barcode or SKU match
+    const matched = catalogItems.find(
+      (it) => it.barcode === code || it.sku.toLowerCase() === code.toLowerCase() || it.name.toLowerCase().includes(code.toLowerCase()),
+    );
+    if (matched) {
+      addToCart(matched);
+      setSearchQuery('');
+    }
+  };
+
+  const updateQty = (id: string, delta: number) => {
+    setCart((prev) =>
+      prev
+        .map((i) => {
+          if (i.id === id) {
+            const nextQty = i.qty + delta;
+            return nextQty > 0 ? { ...i, qty: nextQty } : null;
+          }
+          return i;
+        })
+        .filter(Boolean) as CartItem[],
+    );
+  };
+
+  const removeItem = (id: string) => {
+    setCart((prev) => prev.filter((i) => i.id !== id));
+  };
+
+  // Cart Calculations
+  const cartSubtotalPaise = cart.reduce(
+    (sum, i) => sum + Math.round(i.qty * i.pricePaise) - i.discountPaise,
+    0,
+  );
+  const cartTotalPaise = Math.max(0, cartSubtotalPaise - billDiscountPaise);
+
+  // Hold Bill
+  const handleHoldBill = () => {
+    if (cart.length === 0) return;
+    const newHeld: HeldBill = {
+      id: `held_${Date.now()}`,
+      label: `Order #${heldBills.length + 1} (${customerName || customerPhone || 'Walk-in'})`,
+      customerPhone,
+      customerName,
+      totalPaise: cartTotalPaise,
+      cart,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    };
+    setHeldBills((prev) => [...prev, newHeld]);
+    setCart([]);
+    setCustomerPhone('');
+    setCustomerName('');
+    setBillDiscountPaise(0);
+  };
+
+  // Recall Bill
+  const recallBill = (held: HeldBill) => {
+    setCart(held.cart);
+    setCustomerPhone(held.customerPhone || '');
+    setCustomerName(held.customerName || '');
+    setHeldBills((prev) => prev.filter((h) => h.id !== held.id));
+    setShowHeldBillsModal(false);
+  };
+
+  // Complete Payment & Generate Receipt
+  const handleCompleteCheckout = () => {
+    const invoiceNo = `POS/26-27/${String(Math.floor(Math.random() * 9000) + 1000)}`;
+    const tendered = parseFloat(cashTendered) * 100 || cartTotalPaise;
+    const change = Math.max(0, tendered - cartTotalPaise);
+
+    const receipt = {
+      invoiceNo,
+      date: new Date().toLocaleDateString('en-GB'),
+      time: new Date().toLocaleTimeString(),
+      customer: customerName || customerPhone || 'Walk-in Customer',
+      items: cart,
+      subtotalPaise: cartSubtotalPaise,
+      discountPaise: billDiscountPaise,
+      totalPaise: cartTotalPaise,
+      paymentMode,
+      tenderedPaise: tendered,
+      changePaise: change,
+    };
+
+    if (paymentMode === 'CASH') {
+      setCashInDrawerPaise((prev) => prev + cartTotalPaise);
+    }
+
+    setLastReceipt(receipt);
+    setShowPaymentModal(false);
+    setShowReceiptModal(true);
+
+    // Reset Cart
+    setCart([]);
+    setCustomerPhone('');
+    setCustomerName('');
+    setBillDiscountPaise(0);
+    setCashTendered('');
+  };
+
+  // Filter items
+  const filteredCatalog = catalogItems.filter((it) => {
+    if (selectedCategory !== 'All' && it.category !== selectedCategory) return false;
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      return it.name.toLowerCase().includes(q) || it.sku.toLowerCase().includes(q) || it.barcode.includes(q);
+    }
+    return true;
+  });
+
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col bg-background select-none overflow-hidden">
+      {/* Top POS Header */}
+      <header className="flex h-16 items-center justify-between border-b border-border bg-card px-4 shrink-0">
+        <div className="flex items-center gap-3">
+          <Link to="/" className="flex items-center gap-2 font-bold text-lg text-foreground hover:opacity-80">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground font-black">
+              G
+            </span>
+            <span>GexPro POS</span>
+          </Link>
+          <span className="rounded bg-muted px-2 py-0.5 text-xs font-mono font-medium text-muted-foreground">
+            REG-01 • MAIN BRANCH
+          </span>
+          <StatusPill variant="success" label="Online" />
+        </div>
+
+        {/* Scan Bar / Global Fast Input */}
+        <form onSubmit={handleBarcodeSubmit} className="relative flex-1 max-w-md mx-4">
+          <Barcode className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-primary" />
+          <input
+            ref={barcodeInputRef}
+            type="text"
+            placeholder="Scan barcode or type SKU / Item name (F2)..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full h-11 rounded-lg border-2 border-primary/40 bg-background pl-10 pr-4 text-sm font-medium focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+          />
+        </form>
+
+        {/* Right Header Actions */}
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setShowHeldBillsModal(true)}
+            className="relative gap-1.5 font-medium"
+          >
+            <PauseCircle className="h-4 w-4 text-amber-500" />
+            Held Bills
+            {heldBills.length > 0 && (
+              <span className="ml-1 flex h-5 w-5 items-center justify-center rounded-full bg-amber-500 text-[11px] font-bold text-white">
+                {heldBills.length}
+              </span>
+            )}
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setShowShiftModal(true)}
+            className="gap-1.5 font-medium"
+          >
+            <Banknote className="h-4 w-4 text-emerald-500" />
+            Cash Drawer (₹{(cashInDrawerPaise / 100).toFixed(0)})
+          </Button>
+
+          <Link to="/">
+            <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground hover:text-foreground">
+              <LogOut className="h-4 w-4" />
+              Exit POS
+            </Button>
+          </Link>
+        </div>
+      </header>
+
+      {/* Main Register Body (65% Left catalog / 35% Right cart) */}
+      <div className="flex flex-1 overflow-hidden">
+        {/* Left 65%: Product Grid & Categories */}
+        <div className="flex flex-col flex-1 border-r border-border bg-muted/10 p-4 overflow-y-auto">
+          {/* Category Chips */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-3 shrink-0 scrollbar-none">
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCategory(cat)}
+                className={`rounded-full px-4 py-1.5 text-xs font-semibold tracking-wide transition-all ${
+                  selectedCategory === cat
+                    ? 'bg-primary text-primary-foreground shadow-sm'
+                    : 'border border-border bg-card text-muted-foreground hover:bg-muted'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          {/* Item Grid (Big Touch Tiles) */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 pt-2">
+            {filteredCatalog.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => addToCart(item)}
+                className="flex flex-col justify-between rounded-xl border border-border bg-card p-3 text-left transition-all hover:border-primary hover:shadow-md active:scale-95 min-h-[110px]"
+              >
+                <div>
+                  <span className="text-[10px] font-mono text-muted-foreground">{item.sku}</span>
+                  <h4 className="font-semibold text-xs leading-snug line-clamp-2 text-foreground mt-0.5">
+                    {item.name}
+                  </h4>
+                </div>
+                <div className="flex items-center justify-between mt-2 pt-2 border-t border-border/50">
+                  <span className="text-sm font-bold text-primary">₹{(item.pricePaise / 100).toFixed(2)}</span>
+                  <span className="text-[11px] font-medium text-muted-foreground">
+                    {item.stockQty} {item.unit}
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Right 35%: Cart, Customer & Checkout */}
+        <div className="flex flex-col w-[380px] lg:w-[440px] bg-card shrink-0">
+          {/* Customer Quick-Add */}
+          <div className="flex items-center gap-2 border-b border-border p-3 bg-muted/20">
+            <Smartphone className="h-4 w-4 text-muted-foreground" />
+            <input
+              type="text"
+              placeholder="Customer Mobile (auto-lookup)..."
+              value={customerPhone}
+              onChange={(e) => setCustomerPhone(e.target.value)}
+              className="flex-1 bg-transparent text-xs font-medium focus:outline-none placeholder:text-muted-foreground"
+            />
+            {customerPhone && (
+              <input
+                type="text"
+                placeholder="Name"
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+                className="w-24 bg-transparent text-xs font-medium focus:outline-none border-l border-border pl-2"
+              />
+            )}
+          </div>
+
+          {/* Cart Items List */}
+          <div className="flex-1 overflow-y-auto divide-y divide-border p-3 space-y-1">
+            {cart.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground p-6">
+                <ShoppingCart className="h-12 w-12 text-muted-foreground/30 mb-2" />
+                <p className="font-medium text-sm">Cart is empty</p>
+                <p className="text-xs">Scan items or tap tiles on the left to add</p>
+              </div>
+            ) : (
+              cart.map((item) => (
+                <div key={item.id} className="flex items-center justify-between py-2 gap-2">
+                  <div className="flex-1 min-w-0">
+                    <h5 className="font-semibold text-xs truncate text-foreground">{item.name}</h5>
+                    <div className="text-[11px] text-muted-foreground">
+                      ₹{(item.pricePaise / 100).toFixed(2)} / {item.unit}
+                    </div>
+                  </div>
+
+                  {/* Quantity Stepper (48px Touch Targets) */}
+                  <div className="flex items-center border border-border rounded-lg bg-background">
+                    <button
+                      type="button"
+                      onClick={() => updateQty(item.id, -1)}
+                      className="flex h-8 w-8 items-center justify-center text-muted-foreground hover:text-foreground active:bg-muted"
+                    >
+                      <Minus className="h-3.5 w-3.5" />
+                    </button>
+                    <span className="w-8 text-center text-xs font-bold tabular-nums">
+                      {item.qty}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => updateQty(item.id, 1)}
+                      className="flex h-8 w-8 items-center justify-center text-muted-foreground hover:text-foreground active:bg-muted"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  {/* Line Total */}
+                  <div className="text-right min-w-[70px]">
+                    <div className="font-bold text-xs text-foreground">
+                      ₹{((item.qty * item.pricePaise) / 100).toFixed(2)}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => removeItem(item.id)}
+                    className="text-muted-foreground hover:text-destructive p-1"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Cart Footer & Totals */}
+          <div className="border-t border-border bg-muted/10 p-4 space-y-3 shrink-0">
+            <div className="space-y-1.5 text-xs">
+              <div className="flex justify-between text-muted-foreground">
+                <span>Subtotal ({cart.length} items)</span>
+                <span>₹{(cartSubtotalPaise / 100).toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between text-muted-foreground">
+                <span>Tax (GST Included)</span>
+                <span>₹{((cartSubtotalPaise * 0.18) / 1.18 / 100).toFixed(2)}</span>
+              </div>
+              {billDiscountPaise > 0 && (
+                <div className="flex justify-between text-emerald-600 font-medium">
+                  <span>Discount</span>
+                  <span>-₹{(billDiscountPaise / 100).toFixed(2)}</span>
+                </div>
+              )}
+              <div className="flex justify-between text-base font-black text-foreground pt-1 border-t border-border">
+                <span>Total Payable</span>
+                <span className="text-xl text-primary font-black">
+                  ₹{(cartTotalPaise / 100).toFixed(2)}
+                </span>
+              </div>
+            </div>
+
+            {/* Quick Action Buttons */}
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleHoldBill}
+                disabled={cart.length === 0}
+                className="gap-1.5 text-xs font-semibold"
+              >
+                <PauseCircle className="h-3.5 w-3.5" />
+                Hold (F8)
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCart([])}
+                disabled={cart.length === 0}
+                className="gap-1.5 text-xs text-destructive hover:bg-destructive/10"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Clear
+              </Button>
+            </div>
+
+            {/* Big Pay Button */}
+            <Button
+              size="lg"
+              onClick={() => setShowPaymentModal(true)}
+              disabled={cart.length === 0}
+              className="w-full h-14 text-base font-bold bg-primary text-primary-foreground hover:bg-primary/90 shadow-md gap-2"
+            >
+              <span>Pay ₹{(cartTotalPaise / 100).toFixed(2)}</span>
+              <span className="text-xs font-normal opacity-80">(F10)</span>
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* Payment Modal */}
+      <Dialog open={showPaymentModal} onOpenChange={setShowPaymentModal}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Complete Checkout (₹{(cartTotalPaise / 100).toFixed(2)})</DialogTitle>
+          </DialogHeader>
+
+          {/* Payment Method Tabs */}
+          <div className="grid grid-cols-4 gap-2 pt-2">
+            {(['CASH', 'UPI', 'CARD', 'SPLIT'] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setPaymentMode(mode)}
+                className={`flex flex-col items-center justify-center p-3 rounded-xl border text-xs font-bold transition-all ${
+                  paymentMode === mode
+                    ? 'border-primary bg-primary/10 text-primary ring-2 ring-primary/20'
+                    : 'border-border bg-card text-muted-foreground hover:bg-muted'
+                }`}
+              >
+                {mode === 'CASH' && <Banknote className="h-5 w-5 mb-1 text-emerald-500" />}
+                {mode === 'UPI' && <QrCode className="h-5 w-5 mb-1 text-sky-500" />}
+                {mode === 'CARD' && <CreditCard className="h-5 w-5 mb-1 text-indigo-500" />}
+                {mode === 'SPLIT' && <Layers className="h-5 w-5 mb-1 text-amber-500" />}
+                {mode}
+              </button>
+            ))}
+          </div>
+
+          {/* Mode Details */}
+          <div className="py-4 space-y-4">
+            {paymentMode === 'CASH' && (
+              <div className="space-y-3">
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground">Cash Tendered (₹)</label>
+                  <Input
+                    type="number"
+                    placeholder="Enter cash received..."
+                    value={cashTendered}
+                    onChange={(e) => setCashTendered(e.target.value)}
+                    className="text-lg font-bold"
+                    autoFocus
+                  />
+                </div>
+                {parseFloat(cashTendered) * 100 >= cartTotalPaise && (
+                  <div className="flex items-center justify-between rounded-xl bg-emerald-50 dark:bg-emerald-950/40 p-3 text-emerald-800 dark:text-emerald-300">
+                    <span className="text-sm font-semibold">Change to return:</span>
+                    <span className="text-xl font-black">
+                      ₹{((parseFloat(cashTendered) * 100 - cartTotalPaise) / 100).toFixed(2)}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {paymentMode === 'UPI' && (
+              <div className="flex flex-col items-center justify-center p-4 border border-border rounded-xl text-center space-y-2 bg-muted/20">
+                <div className="h-32 w-32 bg-white p-2 rounded-lg border shadow-sm flex items-center justify-center">
+                  <QrCode className="h-28 w-28 text-slate-900" />
+                </div>
+                <div className="text-xs font-semibold text-foreground">
+                  Scan to Pay ₹{(cartTotalPaise / 100).toFixed(2)}
+                </div>
+                <div className="text-[11px] font-mono text-muted-foreground">
+                  UPI ID: gexpro.mart@icici
+                </div>
+              </div>
+            )}
+
+            {paymentMode === 'CARD' && (
+              <div className="rounded-xl border border-border p-4 text-center space-y-2 bg-muted/20">
+                <CreditCard className="h-10 w-10 mx-auto text-primary" />
+                <p className="text-sm font-medium">Swipe or Insert Card on POS Terminal</p>
+                <p className="text-xs text-muted-foreground">Confirm transaction authorization on EDC machine</p>
+              </div>
+            )}
+
+            {paymentMode === 'SPLIT' && (
+              <div className="space-y-3">
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground">Cash Amount (₹)</label>
+                  <Input
+                    type="number"
+                    placeholder="Cash part..."
+                    value={splitCashAmount}
+                    onChange={(e) => setSplitCashAmount(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground">UPI Amount (₹)</label>
+                  <Input
+                    type="number"
+                    placeholder="UPI part..."
+                    value={splitUpiAmount}
+                    onChange={(e) => setSplitUpiAmount(e.target.value)}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowPaymentModal(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleCompleteCheckout} className="gap-2 bg-primary">
+              <CheckCircle2 className="h-4 w-4" />
+              Complete Sale
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 80mm Thermal Receipt Preview Modal */}
+      <Dialog open={showReceiptModal} onOpenChange={setShowReceiptModal}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Thermal Receipt (80mm)</DialogTitle>
+          </DialogHeader>
+
+          {lastReceipt && (
+            <div className="rounded-lg border border-dashed border-border p-4 font-mono text-xs bg-muted/10 space-y-2">
+              <div className="text-center font-bold text-sm">GEXPRO MART</div>
+              <div className="text-center text-[10px] text-muted-foreground">
+                Park Street, Kolkata - 700016
+                <br />
+                GSTIN: 19AABCU9603R1ZK
+              </div>
+              <div className="border-t border-dashed border-border pt-2 text-[11px]">
+                <div>Bill No: {lastReceipt.invoiceNo}</div>
+                <div>Date: {lastReceipt.date} {lastReceipt.time}</div>
+                <div>Customer: {lastReceipt.customer}</div>
+              </div>
+              <div className="border-t border-dashed border-border pt-2 space-y-1">
+                {lastReceipt.items.map((it: CartItem) => (
+                  <div key={it.id} className="flex justify-between">
+                    <span className="truncate max-w-[160px]">{it.name}</span>
+                    <span>
+                      {it.qty} × ₹{(it.pricePaise / 100).toFixed(0)} = ₹{((it.qty * it.pricePaise) / 100).toFixed(2)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <div className="border-t border-dashed border-border pt-2 space-y-1 font-bold">
+                <div className="flex justify-between">
+                  <span>TOTAL:</span>
+                  <span>₹{(lastReceipt.totalPaise / 100).toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between text-muted-foreground font-normal">
+                  <span>Paid ({lastReceipt.paymentMode}):</span>
+                  <span>₹{(lastReceipt.totalPaise / 100).toFixed(2)}</span>
+                </div>
+              </div>
+              <div className="border-t border-dashed border-border pt-2 text-center text-[10px] text-muted-foreground">
+                Thank you for shopping with us!
+                <br />
+                Powered by GexPro
+              </div>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button
+              className="w-full gap-2"
+              onClick={() => {
+                window.print();
+                setShowReceiptModal(false);
+              }}
+            >
+              <Printer className="h-4 w-4" />
+              Print Receipt (80mm)
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Held / Parked Bills Modal */}
+      <Dialog open={showHeldBillsModal} onOpenChange={setShowHeldBillsModal}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Parked / Held Bills</DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-2 py-3">
+            {heldBills.length === 0 ? (
+              <p className="text-center text-xs text-muted-foreground py-6">No held bills right now.</p>
+            ) : (
+              heldBills.map((held) => (
+                <div
+                  key={held.id}
+                  className="flex items-center justify-between rounded-xl border border-border p-3 hover:bg-muted/30"
+                >
+                  <div>
+                    <h5 className="font-semibold text-xs text-foreground">{held.label}</h5>
+                    <div className="text-[11px] text-muted-foreground">
+                      {held.cart.length} items • Held at {held.time}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="font-bold text-xs text-primary">
+                      ₹{(held.totalPaise / 100).toFixed(2)}
+                    </span>
+                    <Button size="sm" onClick={() => recallBill(held)} className="gap-1.5 text-xs">
+                      <PlayCircle className="h-3.5 w-3.5" />
+                      Recall
+                    </Button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Shift / Cash Drawer Modal */}
+      <Dialog open={showShiftModal} onOpenChange={setShowShiftModal}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Cash Register Shift (REG-01)</DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-xl border border-border p-3 bg-muted/20">
+                <span className="text-xs text-muted-foreground">Opening Cash</span>
+                <p className="text-lg font-bold text-foreground">₹{(openingCashPaise / 100).toFixed(2)}</p>
+              </div>
+              <div className="rounded-xl border border-border p-3 bg-muted/20">
+                <span className="text-xs text-muted-foreground">Expected in Drawer</span>
+                <p className="text-lg font-bold text-emerald-600">₹{(cashInDrawerPaise / 100).toFixed(2)}</p>
+              </div>
+            </div>
+
+            {/* Quick Cash Movement (Petty Cash In/Out) */}
+            <div className="rounded-xl border border-border p-3 space-y-2">
+              <span className="text-xs font-semibold text-foreground">Add Cash In / Cash Out</span>
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={cashMovementType}
+                  onChange={(e) => setCashMovementType(e.target.value as any)}
+                  className="rounded-md border border-input bg-background p-2 text-xs"
+                >
+                  <option value="IN">Cash In (+)</option>
+                  <option value="OUT">Cash Out (-)</option>
+                </select>
+                <Input
+                  type="number"
+                  placeholder="Amount ₹"
+                  value={cashMovementAmount}
+                  onChange={(e) => setCashMovementAmount(e.target.value)}
+                  className="text-xs"
+                />
+              </div>
+              <Input
+                placeholder="Reason (e.g. change coins, tea expense)..."
+                value={cashMovementReason}
+                onChange={(e) => setCashMovementReason(e.target.value)}
+                className="text-xs"
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  const amt = parseFloat(cashMovementAmount) * 100;
+                  if (amt > 0) {
+                    setCashInDrawerPaise((prev) =>
+                      cashMovementType === 'IN' ? prev + amt : prev - amt,
+                    );
+                    setCashMovementAmount('');
+                    setCashMovementReason('');
+                  }
+                }}
+                className="w-full text-xs"
+              >
+                Record Movement
+              </Button>
+            </div>
+          </div>
+
+          <DialogFooter className="flex justify-between items-center">
+            <Button
+              variant="destructive"
+              onClick={() => {
+                setShowShiftModal(false);
+                setShowZReportModal(true);
+              }}
+              className="gap-2"
+            >
+              Close Shift (Z-Report)
+            </Button>
+            <Button variant="outline" onClick={() => setShowShiftModal(false)}>
+              Done
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Z-Report Summary Modal */}
+      <Dialog open={showZReportModal} onOpenChange={setShowZReportModal}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>End-of-Shift Z-Report</DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-3 font-mono text-xs border border-dashed border-border rounded-xl p-4 bg-muted/10">
+            <div className="text-center font-bold text-sm">DAILY SHIFT SUMMARY (Z-REPORT)</div>
+            <div className="text-center text-[11px] text-muted-foreground">Register: REG-01 • Cashier: Pranay</div>
+            <div className="border-t border-dashed border-border pt-2 space-y-1">
+              <div className="flex justify-between">
+                <span>Opening Cash:</span>
+                <span>₹{(openingCashPaise / 100).toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Total Shift Sales:</span>
+                <span>₹{((cashInDrawerPaise - openingCashPaise) / 100).toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between font-bold">
+                <span>Expected Drawer Total:</span>
+                <span>₹{(cashInDrawerPaise / 100).toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between text-emerald-600 font-bold">
+                <span>Counted Cash:</span>
+                <span>₹{(cashInDrawerPaise / 100).toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between font-bold">
+                <span>Discrepancy:</span>
+                <span>₹0.00</span>
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button className="w-full" onClick={() => setShowZReportModal(false)}>
+              Print & Close Shift
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

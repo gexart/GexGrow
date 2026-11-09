@@ -22,6 +22,7 @@ import { CreatePurchaseBillPage } from './pages/purchases/create';
 import { ViewPurchaseBillPage } from './pages/purchases/view';
 import { ExpensesPage } from './pages/expenses';
 import { InventoryPage } from './pages/inventory';
+import { PosRegisterPage } from './pages/pos';
 import { EmptyState } from '@gexpro/ui';
 
 function ModulePlaceholder({ title, description }: { title: string; description: string }) {
@@ -42,12 +43,14 @@ export function App() {
     <ThemeProvider defaultTheme="light">
       <BrowserRouter>
         <Routes>
-          {/* Unauthenticated Full-screen Routes */}
+          {/* Unauthenticated / Dedicated Full-screen Routes */}
           <Route path="/auth/login" element={<LoginPage />} />
           <Route path="/auth/signup" element={<SignupPage />} />
           <Route path="/signup" element={<SignupPage />} />
           <Route path="/onboarding" element={<OnboardingWizardPage />} />
           <Route path="/i/:token" element={<PublicInvoiceViewPage />} />
+          <Route path="/pos" element={<PosRegisterPage />} />
+          <Route path="/pos/*" element={<PosRegisterPage />} />
 
           {/* Authenticated Routes wrapped in AppShell */}
           <Route
@@ -73,15 +76,8 @@ export function App() {
                     path="/sales/*"
                     element={<SalesInvoicesPage />}
                   />
-                  <Route
-                    path="/pos"
-                    element={
-                      <ModulePlaceholder
-                        title="Retail POS Register"
-                        description="Full-screen POS terminal with barcode scanner and instant thermal print active in Step 11."
-                      />
-                    }
-                  />
+                  <Route path="/pos" element={<PosRegisterPage />} />
+                  <Route path="/pos/*" element={<PosRegisterPage />} />
                   <Route
                     path="/restaurant/*"
                     element={
