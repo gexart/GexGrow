@@ -23,6 +23,9 @@ import { ViewPurchaseBillPage } from './pages/purchases/view';
 import { ExpensesPage } from './pages/expenses';
 import { InventoryPage } from './pages/inventory';
 import { PosRegisterPage } from './pages/pos';
+import { RestaurantTablesPage } from './pages/restaurant/tables';
+import { KitchenDisplayPage } from './pages/restaurant/kds';
+import { RestaurantMenuPage } from './pages/restaurant/menu';
 import { EmptyState } from '@gexpro/ui';
 
 function ModulePlaceholder({ title, description }: { title: string; description: string }) {
@@ -51,6 +54,8 @@ export function App() {
           <Route path="/i/:token" element={<PublicInvoiceViewPage />} />
           <Route path="/pos" element={<PosRegisterPage />} />
           <Route path="/pos/*" element={<PosRegisterPage />} />
+          <Route path="/kds" element={<KitchenDisplayPage />} />
+          <Route path="/kds/*" element={<KitchenDisplayPage />} />
 
           {/* Authenticated Routes wrapped in AppShell */}
           <Route
@@ -78,15 +83,11 @@ export function App() {
                   />
                   <Route path="/pos" element={<PosRegisterPage />} />
                   <Route path="/pos/*" element={<PosRegisterPage />} />
-                  <Route
-                    path="/restaurant/*"
-                    element={
-                      <ModulePlaceholder
-                        title="Restaurant Operating System"
-                        description="Table layout, KOT generation, and KDS via BusinessDO WebSockets active in Step 12."
-                      />
-                    }
-                  />
+                  <Route path="/restaurant" element={<RestaurantTablesPage />} />
+                  <Route path="/restaurant/tables" element={<RestaurantTablesPage />} />
+                  <Route path="/restaurant/kds" element={<KitchenDisplayPage />} />
+                  <Route path="/restaurant/menu" element={<RestaurantMenuPage />} />
+                  <Route path="/restaurant/*" element={<RestaurantTablesPage />} />
                   <Route path="/purchases" element={<PurchasesListPage />} />
                   <Route path="/purchases/bills" element={<PurchasesListPage />} />
                   <Route path="/purchases/bills/new" element={<CreatePurchaseBillPage />} />

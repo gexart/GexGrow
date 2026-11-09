@@ -664,6 +664,8 @@ export const menuItems = sqliteTable(
     isVeg: integer('is_veg', { mode: 'boolean' }).notNull().default(true),
     spiceLevel: integer('spice_level').notNull().default(1),
     preparationTimeMinutes: integer('prep_time_minutes').notNull().default(15),
+    station: text('station').notNull().default('Kitchen'), // Kitchen, Bar, Tandoor
+    pricePaise: integer('price_paise').notNull().default(0),
     isAvailable: integer('is_available', { mode: 'boolean' }).notNull().default(true),
     sortOrder: integer('sort_order').notNull().default(0),
     createdAt: text('created_at').notNull(),
@@ -756,8 +758,10 @@ export const kotItems = sqliteTable('kot_items', {
   menuItemId: text('menu_item_id').notNull().references(() => items.id),
   name: text('name').notNull(),
   quantityThousandths: integer('quantity_thousandths').notNull(),
+  station: text('station').notNull().default('Kitchen'),
+  unitPricePaise: integer('unit_price_paise').notNull().default(0),
   notes: text('notes'),
-  status: text('status').notNull().default('PREPARING'),
+  status: text('status').notNull().default('PREPARING'), // PREPARING, READY, SERVED, CANCELLED
 });
 
 // 37. POS Cashier Shifts (X/Z Reports)

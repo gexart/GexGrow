@@ -1,0 +1,223 @@
+import { Hono } from 'hono';
+import { z } from 'zod';
+import type { Env } from '../types';
+import type { BusinessVariables } from '../middleware/tenant';
+
+export const restaurantRoutes = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
+
+const getStub = (c: any) => {
+  const stub = c.get('businessStub');
+  if (!stub) {
+    const businessId = c.req.header('X-Business-Id') || 'biz_default';
+    return c.env.BUSINESS_DO.get(c.env.BUSINESS_DO.idFromName(businessId));
+  }
+  return stub;
+};
+
+// 1. GET /api/restaurant/tables
+restaurantRoutes.get('/tables', async (c) => {
+  const stub = getStub(c);
+  const branchId = c.req.query('branchId') || c.req.header('X-Branch-Id');
+  const floors = await (stub as any).getRestaurantFloorsAndTables(branchId);
+  return c.json({ floors });
+});
+
+// 2. POST /api/restaurant/floors
+restaurantRoutes.post('/floors', async (c) => {
+  const stub = getStub(c);
+  const body = await c.req.json();
+  const branchId = body.branchId || c.req.header('X-Branch-Id') || 'branch_main';
+  const floor = await (stub as any).createRestaurantFloor({ ...body, branchId });
+  return c.json(floor, 201);
+});
+
+// 3. POST /api/restaurant/tables
+restaurantRoutes.post('/tables', async (c) => {
+  const stub = getStub(c);
+  const body = await c.req.json();
+  const table = await (stub as any).createRestaurantTable(body);
+  return c.json(table, 201);
+});
+
+// 4. GET /api/restaurant/menu
+restaurantRoutes.get('/menu', async (c) => {
+  const stub = getStub(c);
+  const menu = await (stub as any).getRestaurantCategoriesAndMenu();
+  return c.json({ categories: menu });
+});
+
+// 5. POST /api/restaurant/categories
+restaurantRoutes.post('/categories', async (c) => {
+  const stub = getStub(c);
+  const body = await c.req.json();
+  const cat = await (stub as any).createRestaurantMenuCategory(body);
+  return c.json(cat, 201);
+});
+
+// 6. POST /api/restaurant/menu-items
+restaurantRoutes.post('/menu-items', async (c) => {
+  const stub = getStub(c);
+  const body = await c.req.json();
+  const item = await (stub as any).createRestaurantMenuItem(body);
+  return c.json(item, 201);
+});
+
+// 7. POST /api/restaurant/orders/open
+const openOrderSchema = z.object({
+  branchId: z.string().optional(),
+  tableId: z.string().optional(),
+  orderType: z.enum(['DINE_IN', 'TAKEAWAY', 'DELIVERY']).optional(),
+  customerPhone: z.string().optional(),
+  customerName: z.string().optional(),
+  guestCount: z.number().int().positive().optional(),
+  stewardId: z.string().optional(),
+});
+
+restaurantRoutes.post('/orders/open', async (c) => {
+  const stub = getStub(c);
+  const body = await c.req.json();
+  const parsed = openOrderSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: 'Validation failed', details: parsed.error.flatten() }, 400);
+  }
+  const branchId = parsed.data.branchId || c.req.header('X-Branch-Id') || 'branch_main';
+  const order = await (stub as any).openRestaurantTableOrder({
+    ...parsed.data,
+    branchId,
+  });
+  return c.json(order, 201);
+});
+
+// 8. POST /api/restaurant/kot/send
+const sendKotSchema = z.object({
+  orderId: z.string().min(1),
+  branchId: z.string().optional(),
+  tableId: z.string().optional(),
+  kitchenNotes: z.string().optional(),
+  items: z
+    .array(
+      z.object({
+        menuItemId: z.string().min(1),
+        name: z.string().min(1),
+        quantityThousandths: z.number().positive(),
+        station: z.string().optional(),
+        unitPricePaise: z.number().nonnegative(),
+        notes: z.string().optional(),
+      }),
+    )
+    .min(1, 'At least one item required'),
+});
+
+restaurantRoutes.post('/kot/send', async (c) => {
+  const stub = getStub(c);
+  const body = await c.req.json();
+  const parsed = sendKotSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: 'Validation failed', details: parsed.error.flatten() }, 400);
+  }
+  const branchId = parsed.data.branchId || c.req.header('X-Branch-Id') || 'branch_main';
+  const kot = await (stub as any).sendRestaurantKot({
+    ...parsed.data,
+    branchId,
+  });
+  return c.json(kot, 201);
+});
+
+// 9. GET /api/restaurant/kds
+restaurantRoutes.get('/kds', async (c) => {
+  const stub = getStub(c);
+  const branchId = c.req.query('branchId') || c.req.header('X-Branch-Id');
+  const station = c.req.query('station');
+  const orders = await (stub as any).getRestaurantKdsOrders(branchId, station);
+  return c.json({ orders });
+});
+
+// 10. POST /api/restaurant/kot/item-status
+restaurantRoutes.post('/kot/item-status', async (c) => {
+  const stub = getStub(c);
+  const body = await c.req.json();
+  const { kotItemId, status, reason } = body;
+  const userId = c.get('userId') || 'user_default';
+  const res = await (stub as any).updateRestaurantKotItemStatus(kotItemId, status, reason, userId);
+  return c.json(res);
+});
+
+// 11. POST /api/restaurant/kot/status
+restaurantRoutes.post('/kot/status', async (c) => {
+  const stub = getStub(c);
+  const body = await c.req.json();
+  const { kotId, status } = body;
+  const res = await (stub as any).updateRestaurantKotStatus(kotId, status);
+  return c.json(res);
+});
+
+// 12. POST /api/restaurant/tables/move
+restaurantRoutes.post('/tables/move', async (c) => {
+  const stub = getStub(c);
+  const body = await c.req.json();
+  const { fromTableId, toTableId } = body;
+  const res = await (stub as any).moveRestaurantTable(fromTableId, toTableId);
+  return c.json(res);
+});
+
+// 13. POST /api/restaurant/tables/merge
+restaurantRoutes.post('/tables/merge', async (c) => {
+  const stub = getStub(c);
+  const body = await c.req.json();
+  const { sourceTableId, targetTableId } = body;
+  const res = await (stub as any).mergeRestaurantTables(sourceTableId, targetTableId);
+  return c.json(res);
+});
+
+// 14. POST /api/restaurant/orders/:id/print-bill
+restaurantRoutes.post('/orders/:id/print-bill', async (c) => {
+  const stub = getStub(c);
+  const orderId = c.req.param('id');
+  const bill = await (stub as any).printRestaurantBill(orderId);
+  return c.json(bill);
+});
+
+// 15. POST /api/restaurant/orders/:id/settle
+const settleSchema = z.object({
+  payments: z
+    .array(
+      z.object({
+        mode: z.enum(['CASH', 'CARD', 'UPI', 'CREDIT']),
+        amountPaise: z.number().positive(),
+        referenceNo: z.string().optional(),
+      }),
+    )
+    .min(1),
+  discountPaise: z.number().nonnegative().optional(),
+  serviceChargePaise: z.number().nonnegative().optional(),
+  tipPaise: z.number().nonnegative().optional(),
+  warehouseId: z.string().optional(),
+});
+
+restaurantRoutes.post('/orders/:id/settle', async (c) => {
+  const stub = getStub(c);
+  const orderId = c.req.param('id');
+  const body = await c.req.json();
+  const parsed = settleSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: 'Validation failed', details: parsed.error.flatten() }, 400);
+  }
+  const branchId = c.req.header('X-Branch-Id') || 'branch_main';
+  const cashierId = c.get('userId') || 'cashier_default';
+  const res = await (stub as any).settleRestaurantOrder({
+    ...parsed.data,
+    orderId,
+    branchId,
+    cashierId,
+  });
+  return c.json(res);
+});
+
+// 16. GET /api/restaurant/reports/day-close
+restaurantRoutes.get('/reports/day-close', async (c) => {
+  const stub = getStub(c);
+  const branchId = c.req.query('branchId') || c.req.header('X-Branch-Id');
+  const date = c.req.query('date');
+  const report = await (stub as any).getRestaurantDayCloseReport(branchId, date);
+  return c.json(report);
+});

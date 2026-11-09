@@ -514,6 +514,8 @@ CREATE TABLE IF NOT EXISTS menu_items (
   is_veg INTEGER NOT NULL DEFAULT 1,
   spice_level INTEGER NOT NULL DEFAULT 1,
   prep_time_minutes INTEGER NOT NULL DEFAULT 15,
+  station TEXT NOT NULL DEFAULT 'Kitchen',
+  price_paise INTEGER NOT NULL DEFAULT 0,
   is_available INTEGER NOT NULL DEFAULT 1,
   sort_order INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL
@@ -583,6 +585,8 @@ CREATE TABLE IF NOT EXISTS kot_items (
   menu_item_id TEXT NOT NULL REFERENCES items(id),
   name TEXT NOT NULL,
   quantity_thousandths INTEGER NOT NULL,
+  station TEXT NOT NULL DEFAULT 'Kitchen',
+  unit_price_paise INTEGER NOT NULL DEFAULT 0,
   notes TEXT,
   status TEXT NOT NULL DEFAULT 'PREPARING'
 );

@@ -45,6 +45,12 @@ import {
   PosCashMovementInput,
   HoldBillInput,
 } from './services/pos';
+import {
+  RestaurantService,
+  OpenTableOrderInput,
+  SendKotInput,
+  SettleOrderInput,
+} from './services/restaurant';
 import type { Env } from './types';
 
 export class BusinessDO extends DurableObject {
@@ -272,6 +278,10 @@ export class BusinessDO extends DurableObject {
 
   private get posService(): PosService {
     return new PosService((this.ctx.storage as any).sql, this.invoiceService, this.postingService);
+  }
+
+  private get restaurantService(): RestaurantService {
+    return new RestaurantService((this.ctx.storage as any).sql, this.postingService, this.inventoryService);
   }
 
   async createParty(data: PartyInput): Promise<PartyRecord> {
@@ -631,5 +641,94 @@ export class BusinessDO extends DurableObject {
     return (this.ctx.storage as any).transactionSync(() => {
       return this.posService.recallHeldBill(id);
     });
+  }
+
+  // --- Restaurant POS / Table & KOT RPC Methods ---
+  async getRestaurantFloorsAndTables(branchId?: string): Promise<any> {
+    return this.restaurantService.getFloorsAndTables(branchId);
+  }
+
+  async createRestaurantFloor(input: { branchId: string; name: string; sortOrder?: number }): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.restaurantService.createFloor(input);
+    });
+  }
+
+  async createRestaurantTable(input: { floorId: string; tableNo: string; capacity?: number }): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.restaurantService.createTable(input);
+    });
+  }
+
+  async getRestaurantCategoriesAndMenu(): Promise<any> {
+    return this.restaurantService.getCategoriesAndMenu();
+  }
+
+  async createRestaurantMenuCategory(input: { name: string; sortOrder?: number }): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.restaurantService.createMenuCategory(input);
+    });
+  }
+
+  async createRestaurantMenuItem(input: any): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.restaurantService.createMenuItem(input);
+    });
+  }
+
+  async openRestaurantTableOrder(input: OpenTableOrderInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.restaurantService.openTableOrder(input);
+    });
+  }
+
+  async sendRestaurantKot(input: SendKotInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.restaurantService.sendKot(input);
+    });
+  }
+
+  async getRestaurantKdsOrders(branchId?: string, station?: string): Promise<any> {
+    return this.restaurantService.getKdsOrders(branchId, station);
+  }
+
+  async updateRestaurantKotItemStatus(kotItemId: string, status: any, reason?: string, userId?: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.restaurantService.updateKotItemStatus(kotItemId, status, reason, userId);
+    });
+  }
+
+  async updateRestaurantKotStatus(kotId: string, status: any): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.restaurantService.updateKotStatus(kotId, status);
+    });
+  }
+
+  async moveRestaurantTable(fromTableId: string, toTableId: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.restaurantService.moveTable(fromTableId, toTableId);
+    });
+  }
+
+  async mergeRestaurantTables(sourceTableId: string, targetTableId: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.restaurantService.mergeTables(sourceTableId, targetTableId);
+    });
+  }
+
+  async printRestaurantBill(orderId: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.restaurantService.printBill(orderId);
+    });
+  }
+
+  async settleRestaurantOrder(input: SettleOrderInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.restaurantService.settleOrder(input);
+    });
+  }
+
+  async getRestaurantDayCloseReport(branchId?: string, date?: string): Promise<any> {
+    return this.restaurantService.getDayCloseReport(branchId, date);
   }
 }
