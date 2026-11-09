@@ -360,16 +360,24 @@ CREATE TABLE IF NOT EXISTS purchase_bills (
   id TEXT PRIMARY KEY,
   bill_no TEXT NOT NULL UNIQUE,
   vendor_bill_no TEXT,
+  vendor_invoice_date TEXT,
   branch_id TEXT NOT NULL REFERENCES branches(id),
   warehouse_id TEXT NOT NULL REFERENCES warehouses(id),
   party_id TEXT NOT NULL REFERENCES parties(id),
   date TEXT NOT NULL,
   due_date TEXT NOT NULL,
   subtotal_paise INTEGER NOT NULL,
+  cgst_paise INTEGER NOT NULL DEFAULT 0,
+  sgst_paise INTEGER NOT NULL DEFAULT 0,
+  igst_paise INTEGER NOT NULL DEFAULT 0,
   tax_total_paise INTEGER NOT NULL DEFAULT 0,
   total_paise INTEGER NOT NULL,
   paid_amount_paise INTEGER NOT NULL DEFAULT 0,
+  rcm_applicable INTEGER NOT NULL DEFAULT 0,
+  itc_eligibility TEXT NOT NULL DEFAULT 'ELIGIBLE',
   status TEXT NOT NULL DEFAULT 'UNPAID',
+  notes TEXT,
+  receipt_file_key TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -382,6 +390,9 @@ CREATE TABLE IF NOT EXISTS purchase_bill_lines (
   quantity_thousandths INTEGER NOT NULL,
   unit_price_paise INTEGER NOT NULL,
   tax_rate_basis_points INTEGER NOT NULL DEFAULT 0,
+  taxable_amount_paise INTEGER NOT NULL DEFAULT 0,
+  tax_amount_paise INTEGER NOT NULL DEFAULT 0,
+  discount_paise INTEGER NOT NULL DEFAULT 0,
   line_total_paise INTEGER NOT NULL
 );
 
@@ -390,8 +401,13 @@ CREATE TABLE IF NOT EXISTS debit_notes (
   note_no TEXT NOT NULL UNIQUE,
   bill_id TEXT REFERENCES purchase_bills(id),
   branch_id TEXT NOT NULL REFERENCES branches(id),
+  warehouse_id TEXT REFERENCES warehouses(id),
   party_id TEXT NOT NULL REFERENCES parties(id),
   date TEXT NOT NULL,
+  taxable_amount_paise INTEGER NOT NULL DEFAULT 0,
+  cgst_paise INTEGER NOT NULL DEFAULT 0,
+  sgst_paise INTEGER NOT NULL DEFAULT 0,
+  igst_paise INTEGER NOT NULL DEFAULT 0,
   total_paise INTEGER NOT NULL,
   reason TEXT NOT NULL,
   created_at TEXT NOT NULL

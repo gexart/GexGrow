@@ -17,6 +17,10 @@ import { SalesInvoicesPage } from './pages/sales';
 import { CreateSalesInvoicePage } from './pages/sales/create';
 import { ViewSalesInvoicePage } from './pages/sales/view';
 import { PublicInvoiceViewPage } from './pages/sales/public-view';
+import { PurchasesListPage } from './pages/purchases';
+import { CreatePurchaseBillPage } from './pages/purchases/create';
+import { ViewPurchaseBillPage } from './pages/purchases/view';
+import { ExpensesPage } from './pages/expenses';
 import { EmptyState } from '@gexpro/ui';
 
 function ModulePlaceholder({ title, description }: { title: string; description: string }) {
@@ -86,24 +90,13 @@ export function App() {
                       />
                     }
                   />
-                  <Route
-                    path="/purchases/*"
-                    element={
-                      <ModulePlaceholder
-                        title="Purchases & Orders"
-                        description="Purchase orders, bills, and debit notes active in Step 9."
-                      />
-                    }
-                  />
-                  <Route
-                    path="/expenses"
-                    element={
-                      <ModulePlaceholder
-                        title="Business Expenses"
-                        description="Record and categorize company expenses active in Step 9."
-                      />
-                    }
-                  />
+                  <Route path="/purchases" element={<PurchasesListPage />} />
+                  <Route path="/purchases/bills" element={<PurchasesListPage />} />
+                  <Route path="/purchases/bills/new" element={<CreatePurchaseBillPage />} />
+                  <Route path="/purchases/bills/:id" element={<ViewPurchaseBillPage />} />
+                  <Route path="/purchases/*" element={<PurchasesListPage />} />
+                  <Route path="/expenses" element={<ExpensesPage />} />
+                  <Route path="/expenses/*" element={<ExpensesPage />} />
                   <Route
                     path="/items"
                     element={

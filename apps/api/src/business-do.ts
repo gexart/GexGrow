@@ -23,6 +23,13 @@ import {
   RecordPaymentInput,
   CreateCreditNoteInput,
 } from './services/invoice';
+import {
+  PurchaseService,
+  CreatePurchaseBillInput,
+  RecordPurchasePaymentInput,
+  CreateDebitNoteInput,
+  CreateExpenseInput,
+} from './services/purchase';
 import type { Env } from './types';
 
 export class BusinessDO extends DurableObject {
@@ -238,6 +245,10 @@ export class BusinessDO extends DurableObject {
 
   private get invoiceService(): InvoiceService {
     return new InvoiceService((this.ctx.storage as any).sql);
+  }
+
+  private get purchaseService(): PurchaseService {
+    return new PurchaseService((this.ctx.storage as any).sql, this.postingService);
   }
 
   async createParty(data: PartyInput): Promise<PartyRecord> {
@@ -456,5 +467,46 @@ export class BusinessDO extends DurableObject {
     return (this.ctx.storage as any).transactionSync(() => {
       return this.invoiceService.getPublicInvoice(token);
     });
+  }
+
+  // Purchases & Expenses RPC Methods
+  async createPurchaseBill(input: CreatePurchaseBillInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.purchaseService.createPurchaseBill(input);
+    });
+  }
+
+  async getPurchaseBill(id: string): Promise<any> {
+    return this.purchaseService.getPurchaseBill(id);
+  }
+
+  async listPurchaseBills(params: any): Promise<any> {
+    return this.purchaseService.listPurchaseBills(params);
+  }
+
+  async recordPurchasePayment(billId: string, input: RecordPurchasePaymentInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.purchaseService.recordPaymentOut(billId, input);
+    });
+  }
+
+  async createDebitNote(input: CreateDebitNoteInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.purchaseService.createDebitNote(input);
+    });
+  }
+
+  async createExpense(input: CreateExpenseInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.purchaseService.createExpense(input);
+    });
+  }
+
+  async listExpenses(params: any): Promise<any> {
+    return this.purchaseService.listExpenses(params);
+  }
+
+  async getExpenseSummary(branchId?: string): Promise<any> {
+    return this.purchaseService.getExpenseSummary(branchId);
   }
 }
