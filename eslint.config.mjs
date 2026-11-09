@@ -10,6 +10,7 @@ export default tseslint.config(
       '**/build/**',
       '**/.turbo/**',
       '**/.astro/**',
+      '**/.wrangler/**',
       '**/node_modules/**',
       '**/*.d.ts',
       '**/test-stubs/**',

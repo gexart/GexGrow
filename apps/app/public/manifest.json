@@ -1,0 +1,27 @@
+{
+  "name": "GexPro — Indian Business Operating System",
+  "short_name": "GexPro",
+  "description": "GST Billing, Retail POS, Restaurant, Inventory & Accounting for Indian Businesses",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#111C2E",
+  "theme_color": "#111C2E",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-maskable.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
