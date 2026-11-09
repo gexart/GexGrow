@@ -1,59 +1,11 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AdminShell } from './components/layout/admin-shell';
 import { ThemeProvider } from './context/theme-context';
-import { EmptyState, KpiCard, PanelCard } from '@gexpro/ui';
-import { Building, DollarSign, Shield, Users } from 'lucide-react';
-
-function AdminOverview() {
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-          GexPro Super Admin Overview
-        </h1>
-        <p className="text-sm text-muted-foreground mt-0.5">
-          Global platform metrics across all Indian SME tenants
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard
-          title="Active Businesses"
-          value="1"
-          helperText="1 trial active"
-          icon={<Building className="h-5 w-5 text-flux-orange" />}
-        />
-        <KpiCard
-          title="Total Users"
-          value="2"
-          helperText="Owners & Staff"
-          icon={<Users className="h-5 w-5 text-blue-600" />}
-        />
-        <KpiCard
-          title="Monthly Recurring Revenue"
-          value="₹0.00"
-          helperText="All modules in trial"
-          icon={<DollarSign className="h-5 w-5 text-emerald-600" />}
-        />
-        <KpiCard
-          title="System Health"
-          value="100%"
-          helperText="D1 + BusinessDO active"
-          icon={<Shield className="h-5 w-5 text-indigo-600" />}
-        />
-      </div>
-
-      <PanelCard title="Live Tenants Directory" subtitle="All registered business accounts">
-        <div className="py-8">
-          <EmptyState
-            title="Registered Tenants"
-            helperText="Gexart Ventures (Primary Tenant) is running on BusinessDO."
-          />
-        </div>
-      </PanelCard>
-    </div>
-  );
-}
+import { EmptyState } from '@gexpro/ui';
+import { AdminOverviewPage } from './pages/overview';
+import { AdminBusinessesPage } from './pages/businesses';
+import { AdminCouponsPage } from './pages/coupons';
+import { AdminAuditLogsPage } from './pages/audit-logs';
 
 function AdminPlaceholder({ title, description }: { title: string; description: string }) {
   return (
@@ -74,22 +26,20 @@ export function App() {
       <BrowserRouter>
         <AdminShell>
           <Routes>
-            <Route path="/" element={<AdminOverview />} />
-            <Route
-              path="/businesses/*"
-              element={
-                <AdminPlaceholder
-                  title="Tenants & Businesses"
-                  description="Tenant directory and impersonation banner active in Step 16."
-                />
-              }
-            />
+            <Route path="/" element={<AdminOverviewPage />} />
+            <Route path="/businesses" element={<AdminBusinessesPage />} />
+            <Route path="/businesses/*" element={<AdminBusinessesPage />} />
+            <Route path="/coupons" element={<AdminCouponsPage />} />
+            <Route path="/coupons/*" element={<AdminCouponsPage />} />
+            <Route path="/audit-logs" element={<AdminAuditLogsPage />} />
+            <Route path="/audit-logs/*" element={<AdminAuditLogsPage />} />
+
             <Route
               path="/subscriptions/*"
               element={
                 <AdminPlaceholder
                   title="MRR & Subscriptions"
-                  description="SaaS billing records and revenue metrics active in Step 16."
+                  description="SaaS billing records and revenue metrics managed by SaasService."
                 />
               }
             />
@@ -98,25 +48,7 @@ export function App() {
               element={
                 <AdminPlaceholder
                   title="Modules & Pricing Plans"
-                  description="Plan configuration and module pricing active in Step 16."
-                />
-              }
-            />
-            <Route
-              path="/coupons/*"
-              element={
-                <AdminPlaceholder
-                  title="Coupons & Promos"
-                  description="Discount promo codes active in Step 16."
-                />
-              }
-            />
-            <Route
-              path="/audit-logs/*"
-              element={
-                <AdminPlaceholder
-                  title="Global Audit Logs"
-                  description="Platform-wide audit trail active in Step 16."
+                  description="Plan configuration and module pricing matrix managed by Gexart Super Admin."
                 />
               }
             />
@@ -125,7 +57,7 @@ export function App() {
               element={
                 <AdminPlaceholder
                   title="Admin Platform Settings"
-                  description="Cloudflare integration keys and defaults active in Step 16."
+                  description="Cloudflare integration keys, R2 buckets, and SMS/Email gateway settings."
                 />
               }
             />
