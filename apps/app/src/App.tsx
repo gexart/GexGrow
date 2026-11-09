@@ -21,6 +21,7 @@ import { PurchasesListPage } from './pages/purchases';
 import { CreatePurchaseBillPage } from './pages/purchases/create';
 import { ViewPurchaseBillPage } from './pages/purchases/view';
 import { ExpensesPage } from './pages/expenses';
+import { InventoryPage } from './pages/inventory';
 import { EmptyState } from '@gexpro/ui';
 
 function ModulePlaceholder({ title, description }: { title: string; description: string }) {
@@ -106,15 +107,8 @@ export function App() {
                       />
                     }
                   />
-                  <Route
-                    path="/inventory/*"
-                    element={
-                      <ModulePlaceholder
-                        title="Inventory & Stock Management"
-                        description="Multi-warehouse stock ledger, adjustments, and batches active in Step 10."
-                      />
-                    }
-                  />
+                  <Route path="/inventory" element={<InventoryPage />} />
+                  <Route path="/inventory/*" element={<InventoryPage />} />
                   <Route
                     path="/parties/*"
                     element={

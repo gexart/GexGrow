@@ -30,6 +30,13 @@ import {
   CreateDebitNoteInput,
   CreateExpenseInput,
 } from './services/purchase';
+import {
+  InventoryService,
+  TransferStockInput,
+  AdjustStockInput,
+  CreateBatchInput,
+  CreateRecipeInput,
+} from './services/inventory';
 import type { Env } from './types';
 
 export class BusinessDO extends DurableObject {
@@ -249,6 +256,10 @@ export class BusinessDO extends DurableObject {
 
   private get purchaseService(): PurchaseService {
     return new PurchaseService((this.ctx.storage as any).sql, this.postingService);
+  }
+
+  private get inventoryService(): InventoryService {
+    return new InventoryService((this.ctx.storage as any).sql, this.postingService);
   }
 
   async createParty(data: PartyInput): Promise<PartyRecord> {
@@ -508,5 +519,56 @@ export class BusinessDO extends DurableObject {
 
   async getExpenseSummary(branchId?: string): Promise<any> {
     return this.purchaseService.getExpenseSummary(branchId);
+  }
+
+  // --- Inventory & Recipe RPC Methods ---
+  async getStockSummary(warehouseId?: string, search?: string): Promise<any> {
+    return this.inventoryService.getStockSummary(warehouseId, search);
+  }
+
+  async getStockLedger(itemId: string, warehouseId?: string): Promise<any> {
+    return this.inventoryService.getStockLedger(itemId, warehouseId);
+  }
+
+  async transferStock(input: TransferStockInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.inventoryService.transferStock(input);
+    });
+  }
+
+  async adjustStock(input: AdjustStockInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.inventoryService.adjustStock(input);
+    });
+  }
+
+  async getBatches(itemId?: string, nearExpiryDays?: number): Promise<any> {
+    return this.inventoryService.getBatches(itemId, nearExpiryDays);
+  }
+
+  async createBatch(input: CreateBatchInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.inventoryService.createBatch(input);
+    });
+  }
+
+  async createRecipe(input: CreateRecipeInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.inventoryService.createRecipe(input);
+    });
+  }
+
+  async getRecipe(menuItemId: string): Promise<any> {
+    return this.inventoryService.getRecipe(menuItemId);
+  }
+
+  async consumeRecipe(params: any): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.inventoryService.consumeRecipe(params);
+    });
+  }
+
+  async getLowStockItems(warehouseId?: string): Promise<any> {
+    return this.inventoryService.getLowStockItems(warehouseId);
   }
 }

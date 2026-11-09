@@ -661,4 +661,51 @@ CREATE TABLE IF NOT EXISTS recurring_invoices (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS stock_transfers (
+  id TEXT PRIMARY KEY,
+  transfer_no TEXT NOT NULL UNIQUE,
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  source_warehouse_id TEXT NOT NULL REFERENCES warehouses(id),
+  destination_warehouse_id TEXT NOT NULL REFERENCES warehouses(id),
+  date TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'COMPLETED',
+  notes TEXT,
+  created_by_id TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS stock_transfer_lines (
+  id TEXT PRIMARY KEY,
+  transfer_id TEXT NOT NULL REFERENCES stock_transfers(id) ON DELETE CASCADE,
+  item_id TEXT NOT NULL REFERENCES items(id),
+  variant_id TEXT,
+  batch_id TEXT,
+  quantity_thousandths INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS stock_adjustments (
+  id TEXT PRIMARY KEY,
+  adjustment_no TEXT NOT NULL UNIQUE,
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  warehouse_id TEXT NOT NULL REFERENCES warehouses(id),
+  date TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  total_difference_paise INTEGER NOT NULL DEFAULT 0,
+  notes TEXT,
+  created_by_id TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS stock_adjustment_lines (
+  id TEXT PRIMARY KEY,
+  adjustment_id TEXT NOT NULL REFERENCES stock_adjustments(id) ON DELETE CASCADE,
+  item_id TEXT NOT NULL REFERENCES items(id),
+  variant_id TEXT,
+  batch_id TEXT,
+  adjustment_type TEXT NOT NULL,
+  quantity_thousandths INTEGER NOT NULL,
+  rate_paise INTEGER NOT NULL DEFAULT 0,
+  value_paise INTEGER NOT NULL DEFAULT 0
+);
 `;

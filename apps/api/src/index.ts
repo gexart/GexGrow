@@ -10,6 +10,7 @@ import { accountingRoutes } from './routes/accounting';
 import { salesRoutes } from './routes/sales';
 import { purchaseRoutes } from './routes/purchases';
 import { expenseRoutes } from './routes/expenses';
+import { inventoryRoutes } from './routes/inventory';
 import type { Env } from './types';
 
 export { BusinessDO };
@@ -158,6 +159,7 @@ businessRoutes.route('/accounting', accountingRoutes);
 businessRoutes.route('/sales', salesRoutes);
 businessRoutes.route('/purchases', purchaseRoutes);
 businessRoutes.route('/expenses', expenseRoutes);
+businessRoutes.route('/inventory', inventoryRoutes);
 businessRoutes.route('/', mastersRoutes);
 
 app.route('/api/business', businessRoutes);
@@ -186,6 +188,11 @@ const expensesApp = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
 expensesApp.use('*', requireBusinessMembership);
 expensesApp.route('/', expenseRoutes);
 app.route('/api/expenses', expensesApp);
+
+const inventoryApp = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
+inventoryApp.use('*', requireBusinessMembership);
+inventoryApp.route('/', inventoryRoutes);
+app.route('/api/inventory', inventoryApp);
 
 // Public Invoice Share Link: connect.gexpro.com/i/:token
 app.get('/i/:token', async (c) => {

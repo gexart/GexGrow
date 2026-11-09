@@ -860,3 +860,55 @@ export const recurringInvoices = sqliteTable('recurring_invoices', {
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
+
+// 43. Stock Transfers (Warehouse-to-Warehouse)
+export const stockTransfers = sqliteTable('stock_transfers', {
+  id: text('id').primaryKey(),
+  transferNo: text('transfer_no').notNull().unique(),
+  branchId: text('branch_id').notNull().references(() => branches.id),
+  sourceWarehouseId: text('source_warehouse_id').notNull().references(() => warehouses.id),
+  destinationWarehouseId: text('destination_warehouse_id').notNull().references(() => warehouses.id),
+  date: text('date').notNull(),
+  status: text('status').notNull().default('COMPLETED'), // IN_TRANSIT, COMPLETED, CANCELLED
+  notes: text('notes'),
+  createdById: text('created_by_id').notNull(),
+  createdAt: text('created_at').notNull(),
+});
+
+// 44. Stock Transfer Lines
+export const stockTransferLines = sqliteTable('stock_transfer_lines', {
+  id: text('id').primaryKey(),
+  transferId: text('transfer_id').notNull().references(() => stockTransfers.id, { onDelete: 'cascade' }),
+  itemId: text('item_id').notNull().references(() => items.id),
+  variantId: text('variant_id'),
+  batchId: text('batch_id'),
+  quantityThousandths: integer('quantity_thousandths').notNull(),
+});
+
+// 45. Stock Adjustments (Damage, Theft, Physical Count, Expiry)
+export const stockAdjustments = sqliteTable('stock_adjustments', {
+  id: text('id').primaryKey(),
+  adjustmentNo: text('adjustment_no').notNull().unique(),
+  branchId: text('branch_id').notNull().references(() => branches.id),
+  warehouseId: text('warehouse_id').notNull().references(() => warehouses.id),
+  date: text('date').notNull(),
+  reason: text('reason').notNull(), // PHYSICAL_COUNT, DAMAGE, THEFT, EXPIRY, CORRECTION
+  totalDifferencePaise: integer('total_difference_paise').notNull().default(0),
+  notes: text('notes'),
+  createdById: text('created_by_id').notNull(),
+  createdAt: text('created_at').notNull(),
+});
+
+// 46. Stock Adjustment Lines
+export const stockAdjustmentLines = sqliteTable('stock_adjustment_lines', {
+  id: text('id').primaryKey(),
+  adjustmentId: text('adjustment_id').notNull().references(() => stockAdjustments.id, { onDelete: 'cascade' }),
+  itemId: text('item_id').notNull().references(() => items.id),
+  variantId: text('variant_id'),
+  batchId: text('batch_id'),
+  adjustmentType: text('adjustment_type').notNull(), // INCREASE, DECREASE
+  quantityThousandths: integer('quantity_thousandths').notNull(),
+  ratePaise: integer('rate_paise').notNull().default(0),
+  valuePaise: integer('value_paise').notNull().default(0),
+});
+
