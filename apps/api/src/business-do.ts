@@ -51,6 +51,7 @@ import {
   SendKotInput,
   SettleOrderInput,
 } from './services/restaurant';
+import { ReportService } from './services/reports';
 import type { Env } from './types';
 
 export class BusinessDO extends DurableObject {
@@ -282,6 +283,10 @@ export class BusinessDO extends DurableObject {
 
   private get restaurantService(): RestaurantService {
     return new RestaurantService((this.ctx.storage as any).sql, this.postingService, this.inventoryService);
+  }
+
+  private get reportService(): ReportService {
+    return new ReportService((this.ctx.storage as any).sql, this.postingService);
   }
 
   async createParty(data: PartyInput): Promise<PartyRecord> {
@@ -730,5 +735,22 @@ export class BusinessDO extends DurableObject {
 
   async getRestaurantDayCloseReport(branchId?: string, date?: string): Promise<any> {
     return this.restaurantService.getDayCloseReport(branchId, date);
+  }
+
+  // --- Reports & Financial Statements RPC Methods ---
+  async getProfitAndLoss(params?: { startDate?: string; endDate?: string; branchId?: string }): Promise<any> {
+    return this.reportService.getProfitAndLoss(params);
+  }
+
+  async getBalanceSheet(params?: { asOfDate?: string; branchId?: string }): Promise<any> {
+    return this.reportService.getBalanceSheet(params);
+  }
+
+  async getGstr1Report(params?: { returnPeriod?: string; branchId?: string }): Promise<any> {
+    return this.reportService.getGstr1(params);
+  }
+
+  async getAgingReport(type: 'RECEIVABLES' | 'PAYABLES'): Promise<any> {
+    return this.reportService.getAgingReport(type);
   }
 }

@@ -26,6 +26,9 @@ import { PosRegisterPage } from './pages/pos';
 import { RestaurantTablesPage } from './pages/restaurant/tables';
 import { KitchenDisplayPage } from './pages/restaurant/kds';
 import { RestaurantMenuPage } from './pages/restaurant/menu';
+import { ReportsHubPage } from './pages/reports';
+import { FinancialReportsPage } from './pages/reports/financial';
+import { Gstr1ReportPage } from './pages/reports/gstr1';
 import { EmptyState } from '@gexpro/ui';
 
 function ModulePlaceholder({ title, description }: { title: string; description: string }) {
@@ -119,15 +122,10 @@ export function App() {
                   <Route path="/accounting/trial-balance" element={<AccountingPage defaultTab="TRIAL_BALANCE" />} />
                   <Route path="/accounting/chart-of-accounts" element={<AccountingPage defaultTab="CHART" />} />
                   <Route path="/accounting/*" element={<AccountingPage />} />
-                  <Route
-                    path="/reports/*"
-                    element={
-                      <ModulePlaceholder
-                        title="Reports & Analytics"
-                        description="P&L, Balance Sheet, GSTR-1, and Stock reports active in Step 13."
-                      />
-                    }
-                  />
+                  <Route path="/reports" element={<ReportsHubPage />} />
+                  <Route path="/reports/financial" element={<FinancialReportsPage />} />
+                  <Route path="/reports/gstr1" element={<Gstr1ReportPage />} />
+                  <Route path="/reports/*" element={<ReportsHubPage />} />
                   <Route
                     path="/settings/*"
                     element={
