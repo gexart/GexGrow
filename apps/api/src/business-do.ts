@@ -52,6 +52,7 @@ import {
   SettleOrderInput,
 } from './services/restaurant';
 import { ReportService } from './services/reports';
+import { SettingsService, BranchInput, RoleInput, TeamMemberInput } from './services/settings';
 import type { Env } from './types';
 
 export class BusinessDO extends DurableObject {
@@ -206,32 +207,17 @@ export class BusinessDO extends DurableObject {
    * Saves a key-value setting in SQLite
    */
   async setSetting(key: string, value: any): Promise<{ success: boolean }> {
-    const sql = (this.ctx.storage as any).sql;
-    if (!sql) return { success: false };
-    const now = new Date().toISOString();
-    const valJson = JSON.stringify(value).replace(/'/g, "''");
-    sql.exec(
-      `INSERT INTO settings (id, key, value_json, updated_at)
-       VALUES ('set_${key}', '${key}', '${valJson}', '${now}')
-       ON CONFLICT(key) DO UPDATE SET value_json = '${valJson}', updated_at = '${now}'`,
-    );
-    return { success: true };
+    return (this.ctx.storage as any).transactionSync(async () => {
+      await this.settingsService.setSetting(key, value);
+      return { success: true };
+    });
   }
 
   /**
    * Retrieves a key-value setting from SQLite
    */
-  async getSetting(key: string): Promise<any | null> {
-    const sql = (this.ctx.storage as any).sql;
-    if (!sql) return null;
-    const cursor = sql.exec(`SELECT value_json FROM settings WHERE key = '${key}' LIMIT 1`);
-    const row = cursor.next();
-    if (row.done || !row.value) return null;
-    try {
-      return JSON.parse(String(row.value.value_json));
-    } catch {
-      return null;
-    }
+  async getSetting(key: string, defaultValue?: any): Promise<any | null> {
+    return this.settingsService.getSetting(key, defaultValue);
   }
 
   /**
@@ -287,6 +273,10 @@ export class BusinessDO extends DurableObject {
 
   private get reportService(): ReportService {
     return new ReportService((this.ctx.storage as any).sql, this.postingService);
+  }
+
+  private get settingsService(): SettingsService {
+    return new SettingsService((this.ctx.storage as any).sql);
   }
 
   async createParty(data: PartyInput): Promise<PartyRecord> {
@@ -752,5 +742,44 @@ export class BusinessDO extends DurableObject {
 
   async getAgingReport(type: 'RECEIVABLES' | 'PAYABLES'): Promise<any> {
     return this.reportService.getAgingReport(type);
+  }
+
+  // --- Multi-Branch, Team Members & Settings RPC Methods ---
+  async listBranches(): Promise<any[]> {
+    return this.settingsService.listBranches();
+  }
+
+  async createBranch(input: BranchInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.settingsService.createBranch(input);
+    });
+  }
+
+  async getAllSettings(): Promise<Record<string, any>> {
+    return this.settingsService.getAllSettings();
+  }
+
+  async listRoles(): Promise<any[]> {
+    return this.settingsService.listRoles();
+  }
+
+  async createRole(input: RoleInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.settingsService.createRole(input);
+    });
+  }
+
+  async listTeamMembers(): Promise<any[]> {
+    return this.settingsService.listTeamMembers();
+  }
+
+  async inviteTeamMember(input: TeamMemberInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.settingsService.inviteTeamMember(input);
+    });
+  }
+
+  async exportAllBusinessData(): Promise<any> {
+    return this.settingsService.exportAllData();
   }
 }

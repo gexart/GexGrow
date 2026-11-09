@@ -14,6 +14,7 @@ import { inventoryRoutes } from './routes/inventory';
 import { posRoutes } from './routes/pos';
 import { restaurantRoutes } from './routes/restaurant';
 import { reportRoutes } from './routes/reports';
+import { settingsRoutes } from './routes/settings';
 import type { Env } from './types';
 
 export { BusinessDO };
@@ -166,6 +167,7 @@ businessRoutes.route('/inventory', inventoryRoutes);
 businessRoutes.route('/pos', posRoutes);
 businessRoutes.route('/restaurant', restaurantRoutes);
 businessRoutes.route('/reports', reportRoutes);
+businessRoutes.route('/settings', settingsRoutes);
 businessRoutes.route('/', mastersRoutes);
 
 app.route('/api/business', businessRoutes);
@@ -214,6 +216,11 @@ const reportApp = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
 reportApp.use('*', requireBusinessMembership);
 reportApp.route('/', reportRoutes);
 app.route('/api/reports', reportApp);
+
+const settingsApp = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
+settingsApp.use('*', requireBusinessMembership);
+settingsApp.route('/', settingsRoutes);
+app.route('/api/settings', settingsApp);
 
 // Public Invoice Share Link: connect.gexpro.com/i/:token
 app.get('/i/:token', async (c) => {
