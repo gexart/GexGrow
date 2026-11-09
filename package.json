@@ -11,6 +11,7 @@
     "test": "turbo test",
     "deploy": "turbo deploy",
     "deploy:staging": "turbo deploy:staging",
+    "seed:demo": "node scripts/seed-demo-data.mjs",
     "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,md}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,json,md}\""
   },

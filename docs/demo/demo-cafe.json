@@ -1,0 +1,879 @@
+{
+  "businessId": "biz_demo_cafe",
+  "floors": [
+    {
+      "id": "fl_ground",
+      "name": "Ground Floor Main Dining",
+      "tableCount": 12
+    },
+    {
+      "id": "fl_rooftop",
+      "name": "Rooftop Garden Lounge",
+      "tableCount": 8
+    }
+  ],
+  "tables": [
+    {
+      "id": "tbl_g_1",
+      "floorId": "fl_ground",
+      "tableNo": "T-01",
+      "capacity": 2,
+      "status": "VACANT"
+    },
+    {
+      "id": "tbl_g_2",
+      "floorId": "fl_ground",
+      "tableNo": "T-02",
+      "capacity": 4,
+      "status": "VACANT"
+    },
+    {
+      "id": "tbl_g_3",
+      "floorId": "fl_ground",
+      "tableNo": "T-03",
+      "capacity": 6,
+      "status": "RUNNING"
+    },
+    {
+      "id": "tbl_g_4",
+      "floorId": "fl_ground",
+      "tableNo": "T-04",
+      "capacity": 4,
+      "status": "VACANT"
+    },
+    {
+      "id": "tbl_g_5",
+      "floorId": "fl_ground",
+      "tableNo": "T-05",
+      "capacity": 2,
+      "status": "VACANT"
+    },
+    {
+      "id": "tbl_g_6",
+      "floorId": "fl_ground",
+      "tableNo": "T-06",
+      "capacity": 6,
+      "status": "VACANT"
+    },
+    {
+      "id": "tbl_g_7",
+      "floorId": "fl_ground",
+      "tableNo": "T-07",
+      "capacity": 2,
+      "status": "KOT_PRINTED"
+    },
+    {
+      "id": "tbl_g_8",
+      "floorId": "fl_ground",
+      "tableNo": "T-08",
+      "capacity": 4,
+      "status": "VACANT"
+    },
+    {
+      "id": "tbl_g_9",
+      "floorId": "fl_ground",
+      "tableNo": "T-09",
+      "capacity": 6,
+      "status": "VACANT"
+    },
+    {
+      "id": "tbl_g_10",
+      "floorId": "fl_ground",
+      "tableNo": "T-10",
+      "capacity": 4,
+      "status": "BILLED"
+    },
+    {
+      "id": "tbl_g_11",
+      "floorId": "fl_ground",
+      "tableNo": "T-11",
+      "capacity": 2,
+      "status": "VACANT"
+    },
+    {
+      "id": "tbl_g_12",
+      "floorId": "fl_ground",
+      "tableNo": "T-12",
+      "capacity": 6,
+      "status": "VACANT"
+    },
+    {
+      "id": "tbl_r_1",
+      "floorId": "fl_rooftop",
+      "tableNo": "R-01",
+      "capacity": 2,
+      "status": "VACANT"
+    },
+    {
+      "id": "tbl_r_2",
+      "floorId": "fl_rooftop",
+      "tableNo": "R-02",
+      "capacity": 4,
+      "status": "RUNNING"
+    },
+    {
+      "id": "tbl_r_3",
+      "floorId": "fl_rooftop",
+      "tableNo": "R-03",
+      "capacity": 2,
+      "status": "VACANT"
+    },
+    {
+      "id": "tbl_r_4",
+      "floorId": "fl_rooftop",
+      "tableNo": "R-04",
+      "capacity": 4,
+      "status": "VACANT"
+    },
+    {
+      "id": "tbl_r_5",
+      "floorId": "fl_rooftop",
+      "tableNo": "R-05",
+      "capacity": 2,
+      "status": "VACANT"
+    },
+    {
+      "id": "tbl_r_6",
+      "floorId": "fl_rooftop",
+      "tableNo": "R-06",
+      "capacity": 4,
+      "status": "VACANT"
+    },
+    {
+      "id": "tbl_r_7",
+      "floorId": "fl_rooftop",
+      "tableNo": "R-07",
+      "capacity": 2,
+      "status": "VACANT"
+    },
+    {
+      "id": "tbl_r_8",
+      "floorId": "fl_rooftop",
+      "tableNo": "R-08",
+      "capacity": 4,
+      "status": "VACANT"
+    }
+  ],
+  "menu": [
+    {
+      "id": "dish_001",
+      "name": "Tand Specialty Dish 1",
+      "category": "Tandoor & Kebabs",
+      "pricePaise": 13700,
+      "kitchenStation": "Tandoor",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_002",
+      "name": "Biry Specialty Dish 2",
+      "category": "Biryanis & Rice",
+      "pricePaise": 15400,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_003",
+      "name": "Curr Specialty Dish 3",
+      "category": "Curries & Gravies",
+      "pricePaise": 17100,
+      "kitchenStation": "Kitchen",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_004",
+      "name": "Brea Specialty Dish 4",
+      "category": "Breads & Roti",
+      "pricePaise": 18800,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_005",
+      "name": "Dess Specialty Dish 5",
+      "category": "Desserts & Sweets",
+      "pricePaise": 20500,
+      "kitchenStation": "Kitchen",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_006",
+      "name": "Mock Specialty Dish 6",
+      "category": "Mocktails & Shakes",
+      "pricePaise": 22200,
+      "kitchenStation": "Bar",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_007",
+      "name": "Hot  Specialty Dish 7",
+      "category": "Hot Beverages",
+      "pricePaise": 23900,
+      "kitchenStation": "Bar",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_008",
+      "name": "Star Specialty Dish 8",
+      "category": "Starters & Appetizers",
+      "pricePaise": 25600,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_009",
+      "name": "Tand Specialty Dish 9",
+      "category": "Tandoor & Kebabs",
+      "pricePaise": 27300,
+      "kitchenStation": "Tandoor",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_010",
+      "name": "Biry Specialty Dish 10",
+      "category": "Biryanis & Rice",
+      "pricePaise": 29000,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_011",
+      "name": "Curr Specialty Dish 11",
+      "category": "Curries & Gravies",
+      "pricePaise": 30700,
+      "kitchenStation": "Kitchen",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_012",
+      "name": "Brea Specialty Dish 12",
+      "category": "Breads & Roti",
+      "pricePaise": 32400,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_013",
+      "name": "Dess Specialty Dish 13",
+      "category": "Desserts & Sweets",
+      "pricePaise": 34100,
+      "kitchenStation": "Kitchen",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_014",
+      "name": "Mock Specialty Dish 14",
+      "category": "Mocktails & Shakes",
+      "pricePaise": 35800,
+      "kitchenStation": "Bar",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_015",
+      "name": "Hot  Specialty Dish 15",
+      "category": "Hot Beverages",
+      "pricePaise": 37500,
+      "kitchenStation": "Bar",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_016",
+      "name": "Star Specialty Dish 16",
+      "category": "Starters & Appetizers",
+      "pricePaise": 39200,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_017",
+      "name": "Tand Specialty Dish 17",
+      "category": "Tandoor & Kebabs",
+      "pricePaise": 40900,
+      "kitchenStation": "Tandoor",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_018",
+      "name": "Biry Specialty Dish 18",
+      "category": "Biryanis & Rice",
+      "pricePaise": 42600,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_019",
+      "name": "Curr Specialty Dish 19",
+      "category": "Curries & Gravies",
+      "pricePaise": 44300,
+      "kitchenStation": "Kitchen",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_020",
+      "name": "Brea Specialty Dish 20",
+      "category": "Breads & Roti",
+      "pricePaise": 46000,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_021",
+      "name": "Dess Specialty Dish 21",
+      "category": "Desserts & Sweets",
+      "pricePaise": 47700,
+      "kitchenStation": "Kitchen",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_022",
+      "name": "Mock Specialty Dish 22",
+      "category": "Mocktails & Shakes",
+      "pricePaise": 49400,
+      "kitchenStation": "Bar",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_023",
+      "name": "Hot  Specialty Dish 23",
+      "category": "Hot Beverages",
+      "pricePaise": 13100,
+      "kitchenStation": "Bar",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_024",
+      "name": "Star Specialty Dish 24",
+      "category": "Starters & Appetizers",
+      "pricePaise": 14800,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_025",
+      "name": "Tand Specialty Dish 25",
+      "category": "Tandoor & Kebabs",
+      "pricePaise": 16500,
+      "kitchenStation": "Tandoor",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_026",
+      "name": "Biry Specialty Dish 26",
+      "category": "Biryanis & Rice",
+      "pricePaise": 18200,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_027",
+      "name": "Curr Specialty Dish 27",
+      "category": "Curries & Gravies",
+      "pricePaise": 19900,
+      "kitchenStation": "Kitchen",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_028",
+      "name": "Brea Specialty Dish 28",
+      "category": "Breads & Roti",
+      "pricePaise": 21600,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_029",
+      "name": "Dess Specialty Dish 29",
+      "category": "Desserts & Sweets",
+      "pricePaise": 23300,
+      "kitchenStation": "Kitchen",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_030",
+      "name": "Mock Specialty Dish 30",
+      "category": "Mocktails & Shakes",
+      "pricePaise": 25000,
+      "kitchenStation": "Bar",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_031",
+      "name": "Hot  Specialty Dish 31",
+      "category": "Hot Beverages",
+      "pricePaise": 26700,
+      "kitchenStation": "Bar",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_032",
+      "name": "Star Specialty Dish 32",
+      "category": "Starters & Appetizers",
+      "pricePaise": 28400,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_033",
+      "name": "Tand Specialty Dish 33",
+      "category": "Tandoor & Kebabs",
+      "pricePaise": 30100,
+      "kitchenStation": "Tandoor",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_034",
+      "name": "Biry Specialty Dish 34",
+      "category": "Biryanis & Rice",
+      "pricePaise": 31800,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_035",
+      "name": "Curr Specialty Dish 35",
+      "category": "Curries & Gravies",
+      "pricePaise": 33500,
+      "kitchenStation": "Kitchen",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_036",
+      "name": "Brea Specialty Dish 36",
+      "category": "Breads & Roti",
+      "pricePaise": 35200,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_037",
+      "name": "Dess Specialty Dish 37",
+      "category": "Desserts & Sweets",
+      "pricePaise": 36900,
+      "kitchenStation": "Kitchen",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_038",
+      "name": "Mock Specialty Dish 38",
+      "category": "Mocktails & Shakes",
+      "pricePaise": 38600,
+      "kitchenStation": "Bar",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_039",
+      "name": "Hot  Specialty Dish 39",
+      "category": "Hot Beverages",
+      "pricePaise": 40300,
+      "kitchenStation": "Bar",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_040",
+      "name": "Star Specialty Dish 40",
+      "category": "Starters & Appetizers",
+      "pricePaise": 42000,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_041",
+      "name": "Tand Specialty Dish 41",
+      "category": "Tandoor & Kebabs",
+      "pricePaise": 43700,
+      "kitchenStation": "Tandoor",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_042",
+      "name": "Biry Specialty Dish 42",
+      "category": "Biryanis & Rice",
+      "pricePaise": 45400,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_043",
+      "name": "Curr Specialty Dish 43",
+      "category": "Curries & Gravies",
+      "pricePaise": 47100,
+      "kitchenStation": "Kitchen",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_044",
+      "name": "Brea Specialty Dish 44",
+      "category": "Breads & Roti",
+      "pricePaise": 48800,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_045",
+      "name": "Dess Specialty Dish 45",
+      "category": "Desserts & Sweets",
+      "pricePaise": 12500,
+      "kitchenStation": "Kitchen",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_046",
+      "name": "Mock Specialty Dish 46",
+      "category": "Mocktails & Shakes",
+      "pricePaise": 14200,
+      "kitchenStation": "Bar",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_047",
+      "name": "Hot  Specialty Dish 47",
+      "category": "Hot Beverages",
+      "pricePaise": 15900,
+      "kitchenStation": "Bar",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_048",
+      "name": "Star Specialty Dish 48",
+      "category": "Starters & Appetizers",
+      "pricePaise": 17600,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_049",
+      "name": "Tand Specialty Dish 49",
+      "category": "Tandoor & Kebabs",
+      "pricePaise": 19300,
+      "kitchenStation": "Tandoor",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_050",
+      "name": "Biry Specialty Dish 50",
+      "category": "Biryanis & Rice",
+      "pricePaise": 21000,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_051",
+      "name": "Curr Specialty Dish 51",
+      "category": "Curries & Gravies",
+      "pricePaise": 22700,
+      "kitchenStation": "Kitchen",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_052",
+      "name": "Brea Specialty Dish 52",
+      "category": "Breads & Roti",
+      "pricePaise": 24400,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_053",
+      "name": "Dess Specialty Dish 53",
+      "category": "Desserts & Sweets",
+      "pricePaise": 26100,
+      "kitchenStation": "Kitchen",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_054",
+      "name": "Mock Specialty Dish 54",
+      "category": "Mocktails & Shakes",
+      "pricePaise": 27800,
+      "kitchenStation": "Bar",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_055",
+      "name": "Hot  Specialty Dish 55",
+      "category": "Hot Beverages",
+      "pricePaise": 29500,
+      "kitchenStation": "Bar",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_056",
+      "name": "Star Specialty Dish 56",
+      "category": "Starters & Appetizers",
+      "pricePaise": 31200,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_057",
+      "name": "Tand Specialty Dish 57",
+      "category": "Tandoor & Kebabs",
+      "pricePaise": 32900,
+      "kitchenStation": "Tandoor",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_058",
+      "name": "Biry Specialty Dish 58",
+      "category": "Biryanis & Rice",
+      "pricePaise": 34600,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_059",
+      "name": "Curr Specialty Dish 59",
+      "category": "Curries & Gravies",
+      "pricePaise": 36300,
+      "kitchenStation": "Kitchen",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_060",
+      "name": "Brea Specialty Dish 60",
+      "category": "Breads & Roti",
+      "pricePaise": 38000,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_061",
+      "name": "Dess Specialty Dish 61",
+      "category": "Desserts & Sweets",
+      "pricePaise": 39700,
+      "kitchenStation": "Kitchen",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_062",
+      "name": "Mock Specialty Dish 62",
+      "category": "Mocktails & Shakes",
+      "pricePaise": 41400,
+      "kitchenStation": "Bar",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_063",
+      "name": "Hot  Specialty Dish 63",
+      "category": "Hot Beverages",
+      "pricePaise": 43100,
+      "kitchenStation": "Bar",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_064",
+      "name": "Star Specialty Dish 64",
+      "category": "Starters & Appetizers",
+      "pricePaise": 44800,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_065",
+      "name": "Tand Specialty Dish 65",
+      "category": "Tandoor & Kebabs",
+      "pricePaise": 46500,
+      "kitchenStation": "Tandoor",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_066",
+      "name": "Biry Specialty Dish 66",
+      "category": "Biryanis & Rice",
+      "pricePaise": 48200,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_067",
+      "name": "Curr Specialty Dish 67",
+      "category": "Curries & Gravies",
+      "pricePaise": 49900,
+      "kitchenStation": "Kitchen",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_068",
+      "name": "Brea Specialty Dish 68",
+      "category": "Breads & Roti",
+      "pricePaise": 13600,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_069",
+      "name": "Dess Specialty Dish 69",
+      "category": "Desserts & Sweets",
+      "pricePaise": 15300,
+      "kitchenStation": "Kitchen",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_070",
+      "name": "Mock Specialty Dish 70",
+      "category": "Mocktails & Shakes",
+      "pricePaise": 17000,
+      "kitchenStation": "Bar",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_071",
+      "name": "Hot  Specialty Dish 71",
+      "category": "Hot Beverages",
+      "pricePaise": 18700,
+      "kitchenStation": "Bar",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_072",
+      "name": "Star Specialty Dish 72",
+      "category": "Starters & Appetizers",
+      "pricePaise": 20400,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_073",
+      "name": "Tand Specialty Dish 73",
+      "category": "Tandoor & Kebabs",
+      "pricePaise": 22100,
+      "kitchenStation": "Tandoor",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_074",
+      "name": "Biry Specialty Dish 74",
+      "category": "Biryanis & Rice",
+      "pricePaise": 23800,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_075",
+      "name": "Curr Specialty Dish 75",
+      "category": "Curries & Gravies",
+      "pricePaise": 25500,
+      "kitchenStation": "Kitchen",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_076",
+      "name": "Brea Specialty Dish 76",
+      "category": "Breads & Roti",
+      "pricePaise": 27200,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_077",
+      "name": "Dess Specialty Dish 77",
+      "category": "Desserts & Sweets",
+      "pricePaise": 28900,
+      "kitchenStation": "Kitchen",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_078",
+      "name": "Mock Specialty Dish 78",
+      "category": "Mocktails & Shakes",
+      "pricePaise": 30600,
+      "kitchenStation": "Bar",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_079",
+      "name": "Hot  Specialty Dish 79",
+      "category": "Hot Beverages",
+      "pricePaise": 32300,
+      "kitchenStation": "Bar",
+      "isVeg": false,
+      "hasRecipeBOM": true
+    },
+    {
+      "id": "dish_080",
+      "name": "Star Specialty Dish 80",
+      "category": "Starters & Appetizers",
+      "pricePaise": 34000,
+      "kitchenStation": "Kitchen",
+      "isVeg": true,
+      "hasRecipeBOM": true
+    }
+  ]
+}

@@ -1,13 +1,43 @@
-# GexPro — Credentials & Pending Information from Owner
+# Pending from Business Owner (Production Credentials Checklist)
 
-This file tracks all third-party API credentials, secrets, and Cloudflare account configurations needed for live staging and production deployments. In local development, all services run with local Miniflare simulations, mock providers, or console logging.
+All features in Phase 1 have been developed and unit tested using secure local dev mock providers (`DevOtpSender`, `DevSmsSender`, `DevEmailSender`, mock Razorpay order and signature verifiers).
 
-| Provider / Secret | Purpose | Local Dev Fallback | Production Action Required |
-|---|---|---|---|
-| **Cloudflare Account ID & API Token** | Deployment to Cloudflare Workers, D1, R2, KV | Simulated locally with Miniflare (`wrangler dev`) | Set `CLOUDFLARE_API_TOKEN` & `CLOUDFLARE_ACCOUNT_ID` in GitHub Secrets / Wrangler |
-| **MSG91 Auth Key & DLT Template ID** | SMS OTP for Indian mobile numbers | `DevSmsSender` logs OTP to Wrangler console (`ENVIRONMENT=development`) | Provide MSG91 DLT verified template ID and sender ID |
-| **Resend API Key** | Email OTP and notification emails | `DevEmailSender` logs emails to console or Mailpit | Provide `re_...` Resend production API key |
-| **Razorpay Key & Secret** | SaaS billing for GexPro modules | Simulated test mode / mock checkout | Provide Razorpay live Key ID and Secret + Webhook Secret |
-| **Cloudflare Turnstile Secret** | Bot protection on public signup and demo forms | Test key `1x0000000000000000000000000000000AA` always passes | Generate Turnstile widget in Cloudflare dashboard and supply sitekey + secret |
-| **JWT & Encryption Secrets** | JWT signing and DB field AES-GCM encryption | Seeded in `.dev.vars` | Generate strong 32-byte random keys for production via `wrangler secret put` |
+Before taking GexPro live for real Indian business customers, the business owner must supply the following real accounts and API credentials:
 
+---
+
+## 1. Cloudflare Account & Domains
+- [ ] **Cloudflare Account Access:** Owner account with active payment method (Workers Paid plan at $5/month recommended for high concurrency).
+- [ ] **Domain Delegation:** Nameservers for `gexpro.com` pointed to Cloudflare DNS.
+  - Subdomains: `connect.gexpro.com`, `admin.gexpro.com`, `api.gexpro.com`.
+
+---
+
+## 2. Razorpay Production Credentials (Payment Gateway)
+- [ ] **Razorpay Merchant Account (India):** Registered under Gexart Technologies (a unit of Gexart Ventures), West Bengal.
+- [ ] `RAZORPAY_KEY_ID`: Live key ID from Razorpay Dashboard.
+- [ ] `RAZORPAY_KEY_SECRET`: Live key secret.
+- [ ] `RAZORPAY_WEBHOOK_SECRET`: Secret used to authenticate webhooks at `https://api.gexpro.com/api/saas/webhook/razorpay`.
+
+---
+
+## 3. MSG91 (Indian SMS OTP Gateway)
+- [ ] **MSG91 Account:** Activated with Indian DLT (Distributed Ledger Technology) registration.
+- [ ] `MSG91_AUTH_KEY`: Authentication key.
+- [ ] `MSG91_SENDER_ID`: 6-character registered sender header (e.g. `GEXART` or `GEXPRO`).
+- [ ] `MSG91_DLT_TE_ID`: Registered DLT Template ID for the OTP message:
+  `{#var#} is your GexPro verification code. Valid for 5 minutes. Do not share this with anyone. Gexart Technologies`
+
+---
+
+## 4. Resend (Transactional Email Gateway)
+- [ ] **Resend Account:** Domain `gexpro.com` or `gexart.com` verified with SPF and DKIM DNS records.
+- [ ] `RESEND_API_KEY`: Production API key for automated delivery of:
+  - B2B GST tax invoices
+  - Email OTP login codes
+  - Trial ending notifications
+
+---
+
+## 5. Cloudflare Turnstile (Anti-Bot Protection)
+- [ ] `TURNSTILE_SITE_KEY` & `TURNSTILE_SECRET`: Generated in Cloudflare dashboard for public signup and demo booking forms.
