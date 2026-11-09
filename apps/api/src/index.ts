@@ -3,6 +3,7 @@ import { cors } from 'hono/cors';
 import { BusinessDO } from './business-do';
 import { requireBusinessMembership, type BusinessVariables } from './middleware/tenant';
 import { seedControlDatabase } from './db/seeds/control';
+import { authRoutes } from './routes/auth';
 import type { Env } from './types';
 
 export { BusinessDO };
@@ -136,6 +137,10 @@ businessRoutes.get('/next-number/:docType', async (c) => {
   const result = await stub.nextDocNumber(docType, branchId);
   return c.json(result);
 });
+
+// Mount Authentication Routes
+app.route('/auth', authRoutes);
+app.route('/api/auth', authRoutes);
 
 app.route('/api/business', businessRoutes);
 

@@ -3,6 +3,8 @@ import { AppShell } from './components/layout/app-shell';
 import { ThemeProvider } from './context/theme-context';
 import { DashboardPage } from './pages/dashboard';
 import { DevUiPage } from './pages/dev-ui';
+import { LoginPage } from './pages/login';
+import { ProfilePage } from './pages/profile';
 import { EmptyState } from '@gexpro/ui';
 
 function ModulePlaceholder({ title, description }: { title: string; description: string }) {
@@ -22,120 +24,132 @@ export function App() {
   return (
     <ThemeProvider defaultTheme="light">
       <BrowserRouter>
-        <AppShell>
-          <Routes>
-            <Route path="/" element={<DashboardPage />} />
-            <Route path="/dev/ui" element={<DevUiPage />} />
-            <Route
-              path="/sales/*"
-              element={
-                <ModulePlaceholder
-                  title="Sales & Invoicing Module"
-                  description="Invoices, Quotations, Credit Notes, and Payment In will be active in Step 8."
-                />
-              }
-            />
-            <Route
-              path="/pos"
-              element={
-                <ModulePlaceholder
-                  title="Retail POS Register"
-                  description="Full-screen POS terminal with barcode scanner and instant thermal print active in Step 11."
-                />
-              }
-            />
-            <Route
-              path="/restaurant/*"
-              element={
-                <ModulePlaceholder
-                  title="Restaurant Operating System"
-                  description="Table layout, KOT generation, and KDS via BusinessDO WebSockets active in Step 12."
-                />
-              }
-            />
-            <Route
-              path="/purchases/*"
-              element={
-                <ModulePlaceholder
-                  title="Purchases & Orders"
-                  description="Purchase orders, bills, and debit notes active in Step 9."
-                />
-              }
-            />
-            <Route
-              path="/expenses"
-              element={
-                <ModulePlaceholder
-                  title="Business Expenses"
-                  description="Record and categorize company expenses active in Step 9."
-                />
-              }
-            />
-            <Route
-              path="/items"
-              element={
-                <ModulePlaceholder
-                  title="Products & Services Catalog"
-                  description="Goods, services, barcodes, and HSN/SAC master active in Step 6."
-                />
-              }
-            />
-            <Route
-              path="/inventory/*"
-              element={
-                <ModulePlaceholder
-                  title="Inventory & Stock Management"
-                  description="Multi-warehouse stock ledger, adjustments, and batches active in Step 10."
-                />
-              }
-            />
-            <Route
-              path="/parties/*"
-              element={
-                <ModulePlaceholder
-                  title="Parties & CRM"
-                  description="Customer and vendor master with ledger statements active in Step 6."
-                />
-              }
-            />
-            <Route
-              path="/accounting/*"
-              element={
-                <ModulePlaceholder
-                  title="Accounting & Double Entry"
-                  description="Chart of accounts, journal entries, and trial balance active in Step 7."
-                />
-              }
-            />
-            <Route
-              path="/reports/*"
-              element={
-                <ModulePlaceholder
-                  title="Reports & Analytics"
-                  description="P&L, Balance Sheet, GSTR-1, and Stock reports active in Step 13."
-                />
-              }
-            />
-            <Route
-              path="/settings/*"
-              element={
-                <ModulePlaceholder
-                  title="Business Settings"
-                  description="Branches, users, permissions, and print formats active in Step 14."
-                />
-              }
-            />
-            <Route
-              path="*"
-              element={
-                <ModulePlaceholder
-                  title="Page Not Found"
-                  description="The page you are looking for does not exist or has been moved."
-                />
-              }
-            />
-          </Routes>
-        </AppShell>
+        <Routes>
+          {/* Unauthenticated Full-screen Routes */}
+          <Route path="/auth/login" element={<LoginPage />} />
+
+          {/* Authenticated Routes wrapped in AppShell */}
+          <Route
+            path="/*"
+            element={
+              <AppShell>
+                <Routes>
+                  <Route path="/" element={<DashboardPage />} />
+                  <Route path="/dev/ui" element={<DevUiPage />} />
+                  <Route path="/settings/profile" element={<ProfilePage />} />
+                  <Route
+                    path="/sales/*"
+                    element={
+                      <ModulePlaceholder
+                        title="Sales & Invoicing Module"
+                        description="Invoices, Quotations, Credit Notes, and Payment In will be active in Step 8."
+                      />
+                    }
+                  />
+                  <Route
+                    path="/pos"
+                    element={
+                      <ModulePlaceholder
+                        title="Retail POS Register"
+                        description="Full-screen POS terminal with barcode scanner and instant thermal print active in Step 11."
+                      />
+                    }
+                  />
+                  <Route
+                    path="/restaurant/*"
+                    element={
+                      <ModulePlaceholder
+                        title="Restaurant Operating System"
+                        description="Table layout, KOT generation, and KDS via BusinessDO WebSockets active in Step 12."
+                      />
+                    }
+                  />
+                  <Route
+                    path="/purchases/*"
+                    element={
+                      <ModulePlaceholder
+                        title="Purchases & Orders"
+                        description="Purchase orders, bills, and debit notes active in Step 9."
+                      />
+                    }
+                  />
+                  <Route
+                    path="/expenses"
+                    element={
+                      <ModulePlaceholder
+                        title="Business Expenses"
+                        description="Record and categorize company expenses active in Step 9."
+                      />
+                    }
+                  />
+                  <Route
+                    path="/items"
+                    element={
+                      <ModulePlaceholder
+                        title="Products & Services Catalog"
+                        description="Goods, services, barcodes, and HSN/SAC master active in Step 6."
+                      />
+                    }
+                  />
+                  <Route
+                    path="/inventory/*"
+                    element={
+                      <ModulePlaceholder
+                        title="Inventory & Stock Management"
+                        description="Multi-warehouse stock ledger, adjustments, and batches active in Step 10."
+                      />
+                    }
+                  />
+                  <Route
+                    path="/parties/*"
+                    element={
+                      <ModulePlaceholder
+                        title="Parties & CRM"
+                        description="Customer and vendor master with ledger statements active in Step 6."
+                      />
+                    }
+                  />
+                  <Route
+                    path="/accounting/*"
+                    element={
+                      <ModulePlaceholder
+                        title="Accounting & Double Entry"
+                        description="Chart of accounts, journal entries, and trial balance active in Step 7."
+                      />
+                    }
+                  />
+                  <Route
+                    path="/reports/*"
+                    element={
+                      <ModulePlaceholder
+                        title="Reports & Analytics"
+                        description="P&L, Balance Sheet, GSTR-1, and Stock reports active in Step 13."
+                      />
+                    }
+                  />
+                  <Route
+                    path="/settings/*"
+                    element={
+                      <ModulePlaceholder
+                        title="Business Settings"
+                        description="Branches, users, permissions, and print formats active in Step 14."
+                      />
+                    }
+                  />
+                  <Route
+                    path="*"
+                    element={
+                      <ModulePlaceholder
+                        title="Page Not Found"
+                        description="The page you are looking for does not exist or has been moved."
+                      />
+                    }
+                  />
+                </Routes>
+              </AppShell>
+            }
+          />
+        </Routes>
       </BrowserRouter>
     </ThemeProvider>
   );
