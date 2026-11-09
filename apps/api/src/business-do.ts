@@ -1,6 +1,9 @@
 import { DurableObject } from 'cloudflare:workers';
 import { BUSINESS_MIGRATION_SQL } from './db/business/migrations';
 import { seedBusinessDatabase, SeedBusinessOptions } from './db/seeds/business';
+import { PartyService, PartyInput, PartyRecord } from './services/party';
+import { ItemService, ItemInput, ItemRecord } from './services/item';
+import { BankService, BankAccountInput, BankAccountRecord } from './services/bank';
 import type { Env } from './types';
 
 export class BusinessDO extends DurableObject {
@@ -191,5 +194,122 @@ export class BusinessDO extends DurableObject {
       isHealthy: true,
       timestamp: new Date().toISOString(),
     };
+  }
+
+  // --- Masters RPC Methods ---
+
+  private get partyService(): PartyService {
+    return new PartyService((this.ctx.storage as any).sql);
+  }
+
+  private get itemService(): ItemService {
+    return new ItemService((this.ctx.storage as any).sql);
+  }
+
+  private get bankService(): BankService {
+    return new BankService(
+      (this.ctx.storage as any).sql,
+      (this.env as any).JWT_SECRET || 'gexpro-default-encryption-secret',
+    );
+  }
+
+  async createParty(data: PartyInput): Promise<PartyRecord> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.partyService.create(data);
+    });
+  }
+
+  async updateParty(id: string, data: Partial<PartyInput>): Promise<PartyRecord> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.partyService.update(id, data);
+    });
+  }
+
+  async deleteParty(id: string): Promise<boolean> {
+    return this.partyService.delete(id);
+  }
+
+  async getParty(id: string): Promise<PartyRecord | null> {
+    return this.partyService.getById(id);
+  }
+
+  async listParties(options: { type?: string; search?: string; limit?: number; offset?: number } = {}): Promise<{ parties: PartyRecord[]; total: number }> {
+    return this.partyService.list(options);
+  }
+
+  async getPartyLedger(partyId: string) {
+    return this.partyService.getLedger(partyId);
+  }
+
+  async createItem(data: ItemInput): Promise<ItemRecord> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.itemService.create(data);
+    });
+  }
+
+  async updateItem(id: string, data: Partial<ItemInput>): Promise<ItemRecord> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.itemService.update(id, data);
+    });
+  }
+
+  async deleteItem(id: string): Promise<boolean> {
+    return this.itemService.delete(id);
+  }
+
+  async getItem(id: string): Promise<ItemRecord | null> {
+    return this.itemService.getById(id);
+  }
+
+  async searchItems(query: string, limit = 20): Promise<ItemRecord[]> {
+    return this.itemService.search(query, limit);
+  }
+
+  async listItems(options: { search?: string; type?: string; categoryId?: string; limit?: number; offset?: number } = {}): Promise<{ items: ItemRecord[]; total: number }> {
+    return this.itemService.list(options);
+  }
+
+  async bulkInsertItems(items: ItemInput[]): Promise<{ insertedCount: number }> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.itemService.bulkInsert(items);
+    });
+  }
+
+  async createBankAccount(data: BankAccountInput): Promise<BankAccountRecord> {
+    return this.bankService.create(data);
+  }
+
+  async listBankAccounts(): Promise<BankAccountRecord[]> {
+    return this.bankService.list();
+  }
+
+  async deleteBankAccount(id: string): Promise<boolean> {
+    return this.bankService.delete(id);
+  }
+
+  async listUnits(): Promise<any[]> {
+    const sql = (this.ctx.storage as any).sql;
+    if (!sql) return [];
+    const cursor = sql.exec('SELECT * FROM units ORDER BY is_default DESC, name ASC');
+    const results: any[] = [];
+    let row = cursor.next();
+    while (!row.done && row.value) {
+      results.push(row.value);
+      row = cursor.next();
+    }
+    return results;
+  }
+
+  async listTaxRates(): Promise<any[]> {
+    const sql = (this.ctx.storage as any).sql;
+    if (!sql) return [];
+    const cursor = sql.exec('SELECT * FROM tax_rates WHERE is_active = 1 ORDER BY rate_basis_points ASC');
+    const results: any[] = [];
+    let row = cursor.next();
+    while (!row.done && row.value) {
+      results.push(row.value);
+      row = cursor.next();
+    }
+    return results;
   }
 }

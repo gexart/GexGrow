@@ -1,0 +1,254 @@
+import { Hono } from 'hono';
+import { z } from 'zod';
+import type { Env } from '../types';
+import type { BusinessVariables } from '../middleware/tenant';
+
+export const mastersRoutes = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
+
+// 1. PARTIES
+mastersRoutes.get('/parties', async (c) => {
+  const stub = c.get('businessStub');
+  const type = c.req.query('type');
+  const search = c.req.query('search') || c.req.query('q');
+  const limit = parseInt(c.req.query('limit') || '50', 10);
+  const offset = parseInt(c.req.query('offset') || '0', 10);
+
+  const result = await stub.listParties({ type, search, limit, offset });
+  return c.json(result);
+});
+
+mastersRoutes.post('/parties', async (c) => {
+  const stub = c.get('businessStub');
+  const body = await c.req.json().catch(() => ({}));
+
+  const schema = z.object({
+    name: z.string().min(1, 'Party name is required'),
+    type: z.enum(['CUSTOMER', 'VENDOR', 'BOTH']).default('CUSTOMER'),
+    phone: z.string().min(10, 'Valid 10-digit phone number is required'),
+    company: z.string().optional(),
+    email: z.string().email().optional().or(z.literal('')),
+    gstin: z.string().optional(),
+    pan: z.string().optional(),
+    billingAddress: z.string().optional(),
+    shippingAddress: z.string().optional(),
+    stateCode: z.string().default('19'),
+    creditLimitPaise: z.number().int().min(0).default(0),
+    creditDays: z.number().int().min(0).default(0),
+    openingBalancePaise: z.number().int().default(0),
+    openingBalanceType: z.enum(['RECEIVE', 'PAY']).default('RECEIVE'),
+    tags: z.array(z.string()).default([]),
+    notes: z.string().optional(),
+  });
+
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: 'Validation failed', details: parsed.error.format() }, 400);
+  }
+
+  try {
+    const party = await stub.createParty(parsed.data);
+    return c.json({ success: true, party }, 201);
+  } catch (err: any) {
+    return c.json({ error: err.message || 'Error creating party' }, 400);
+  }
+});
+
+mastersRoutes.get('/parties/:id', async (c) => {
+  const stub = c.get('businessStub');
+  const id = c.req.param('id');
+  const party = await stub.getParty(id);
+  if (!party) return c.json({ error: 'Party not found' }, 404);
+  return c.json(party);
+});
+
+mastersRoutes.put('/parties/:id', async (c) => {
+  const stub = c.get('businessStub');
+  const id = c.req.param('id');
+  const body = await c.req.json().catch(() => ({}));
+
+  try {
+    const updated = await stub.updateParty(id, body);
+    return c.json({ success: true, party: updated });
+  } catch (err: any) {
+    return c.json({ error: err.message || 'Error updating party' }, 400);
+  }
+});
+
+mastersRoutes.delete('/parties/:id', async (c) => {
+  const stub = c.get('businessStub');
+  const id = c.req.param('id');
+  await stub.deleteParty(id);
+  return c.json({ success: true });
+});
+
+mastersRoutes.get('/parties/:id/ledger', async (c) => {
+  const stub = c.get('businessStub');
+  const id = c.req.param('id');
+  try {
+    const ledger = await stub.getPartyLedger(id);
+    return c.json(ledger);
+  } catch (err: any) {
+    return c.json({ error: err.message || 'Error fetching ledger' }, 404);
+  }
+});
+
+// 2. ITEMS
+mastersRoutes.get('/items', async (c) => {
+  const stub = c.get('businessStub');
+  const search = c.req.query('search') || c.req.query('q');
+  const type = c.req.query('type');
+  const categoryId = c.req.query('categoryId');
+  const limit = parseInt(c.req.query('limit') || '50', 10);
+  const offset = parseInt(c.req.query('offset') || '0', 10);
+
+  const result = await stub.listItems({ search, type, categoryId, limit, offset });
+  return c.json(result);
+});
+
+mastersRoutes.get('/items/search', async (c) => {
+  const stub = c.get('businessStub');
+  const q = c.req.query('q') || c.req.query('search') || '';
+  const limit = parseInt(c.req.query('limit') || '20', 10);
+  const items = await stub.searchItems(q, limit);
+  return c.json({ items });
+});
+
+mastersRoutes.post('/items', async (c) => {
+  const stub = c.get('businessStub');
+  const body = await c.req.json().catch(() => ({}));
+
+  const schema = z.object({
+    name: z.string().min(1, 'Item name is required'),
+    type: z.enum(['GOODS', 'SERVICE']).default('GOODS'),
+    categoryId: z.string().optional(),
+    brand: z.string().optional(),
+    sku: z.string().optional(),
+    barcode: z.string().optional(),
+    hsnSac: z.string().optional(),
+    unitId: z.string().min(1, 'Unit is required'),
+    secondaryUnitId: z.string().optional(),
+    conversionFactorThousandths: z.number().int().default(1000),
+    salePricePaise: z.number().int().min(0, 'Sale price cannot be negative'),
+    purchasePricePaise: z.number().int().min(0).default(0),
+    mrpPaise: z.number().int().min(0).default(0),
+    wholesalePricePaise: z.number().int().min(0).default(0),
+    taxRateId: z.string().min(1, 'Tax rate is required'),
+    priceIncludesTax: z.boolean().default(false),
+    cessBasisPoints: z.number().int().default(0),
+    openingStockThousandths: z.number().int().default(0),
+    lowStockLevelThousandths: z.number().int().default(0),
+    trackBatch: z.boolean().default(false),
+    trackExpiry: z.boolean().default(false),
+    isActive: z.boolean().default(true),
+    showInPos: z.boolean().default(true),
+    showInRestaurant: z.boolean().default(false),
+  });
+
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: 'Validation failed', details: parsed.error.format() }, 400);
+  }
+
+  try {
+    const item = await stub.createItem(parsed.data);
+    return c.json({ success: true, item }, 201);
+  } catch (err: any) {
+    return c.json({ error: err.message || 'Error creating item' }, 400);
+  }
+});
+
+mastersRoutes.post('/items/bulk', async (c) => {
+  const stub = c.get('businessStub');
+  const body = await c.req.json().catch(() => ({}));
+  const items = Array.isArray(body.items) ? body.items : [];
+
+  if (items.length === 0) {
+    return c.json({ error: 'Items array cannot be empty' }, 400);
+  }
+
+  try {
+    const result = await stub.bulkInsertItems(items);
+    return c.json({ success: true, insertedCount: result.insertedCount });
+  } catch (err: any) {
+    return c.json({ error: err.message || 'Bulk insert failed' }, 400);
+  }
+});
+
+mastersRoutes.get('/items/:id', async (c) => {
+  const stub = c.get('businessStub');
+  const id = c.req.param('id');
+  const item = await stub.getItem(id);
+  if (!item) return c.json({ error: 'Item not found' }, 404);
+  return c.json(item);
+});
+
+mastersRoutes.put('/items/:id', async (c) => {
+  const stub = c.get('businessStub');
+  const id = c.req.param('id');
+  const body = await c.req.json().catch(() => ({}));
+
+  try {
+    const item = await stub.updateItem(id, body);
+    return c.json({ success: true, item });
+  } catch (err: any) {
+    return c.json({ error: err.message || 'Error updating item' }, 400);
+  }
+});
+
+mastersRoutes.delete('/items/:id', async (c) => {
+  const stub = c.get('businessStub');
+  const id = c.req.param('id');
+  await stub.deleteItem(id);
+  return c.json({ success: true });
+});
+
+// 3. BANK ACCOUNTS
+mastersRoutes.get('/banks', async (c) => {
+  const stub = c.get('businessStub');
+  const banks = await stub.listBankAccounts();
+  return c.json({ bankAccounts: banks });
+});
+
+mastersRoutes.post('/banks', async (c) => {
+  const stub = c.get('businessStub');
+  const body = await c.req.json().catch(() => ({}));
+
+  const schema = z.object({
+    name: z.string().min(1, 'Account name is required'),
+    accountType: z.enum(['BANK', 'CASH']).default('BANK'),
+    accountNumber: z.string().optional(),
+    ifsc: z.string().optional(),
+    branch: z.string().optional(),
+    upiId: z.string().optional(),
+    openingBalancePaise: z.number().int().default(0),
+    isDefault: z.boolean().default(false),
+  });
+
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: 'Validation failed', details: parsed.error.format() }, 400);
+  }
+
+  const account = await stub.createBankAccount(parsed.data);
+  return c.json({ success: true, account }, 201);
+});
+
+mastersRoutes.delete('/banks/:id', async (c) => {
+  const stub = c.get('businessStub');
+  const id = c.req.param('id');
+  await stub.deleteBankAccount(id);
+  return c.json({ success: true });
+});
+
+// 4. UNITS & TAXES
+mastersRoutes.get('/units', async (c) => {
+  const stub = c.get('businessStub');
+  const units = await stub.listUnits();
+  return c.json({ units });
+});
+
+mastersRoutes.get('/taxes', async (c) => {
+  const stub = c.get('businessStub');
+  const taxes = await stub.listTaxRates();
+  return c.json({ taxRates: taxes });
+});

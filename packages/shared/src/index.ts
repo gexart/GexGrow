@@ -6,4 +6,5 @@ export * from './money/conversion';
 export * from './money/format';
 export * from './money/words';
 export * from './utils/id';
+export * from './utils/import-mapper';
 export * from './auth/crypto';

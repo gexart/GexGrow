@@ -8,6 +8,9 @@ import {
   signJwt,
   verifyJwt,
   verifyPassword,
+  encryptAesGcm,
+  decryptAesGcm,
+  maskAccountNumber,
 } from './crypto';
 
 describe('Auth & Crypto Helpers (AGENTS.md §4)', () => {
@@ -93,5 +96,20 @@ describe('Auth & Crypto Helpers (AGENTS.md §4)', () => {
 
     const result = await verifyJwt(expiredToken, secret);
     expect(result).toBeNull();
+  });
+
+  it('encrypts and decrypts sensitive bank account numbers via AES-256-GCM', async () => {
+    const secret = 'aes-bank-encryption-key-for-business-do';
+    const originalAccount = '50100234567890';
+
+    const encrypted = await encryptAesGcm(originalAccount, secret);
+    expect(encrypted).not.toBe(originalAccount);
+    expect(encrypted.length).toBeGreaterThan(16);
+
+    const decrypted = await decryptAesGcm(encrypted, secret);
+    expect(decrypted).toBe(originalAccount);
+
+    expect(maskAccountNumber(originalAccount)).toBe('•••• 7890');
+    expect(maskAccountNumber('1234')).toBe('1234');
   });
 });

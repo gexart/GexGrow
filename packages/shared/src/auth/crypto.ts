@@ -266,3 +266,60 @@ export async function verifyJwt(token: string, secret: string): Promise<JwtPaylo
     return null;
   }
 }
+
+/**
+ * Encrypts sensitive data (e.g. bank account numbers) using AES-256-GCM
+ */
+export async function encryptAesGcm(plainText: string, secret: string): Promise<string> {
+  const enc = new TextEncoder();
+  const keyHash = await crypto.subtle.digest('SHA-256', enc.encode(secret));
+  const key = await crypto.subtle.importKey('raw', keyHash, { name: 'AES-GCM' }, false, ['encrypt']);
+
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const cipherBuffer = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv },
+    key,
+    enc.encode(plainText),
+  );
+
+  const combined = new Uint8Array(iv.length + cipherBuffer.byteLength);
+  combined.set(iv, 0);
+  combined.set(new Uint8Array(cipherBuffer), iv.length);
+
+  let binary = '';
+  for (let i = 0; i < combined.length; i++) {
+    binary += String.fromCharCode(combined[i]!);
+  }
+  return btoa(binary);
+}
+
+/**
+ * Decrypts AES-256-GCM encrypted ciphertext
+ */
+export async function decryptAesGcm(cipherTextB64: string, secret: string): Promise<string> {
+  const enc = new TextEncoder();
+  const keyHash = await crypto.subtle.digest('SHA-256', enc.encode(secret));
+  const key = await crypto.subtle.importKey('raw', keyHash, { name: 'AES-GCM' }, false, ['decrypt']);
+
+  const binary = atob(cipherTextB64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+
+  const iv = bytes.slice(0, 12);
+  const data = bytes.slice(12);
+
+  const decryptedBuffer = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, data);
+  return new TextDecoder().decode(decryptedBuffer);
+}
+
+/**
+ * Masks bank account number, displaying only the last 4 digits
+ */
+export function maskAccountNumber(accountNumber: string): string {
+  const clean = accountNumber.trim();
+  if (clean.length <= 4) return clean;
+  return `•••• ${clean.slice(-4)}`;
+}
+

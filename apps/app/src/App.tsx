@@ -7,6 +7,11 @@ import { LoginPage } from './pages/login';
 import { SignupPage } from './pages/signup';
 import { OnboardingWizardPage } from './pages/onboarding/wizard';
 import { ProfilePage } from './pages/profile';
+import { PartiesPage } from './pages/parties';
+import { PartyDetailPage } from './pages/parties/detail';
+import { ItemsPage } from './pages/items';
+import { ItemsImportPage } from './pages/items/import';
+import { BankingPage } from './pages/banking';
 import { EmptyState } from '@gexpro/ui';
 
 function ModulePlaceholder({ title, description }: { title: string; description: string }) {
@@ -42,6 +47,13 @@ export function App() {
                   <Route path="/" element={<DashboardPage />} />
                   <Route path="/dev/ui" element={<DevUiPage />} />
                   <Route path="/settings/profile" element={<ProfilePage />} />
+                  <Route path="/parties" element={<PartiesPage />} />
+                  <Route path="/parties/:id" element={<PartyDetailPage />} />
+                  <Route path="/items" element={<ItemsPage />} />
+                  <Route path="/inventory/items" element={<ItemsPage />} />
+                  <Route path="/items/import" element={<ItemsImportPage />} />
+                  <Route path="/banking" element={<BankingPage />} />
+                  <Route path="/accounting/banks" element={<BankingPage />} />
                   <Route
                     path="/sales/*"
                     element={

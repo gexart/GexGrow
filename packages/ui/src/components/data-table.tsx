@@ -24,6 +24,7 @@ export interface ActionItem<T> {
 export interface DataTableProps<T> {
   columns: ColumnDef<T>[];
   data: T[];
+  isLoading?: boolean;
   keyExtractor?: (row: T) => string;
   keyField?: keyof T;
   selectedIds?: string[];
@@ -38,6 +39,7 @@ export interface DataTableProps<T> {
 export function DataTable<T>({
   columns,
   data,
+  isLoading = false,
   keyExtractor,
   keyField,
   selectedIds = [],
@@ -127,7 +129,19 @@ export function DataTable<T>({
             </tr>
           </thead>
           <tbody className="divide-y divide-mist dark:divide-slate-800/80">
-            {data.length === 0 ? (
+            {isLoading ? (
+              <tr>
+                <td
+                  colSpan={columns.length + (showCheckbox ? 1 : 0) + (rowActions ? 1 : 0)}
+                  className="p-8 text-center"
+                >
+                  <div className="flex items-center justify-center gap-2 text-sm text-text-muted">
+                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-flux-orange border-t-transparent" />
+                    <span>Loading data...</span>
+                  </div>
+                </td>
+              </tr>
+            ) : data.length === 0 ? (
               <tr>
                 <td
                   colSpan={columns.length + (showCheckbox ? 1 : 0) + (rowActions ? 1 : 0)}

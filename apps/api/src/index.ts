@@ -5,6 +5,7 @@ import { requireBusinessMembership, type BusinessVariables } from './middleware/
 import { seedControlDatabase } from './db/seeds/control';
 import { authRoutes } from './routes/auth';
 import { onboardingRoutes } from './routes/onboarding';
+import { mastersRoutes } from './routes/masters';
 import type { Env } from './types';
 
 export { BusinessDO };
@@ -147,6 +148,15 @@ app.route('/api/auth', authRoutes);
 app.route('/onboarding', onboardingRoutes);
 app.route('/api/onboarding', onboardingRoutes);
 
+// Mount Business Masters Routes (Guarded by requireBusinessMembership)
+businessRoutes.route('/masters', mastersRoutes);
+businessRoutes.route('/', mastersRoutes);
+
 app.route('/api/business', businessRoutes);
+
+const mastersApp = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
+mastersApp.use('*', requireBusinessMembership);
+mastersApp.route('/', mastersRoutes);
+app.route('/api/masters', mastersApp);
 
 export default app;

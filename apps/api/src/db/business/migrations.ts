@@ -164,6 +164,25 @@ CREATE TABLE IF NOT EXISTS price_lists (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS bank_accounts (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  account_type TEXT NOT NULL DEFAULT 'BANK',
+  account_number_encrypted TEXT,
+  last_4 TEXT,
+  ifsc TEXT,
+  branch TEXT,
+  upi_id TEXT,
+  opening_balance_paise INTEGER NOT NULL DEFAULT 0,
+  current_balance_paise INTEGER NOT NULL DEFAULT 0,
+  is_default INTEGER NOT NULL DEFAULT 0,
+  chart_account_id TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT
+);
+CREATE INDEX IF NOT EXISTS bank_accounts_deleted_at_idx ON bank_accounts(deleted_at);
+
 CREATE TABLE IF NOT EXISTS accounts (
   id TEXT PRIMARY KEY,
   code TEXT NOT NULL UNIQUE,

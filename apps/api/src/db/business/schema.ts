@@ -210,6 +210,31 @@ export const priceLists = sqliteTable('price_lists', {
   createdAt: text('created_at').notNull(),
 });
 
+// 10b. Bank Accounts & Cash Accounts (Encrypted AES-256-GCM storage)
+export const bankAccounts = sqliteTable(
+  'bank_accounts',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    accountType: text('account_type').notNull().default('BANK'), // 'BANK' or 'CASH'
+    accountNumberEncrypted: text('account_number_encrypted'),
+    last4: text('last_4'),
+    ifsc: text('ifsc'),
+    branch: text('branch'),
+    upiId: text('upi_id'),
+    openingBalancePaise: integer('opening_balance_paise').notNull().default(0),
+    currentBalancePaise: integer('current_balance_paise').notNull().default(0),
+    isDefault: integer('is_default', { mode: 'boolean' }).notNull().default(false),
+    chartAccountId: text('chart_account_id'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+    deletedAt: text('deleted_at'),
+  },
+  (table) => ({
+    deletedAtIdx: index('bank_accounts_deleted_at_idx').on(table.deletedAt),
+  }),
+);
+
 // 11. Chart of Accounts (Double Entry Foundation)
 export const accounts = sqliteTable(
   'accounts',
