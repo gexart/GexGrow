@@ -1,0 +1,37 @@
+---
+import MarketingLayout from '../layouts/MarketingLayout.astro';
+import { PricingCalculator } from '../components/PricingCalculator';
+---
+
+<MarketingLayout title="Pricing & Module Plans — GexPro">
+  <div class="py-16 px-6 max-w-7xl mx-auto space-y-12">
+    <div class="text-center max-w-3xl mx-auto">
+      <span class="text-xs font-bold uppercase tracking-wider text-flux-orange bg-flux-orange/10 px-3 py-1 rounded-full">
+        Modular Indian Pricing
+      </span>
+      <h1 class="text-3xl sm:text-5xl font-extrabold text-midnight mt-3 tracking-tight">
+        Transparent pricing. Pay only for what you use.
+      </h1>
+      <p class="text-base text-slate-600 mt-3">
+        Mix and match the exact business tools you need. All plans include 14-day free trial with full access.
+      </p>
+    </div>
+
+    <PricingCalculator client:load />
+
+    <!-- FAQ -->
+    <div class="max-w-4xl mx-auto pt-12 border-t border-slate-200">
+      <h3 class="text-2xl font-bold text-midnight text-center mb-8">Frequently Asked Questions</h3>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
+        <div class="bg-white p-5 rounded-xl border border-slate-200">
+          <h4 class="font-bold text-sm text-slate-900 mb-1">What payment methods are supported?</h4>
+          <p class="text-slate-600">We accept UPI (Google Pay, PhonePe, Paytm, BHIM), Net Banking across 50+ Indian banks, and all RuPay, Visa, and Mastercard credit and debit cards via Razorpay.</p>
+        </div>
+        <div class="bg-white p-5 rounded-xl border border-slate-200">
+          <h4 class="font-bold text-sm text-slate-900 mb-1">Can I add or remove modules later?</h4>
+          <p class="text-slate-600">Yes! You can add extra modules at any time with instant pro-rated billing, or downgrade modules at the end of your billing cycle from the Subscription dashboard.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</MarketingLayout>

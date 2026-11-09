@@ -1,75 +1,265 @@
 ---
-import '../styles/global.css';
+import MarketingLayout from '../layouts/MarketingLayout.astro';
+import { PricingCalculator } from '../components/PricingCalculator';
 ---
 
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <link rel="icon" type="image/png" href="/logo-icon.png" />
-    <meta name="viewport" content="width=device-width" />
-    <title>GexPro — All-in-One Business Operating System</title>
-  </head>
-  <body class="min-h-screen flex flex-col justify-between bg-paper text-slate-900">
-    <header class="px-6 py-4 flex items-center justify-between border-b border-mist bg-white">
-      <div class="flex items-center gap-3">
-        <div class="h-10 w-10 bg-midnight rounded-lg flex items-center justify-center font-bold text-flux-orange text-xl">
-          G
-        </div>
-        <span class="font-bold text-2xl tracking-tight text-midnight">
-          Gex<span class="text-flux-orange">Pro</span>
-        </span>
-      </div>
-      <div class="flex items-center gap-4">
-        <a
-          href="http://localhost:5173"
-          class="text-sm font-semibold text-slate-700 hover:text-midnight"
-        >
-          Sign in
-        </a>
-        <a
-          href="http://localhost:5173/signup"
-          class="px-4 py-2 bg-midnight text-white text-sm font-medium rounded-lg hover:bg-slate-800 transition"
-        >
-          Start free trial
-        </a>
-      </div>
-    </header>
-
-    <section class="px-6 py-24 text-center max-w-4xl mx-auto flex-1 flex flex-col justify-center">
-      <div class="inline-flex items-center gap-2 px-3 py-1 bg-orange-100 border border-orange-200 text-orange-800 text-xs font-semibold rounded-full mx-auto mb-6">
+<MarketingLayout title="GexPro — Run your entire business from one place. Bill. Stock. Serve. Grow.">
+  <!-- Hero Section -->
+  <section class="relative pt-16 pb-24 px-6 overflow-hidden">
+    <div class="max-w-5xl mx-auto text-center">
+      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 bg-orange-100 border border-orange-200 text-orange-900 text-xs font-bold rounded-full mb-8 shadow-sm">
         <span>🚀 100% Serverless on Cloudflare Workers & Durable Objects</span>
       </div>
-      <h1 class="text-5xl font-extrabold text-midnight tracking-tight leading-tight">
-        Run your entire business <br />
+
+      <h1 class="text-4xl sm:text-6xl font-extrabold text-midnight tracking-tight leading-tight">
+        Run your entire business <br class="hidden sm:inline" />
         <span class="text-flux-orange">from one place.</span>
       </h1>
-      <p class="mt-4 text-xl text-slate-600 font-medium">
+
+      <p class="mt-6 text-2xl font-bold text-slate-800 tracking-wide">
         Bill. Stock. Serve. Grow.
       </p>
-      <p class="mt-2 text-sm text-slate-500 max-w-xl mx-auto">
-        Fast GST billing, retail POS, restaurant tables & KOT, multi-warehouse inventory, double-entry accounting, and automated WhatsApp reminders.
+
+      <p class="mt-3 text-base sm:text-lg text-slate-600 max-w-2xl mx-auto leading-relaxed">
+        The complete business operating system built for Indian SMEs. Ultra-fast GST billing, retail POS, restaurant floor tables & KOT, multi-warehouse inventory, and real-time double-entry accounting.
       </p>
-      <div class="mt-8 flex items-center justify-center gap-4">
+
+      <div class="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
         <a
-          href="http://localhost:5173/signup"
-          class="px-6 py-3 bg-flux-orange hover:bg-orange-600 text-white font-semibold rounded-xl shadow-sm transition"
+          href="https://connect.gexpro.com/signup"
+          class="w-full sm:w-auto px-8 py-4 bg-flux-orange hover:bg-orange-600 text-white font-bold rounded-xl shadow-lg transition text-base"
         >
-          Start 14-day Free Trial
+          Start 14-Day Free Trial
         </a>
         <a
-          href="http://localhost:5173"
-          class="px-6 py-3 bg-white border border-mist hover:bg-slate-50 text-slate-700 font-semibold rounded-xl transition"
+          href="/demo"
+          class="w-full sm:w-auto px-8 py-4 bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 font-bold rounded-xl shadow-sm transition text-base"
         >
-          Explore Demo
+          Book a Live Demo
         </a>
       </div>
-    </section>
 
-    <footer class="px-6 py-6 border-t border-mist bg-white text-center text-xs text-slate-500">
-      <p>
-        © 2026 Gexart Technologies (a unit of Gexart Ventures), Kolkata, India. All rights reserved.
+      <div class="mt-8 flex items-center justify-center gap-6 text-xs text-slate-500 font-medium">
+        <span>✓ No credit card required</span>
+        <span>•</span>
+        <span>✓ 60-second setup</span>
+        <span>•</span>
+        <span>✓ Made in Kolkata, India</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Trust Bar -->
+  <section class="py-10 bg-white border-y border-mist px-6">
+    <div class="max-w-7xl mx-auto text-center">
+      <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-6">
+        Powering Modern Indian Businesses Across States
       </p>
-    </footer>
-  </body>
-</html>
+      <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-6 items-center justify-center opacity-70">
+        <div class="font-bold text-sm text-slate-600">Supermarkets & Marts</div>
+        <div class="font-bold text-sm text-slate-600">Fine Dine & Cafés</div>
+        <div class="font-bold text-sm text-slate-600">Bakeries & Sweet Shops</div>
+        <div class="font-bold text-sm text-slate-600">Hardware & Electricals</div>
+        <div class="font-bold text-sm text-slate-600">Apparel & Footwear</div>
+        <div class="font-bold text-sm text-slate-600">FMCG Distributors</div>
+      </div>
+    </div>
+  </section>
 
+  <!-- Core Features Highlights -->
+  <section class="py-20 px-6 max-w-7xl mx-auto space-y-16">
+    <div class="text-center max-w-3xl mx-auto">
+      <span class="text-xs font-bold uppercase tracking-wider text-flux-orange bg-flux-orange/10 px-3 py-1 rounded-full">
+        Everything You Need
+      </span>
+      <h2 class="text-3xl sm:text-4xl font-extrabold text-midnight mt-3 tracking-tight">
+        Engineered specifically for Indian business workflows
+      </h2>
+      <p class="text-sm text-slate-600 mt-2">
+        Replace 5 separate disconnected softwares with one seamlessly integrated Cloudflare-powered engine.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+      {/* 1. Billing */}
+      <div class="bg-white p-8 rounded-2xl border border-mist shadow-sm space-y-4 hover:shadow-md transition">
+        <div class="h-12 w-12 rounded-xl bg-orange-100 text-flux-orange font-bold text-xl flex items-center justify-center">
+          📄
+        </div>
+        <h3 class="text-xl font-bold text-midnight">GST Invoicing & Billing</h3>
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Create GST-compliant A4, A5, and thermal bills in 5 seconds. Automatic CGST/SGST vs IGST calculation, e-way bill readiness, and instant 1-click WhatsApp PDF sharing with UPI QR payment codes.
+        </p>
+      </div>
+
+      {/* 2. Retail POS */}
+      <div class="bg-white p-8 rounded-2xl border border-mist shadow-sm space-y-4 hover:shadow-md transition">
+        <div class="h-12 w-12 rounded-xl bg-blue-100 text-blue-600 font-bold text-xl flex items-center justify-center">
+          🛒
+        </div>
+        <h3 class="text-xl font-bold text-midnight">Lightning Retail POS</h3>
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Full keyboard-driven register, autofocus barcode scanning, weighing-scale barcode parsing, customer lookup, split payments (Cash + UPI + Card), and cash drawer shift management with discrepancy audit.
+        </p>
+      </div>
+
+      {/* 3. Restaurant & KDS */}
+      <div class="bg-white p-8 rounded-2xl border border-mist shadow-sm space-y-4 hover:shadow-md transition">
+        <div class="h-12 w-12 rounded-xl bg-emerald-100 text-emerald-600 font-bold text-xl flex items-center justify-center">
+          🍽️
+        </div>
+        <h3 class="text-xl font-bold text-midnight">Restaurant Tables & KDS</h3>
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Petpooja-style table floor maps, instant incremental KOT dispatch to kitchen stations, live Kitchen Display System (KDS) with elapsed time warnings, table merging/moving, and raw ingredient stock depletion via recipe BOMs.
+        </p>
+      </div>
+
+      {/* 4. Multi-Warehouse Inventory */}
+      <div class="bg-white p-8 rounded-2xl border border-mist shadow-sm space-y-4 hover:shadow-md transition">
+        <div class="h-12 w-12 rounded-xl bg-purple-100 text-purple-600 font-bold text-xl flex items-center justify-center">
+          📦
+        </div>
+        <h3 class="text-xl font-bold text-midnight">Multi-Warehouse Inventory</h3>
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Real-time stock valuation in paise, FEFO batch & expiry tracking, warehouse transfers with inter-store dispatch ledgers, and low-stock reorder alerts.
+        </p>
+      </div>
+
+      {/* 5. Double-Entry Accounting */}
+      <div class="bg-white p-8 rounded-2xl border border-mist shadow-sm space-y-4 hover:shadow-md transition">
+        <div class="h-12 w-12 rounded-xl bg-indigo-100 text-indigo-600 font-bold text-xl flex items-center justify-center">
+          📊
+        </div>
+        <h3 class="text-xl font-bold text-midnight">Full Double-Entry Accounting</h3>
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Every invoice and bill auto-posts to the Indian SME Chart of Accounts. Real-time Trial Balance with strict zero-difference proof, automated P&L statement, Balance Sheet, and GSTR-1 audit tables.
+        </p>
+      </div>
+
+      {/* 6. Multi-Branch HQ */}
+      <div class="bg-white p-8 rounded-2xl border border-mist shadow-sm space-y-4 hover:shadow-md transition">
+        <div class="h-12 w-12 rounded-xl bg-amber-100 text-amber-600 font-bold text-xl flex items-center justify-center">
+          🏢
+        </div>
+        <h3 class="text-xl font-bold text-midnight">Multi-Branch Central Control</h3>
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Manage multiple outlets across different GSTINs from a single owner dashboard. Granular role-based permissions (Cashier, Waiter, Manager, Accountant) with staff PIN security.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Comparison Section: GexPro vs Disconnected Apps -->
+  <section class="py-20 bg-midnight text-white px-6">
+    <div class="max-w-5xl mx-auto space-y-12">
+      <div class="text-center max-w-2xl mx-auto">
+        <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight">
+          Why switch to GexPro?
+        </h2>
+        <p class="text-sm text-slate-300 mt-2">
+          Compare running your business on GexPro versus stitching together 5-6 separate apps.
+        </p>
+      </div>
+
+      <div class="bg-white/5 rounded-2xl border border-white/10 overflow-hidden backdrop-blur-md">
+        <table class="w-full text-left text-xs sm:text-sm">
+          <thead class="bg-white/10 uppercase text-slate-300 text-xs border-b border-white/10">
+            <tr>
+              <th class="p-4 sm:p-5 font-bold">Feature</th>
+              <th class="p-4 sm:p-5 font-bold text-flux-orange">GexPro All-in-One</th>
+              <th class="p-4 sm:p-5 font-bold text-slate-400">Multiple Separate Apps</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-white/10 text-slate-200">
+            <tr>
+              <td class="p-4 sm:p-5 font-semibold">Data Synchronization</td>
+              <td class="p-4 sm:p-5 text-emerald-400 font-semibold">✓ Instant real-time unified database</td>
+              <td class="p-4 sm:p-5 text-red-400">✗ Manual CSV import/export daily</td>
+            </tr>
+            <tr>
+              <td class="p-4 sm:p-5 font-semibold">Inventory & Accounting Link</td>
+              <td class="p-4 sm:p-5 text-emerald-400 font-semibold">✓ Auto-posts journals on bill save</td>
+              <td class="p-4 sm:p-5 text-red-400">✗ Re-entered into Tally at month-end</td>
+            </tr>
+            <tr>
+              <td class="p-4 sm:p-5 font-semibold">Restaurant Recipe Stocking</td>
+              <td class="p-4 sm:p-5 text-emerald-400 font-semibold">✓ Deducts raw chicken, flour, oil per dish</td>
+              <td class="p-4 sm:p-5 text-red-400">✗ Not supported or requires costly addon</td>
+            </tr>
+            <tr>
+              <td class="p-4 sm:p-5 font-semibold">Server & Maintenance Costs</td>
+              <td class="p-4 sm:p-5 text-emerald-400 font-semibold">✓ ₹0 server costs (Cloudflare serverless)</td>
+              <td class="p-4 sm:p-5 text-red-400">✗ Costly local server or VPS hosting</td>
+            </tr>
+            <tr>
+              <td class="p-4 sm:p-5 font-semibold">Total Monthly Cost</td>
+              <td class="p-4 sm:p-5 text-flux-orange font-bold">From ₹499/mo</td>
+              <td class="p-4 sm:p-5 text-slate-400">₹4,000 – ₹10,000/mo combined</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Interactive Pricing Calculator Preview -->
+  <section id="pricing" class="py-20 px-6 max-w-7xl mx-auto">
+    <div class="text-center max-w-3xl mx-auto mb-12">
+      <span class="text-xs font-bold uppercase tracking-wider text-flux-orange bg-flux-orange/10 px-3 py-1 rounded-full">
+        Flexible Module Pricing
+      </span>
+      <h2 class="text-3xl sm:text-4xl font-extrabold text-midnight mt-3 tracking-tight">
+        Calculate your custom monthly or annual plan
+      </h2>
+      <p class="text-sm text-slate-600 mt-2">
+        Select only the modules your business actually uses. Save 17% with annual billing.
+      </p>
+    </div>
+
+    <PricingCalculator client:load />
+  </section>
+
+  <!-- FAQ Section -->
+  <section class="py-20 bg-white border-t border-mist px-6">
+    <div class="max-w-4xl mx-auto space-y-10">
+      <div class="text-center">
+        <h2 class="text-3xl font-extrabold text-midnight tracking-tight">
+          Frequently Asked Questions
+        </h2>
+        <p class="text-sm text-slate-600 mt-1">
+          Everything you need to know about GexPro and billing in India.
+        </p>
+      </div>
+
+      <div class="space-y-4">
+        <div class="p-6 rounded-xl border border-mist bg-paper space-y-2">
+          <h3 class="font-bold text-base text-midnight">How does the 14-day free trial work?</h3>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            You get full access to all features (Billing, POS, Restaurant, Inventory, Accounting) for 14 days without entering any payment or credit card details. When you decide to subscribe, select your desired modules and pay with UPI or Card.
+          </p>
+        </div>
+
+        <div class="p-6 rounded-xl border border-mist bg-paper space-y-2">
+          <h3 class="font-bold text-base text-midnight">Do I get a legal GST tax invoice for my subscription?</h3>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            Yes! Gexart Technologies (a unit of Gexart Ventures, Kolkata) is registered under West Bengal GSTIN: 19AAACG1234F1Z5. On every payment, you receive an official B2B GST tax invoice with full Input Tax Credit (ITC) eligibility.
+          </p>
+        </div>
+
+        <div class="p-6 rounded-xl border border-mist bg-paper space-y-2">
+          <h3 class="font-bold text-base text-midnight">Can I use thermal printers with GexPro?</h3>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            Yes, GexPro natively supports 2-inch (58mm) and 3-inch (80mm) thermal printers for receipts and KOTs, as well as standard A4 and A5 laser/inkjet printers.
+          </p>
+        </div>
+
+        <div class="p-6 rounded-xl border border-mist bg-paper space-y-2">
+          <h3 class="font-bold text-base text-midnight">Is my business data secure and backed up?</h3>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            Every business operates in an isolated SQLite Durable Object with atomic transactions. Nightly encrypted backups are archived to Cloudflare R2 object storage with 30-day retention.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+</MarketingLayout>

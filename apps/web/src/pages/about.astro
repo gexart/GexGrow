@@ -1,0 +1,42 @@
+---
+import MarketingLayout from '../layouts/MarketingLayout.astro';
+---
+
+<MarketingLayout title="About GexPro & Gexart Technologies — Kolkata, India">
+  <div class="py-16 px-6 max-w-4xl mx-auto space-y-12">
+    <div class="text-center max-w-2xl mx-auto">
+      <span class="text-xs font-bold uppercase tracking-wider text-flux-orange bg-flux-orange/10 px-3 py-1 rounded-full">
+        Our Story & Mission
+      </span>
+      <h1 class="text-3xl sm:text-5xl font-extrabold text-midnight mt-3 tracking-tight">
+        Building the operating system for Indian commerce
+      </h1>
+      <p class="text-base text-slate-600 mt-3">
+        Engineered with passion in Kolkata by Gexart Technologies (a unit of Gexart Ventures).
+      </p>
+    </div>
+
+    <div class="bg-white p-8 sm:p-12 rounded-2xl border border-slate-200 shadow-sm space-y-6 text-slate-700 leading-relaxed text-sm">
+      <p>
+        Across India, over 63 million small and medium enterprises drive the national economy. Yet, most shop owners, restaurateurs, and distributors are forced to juggle 5 or 6 separate disconnected softwares — one for billing, one for the barcode scanner, one for restaurant tables, one for inventory, and Tally for the accountant.
+      </p>
+      <p>
+        At <strong>Gexart Technologies</strong>, we set out to solve this fragmentation from the ground up. We built <strong>GexPro</strong> as a single, cohesive operating system powered 100% by Cloudflare's serverless edge infrastructure.
+      </p>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-6 border-t border-slate-200 text-center">
+        <div class="p-4 rounded-xl bg-paper">
+          <div class="text-2xl font-bold text-midnight">&lt; 150ms</div>
+          <div class="text-xs text-slate-500 mt-1">Average Edge API Latency across India</div>
+        </div>
+        <div class="p-4 rounded-xl bg-paper">
+          <div class="text-2xl font-bold text-midnight">100% Isolated</div>
+          <div class="text-xs text-slate-500 mt-1">Dedicated SQLite DB per business</div>
+        </div>
+        <div class="p-4 rounded-xl bg-paper">
+          <div class="text-2xl font-bold text-midnight">Double-Entry</div>
+          <div class="text-xs text-slate-500 mt-1">Mathematical trial balance reconciliation</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</MarketingLayout>

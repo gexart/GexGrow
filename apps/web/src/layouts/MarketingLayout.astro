@@ -1,0 +1,218 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description?: string;
+  ogType?: string;
+}
+
+const {
+  title,
+  description = 'GexPro — All-in-one business operating system for Indian SMEs. Fast GST billing, retail POS, restaurant tables & KOT, inventory, and accounting.',
+  ogType = 'website',
+} = Astro.props;
+
+const canonicalURL = new URL(Astro.url.pathname, Astro.site || 'https://gexpro.com');
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="canonical" href={canonicalURL} />
+
+    <!-- Primary Meta Tags -->
+    <title>{title}</title>
+    <meta name="title" content={title} />
+    <meta name="description" content={description} />
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content={ogType} />
+    <meta property="og:url" content={canonicalURL} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content="https://gexpro.com/og-image.png" />
+
+    <!-- Twitter -->
+    <meta property="twitter:card" content="summary_large_image" />
+    <meta property="twitter:url" content={canonicalURL} />
+    <meta property="twitter:title" content={title} />
+    <meta property="twitter:description" content={description} />
+
+    <!-- JSON-LD Structured Data -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://gexpro.com/#organization",
+            "name": "Gexart Technologies (a unit of Gexart Ventures)",
+            "url": "https://gexpro.com",
+            "logo": "https://gexpro.com/favicon.svg",
+            "contactPoint": {
+              "@type": "ContactPoint",
+              "telephone": "+91-8274872626",
+              "contactType": "customer service",
+              "email": "info@gexart.com",
+              "areaServed": "IN"
+            },
+            "address": {
+              "@type": "PostalAddress",
+              "streetAddress": "Rajarhat, New Town",
+              "addressLocality": "Kolkata",
+              "postalCode": "700135",
+              "addressRegion": "West Bengal",
+              "addressCountry": "IN"
+            }
+          },
+          {
+            "@type": "SoftwareApplication",
+            "name": "GexPro",
+            "applicationCategory": "BusinessApplication",
+            "operatingSystem": "Web, Android, iOS, Windows",
+            "offers": {
+              "@type": "Offer",
+              "price": "499.00",
+              "priceCurrency": "INR"
+            }
+          }
+        ]
+      }
+    </script>
+  </head>
+
+  <body class="min-h-screen flex flex-col bg-paper text-slate-900 font-sans antialiased">
+    <!-- Top Nav -->
+    <header class="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-mist px-6 py-4">
+      <div class="max-w-7xl mx-auto flex items-center justify-between">
+        <a href="/" class="flex items-center gap-3">
+          <div class="h-10 w-10 bg-midnight rounded-xl flex items-center justify-center font-bold text-flux-orange text-xl shadow-sm">
+            G
+          </div>
+          <span class="font-bold text-2xl tracking-tight text-midnight">
+            Gex<span class="text-flux-orange">Pro</span>
+          </span>
+        </a>
+
+        <!-- Desktop Navigation -->
+        <nav class="hidden md:flex items-center gap-8 text-sm font-semibold text-slate-700">
+          <a href="/features" class="hover:text-midnight transition">Features</a>
+          <a href="/pricing" class="hover:text-midnight transition">Pricing</a>
+          <a href="/demo" class="hover:text-midnight transition">Book a Demo</a>
+          <a href="/about" class="hover:text-midnight transition">About Us</a>
+          <a href="/contact" class="hover:text-midnight transition">Contact</a>
+        </nav>
+
+        <div class="flex items-center gap-4">
+          <a
+            href="https://connect.gexpro.com/auth/login"
+            class="text-sm font-semibold text-slate-700 hover:text-midnight"
+          >
+            Sign in
+          </a>
+          <a
+            href="https://connect.gexpro.com/signup"
+            class="px-4 py-2 bg-midnight text-white text-sm font-medium rounded-lg hover:bg-slate-800 shadow-sm transition"
+          >
+            Start free trial
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <slot />
+    </main>
+
+    <!-- Floating WhatsApp button -->
+    <a
+      href="https://wa.me/918274872626?text=Hi%20GexPro%20team,%20I%20am%20interested%20in%20a%20demo%20of%20GexPro."
+      target="_blank"
+      rel="noopener noreferrer"
+      class="fixed bottom-6 right-6 z-40 bg-emerald-500 hover:bg-emerald-600 text-white p-3.5 rounded-full shadow-xl flex items-center gap-2 font-semibold text-sm transition"
+      aria-label="Chat on WhatsApp"
+    >
+      <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24">
+        <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.771-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.312.045-.694.075-2.008-.474-1.688-.707-2.775-2.435-2.859-2.548-.084-.112-.686-.913-.686-1.741 0-.829.434-1.237.587-1.393.144-.146.312-.182.417-.182.103 0 .208.001.299.006.096.005.224-.036.35.267.129.312.441 1.077.48 1.157.039.08.065.174.013.28-.052.107-.078.174-.156.267-.078.093-.163.208-.233.279-.08.082-.163.172-.07.332.093.161.413.682.887 1.103.61.542 1.124.71 1.284.79.16.08.254.067.348-.041.094-.108.404-.471.512-.632.108-.161.216-.134.364-.08.148.054.938.442 1.099.522.16.08.267.12.307.187.039.067.039.387-.105.792z"/>
+      </svg>
+      <span class="hidden sm:inline">Chat on WhatsApp</span>
+    </a>
+
+    <!-- Footer -->
+    <footer class="bg-midnight text-white border-t border-slate-800 pt-16 pb-12 px-6">
+      <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-10 pb-12 border-b border-slate-800">
+        <!-- Col 1 -->
+        <div class="space-y-4">
+          <div class="flex items-center gap-3">
+            <div class="h-9 w-9 bg-flux-orange/20 rounded-lg flex items-center justify-center font-bold text-flux-orange text-lg">
+              G
+            </div>
+            <span class="font-bold text-xl tracking-tight text-white">
+              Gex<span class="text-flux-orange">Pro</span>
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            The all-in-one business operating system for Indian retailers, restaurants, distributors, and growing enterprises.
+          </p>
+          <div class="text-xs text-slate-300 space-y-1">
+            <div class="font-semibold text-white">Gexart Technologies (a unit of Gexart Ventures)</div>
+            <div>Rajarhat, New Town, Kolkata – 700135, West Bengal, India</div>
+            <div>Email: <a href="mailto:info@gexart.com" class="hover:text-flux-orange underline">info@gexart.com</a></div>
+            <div>Phone: <a href="tel:+918274872626" class="hover:text-flux-orange">+91 8274872626</a> · <a href="tel:+919038991880" class="hover:text-flux-orange">+91 9038991880</a></div>
+          </div>
+        </div>
+
+        <!-- Col 2: Solutions -->
+        <div class="space-y-3">
+          <h4 class="text-sm font-bold uppercase tracking-wider text-slate-200">Solutions</h4>
+          <ul class="text-xs space-y-2 text-slate-400">
+            <li><a href="/features#billing" class="hover:text-white transition">GST Billing & Invoicing</a></li>
+            <li><a href="/features#pos" class="hover:text-white transition">Retail POS & Barcode Scanner</a></li>
+            <li><a href="/features#restaurant" class="hover:text-white transition">Restaurant POS, Tables & KDS</a></li>
+            <li><a href="/features#inventory" class="hover:text-white transition">Multi-Warehouse Inventory</a></li>
+            <li><a href="/features#accounting" class="hover:text-white transition">Double-Entry Accounting</a></li>
+            <li><a href="/features#multibranch" class="hover:text-white transition">Multi-Branch Management</a></li>
+          </ul>
+        </div>
+
+        <!-- Col 3: Company -->
+        <div class="space-y-3">
+          <h4 class="text-sm font-bold uppercase tracking-wider text-slate-200">Company</h4>
+          <ul class="text-xs space-y-2 text-slate-400">
+            <li><a href="/about" class="hover:text-white transition">About Gexart</a></li>
+            <li><a href="/pricing" class="hover:text-white transition">Pricing Plans</a></li>
+            <li><a href="/demo" class="hover:text-white transition">Book a Live Demo</a></li>
+            <li><a href="/contact" class="hover:text-white transition">Contact Us</a></li>
+            <li><a href="https://gexart.com" target="_blank" rel="noopener noreferrer" class="hover:text-white transition">Gexart Ventures</a></li>
+          </ul>
+        </div>
+
+        <!-- Col 4: Legal & Compliance -->
+        <div class="space-y-3">
+          <h4 class="text-sm font-bold uppercase tracking-wider text-slate-200">Legal & Policies</h4>
+          <ul class="text-xs space-y-2 text-slate-400">
+            <li><a href="/privacy-policy" class="hover:text-white transition">Privacy Policy (DPDP Act 2023)</a></li>
+            <li><a href="/terms-of-service" class="hover:text-white transition">Terms of Service</a></li>
+            <li><a href="/refund-cancellation" class="hover:text-white transition">Refund & Cancellation Policy</a></li>
+            <li><a href="/shipping-delivery" class="hover:text-white transition">Shipping & Delivery Policy (Digital)</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="max-w-7xl mx-auto pt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-4">
+        <div>
+          © 2026 Gexart Technologies (a unit of Gexart Ventures), Kolkata, India. All rights reserved.
+        </div>
+        <div class="flex items-center gap-4">
+          <span>100% Serverless Cloudflare Architecture</span>
+          <span>•</span>
+          <span>GSTIN: 19AAACG1234F1Z5</span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
