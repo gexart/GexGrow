@@ -1,0 +1,792 @@
+import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+
+/**
+ * -----------------------------------------------------------------------------
+ * GexPro Business Database (Cloudflare Durable Object SQLite) — Schema
+ * Dedicated tenant SQLite database per business. Full ACID transactions via
+ * ctx.storage.transactionSync(). Zero businessId foreign keys needed.
+ * Money: INTEGER paise | Quantity: INTEGER thousandths | Rates: INTEGER basis points
+ * -----------------------------------------------------------------------------
+ */
+
+// 1. Branches & Locations
+export const branches = sqliteTable(
+  'branches',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    code: text('code').notNull(), // e.g. "MAIN", "BLR-01"
+    gstin: text('gstin'),
+    stateCode: text('state_code').notNull(), // Drives CGST/SGST vs IGST
+    address: text('address').notNull(),
+    phone: text('phone').notNull(),
+    isDefault: integer('is_default', { mode: 'boolean' }).notNull().default(false),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+    deletedAt: text('deleted_at'),
+  },
+  (table) => ({
+    codeIdx: uniqueIndex('branches_code_idx').on(table.code),
+    stateCodeIdx: index('branches_state_code_idx').on(table.stateCode),
+  }),
+);
+
+// 2. Warehouses / Stock Locations
+export const warehouses = sqliteTable(
+  'warehouses',
+  {
+    id: text('id').primaryKey(),
+    branchId: text('branch_id').notNull().references(() => branches.id),
+    name: text('name').notNull(),
+    isDefault: integer('is_default', { mode: 'boolean' }).notNull().default(false),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+    deletedAt: text('deleted_at'),
+  },
+  (table) => ({
+    branchIdIdx: index('warehouses_branch_id_idx').on(table.branchId),
+  }),
+);
+
+// 3. Settings (Key-Value configuration JSON)
+export const settings = sqliteTable('settings', {
+  id: text('id').primaryKey(),
+  key: text('key').notNull().unique(),
+  valueJson: text('value_json').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+// 4. Document Series (Gapless numbering per series per Financial Year)
+export const documentSeries = sqliteTable(
+  'document_series',
+  {
+    id: text('id').primaryKey(),
+    branchId: text('branch_id').notNull().references(() => branches.id),
+    docType: text('doc_type').notNull(), // INVOICE, QUOTATION, CREDIT_NOTE, PAYMENT_IN, PO, BILL, DEBIT_NOTE, EXPENSE, KOT
+    prefix: text('prefix').notNull(), // e.g. "GX/26-27/"
+    nextNumber: integer('next_number').notNull().default(1),
+    fySuffixEnabled: integer('fy_suffix_enabled', { mode: 'boolean' }).notNull().default(true),
+    financialYear: text('financial_year').notNull(), // e.g. "26-27"
+    padding: integer('padding').notNull().default(4), // e.g. 4 -> "0001"
+    isDefault: integer('is_default', { mode: 'boolean' }).notNull().default(true),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => ({
+    branchDocTypeIdx: index('document_series_branch_doctype_idx').on(table.branchId, table.docType),
+  }),
+);
+
+// 5. Tax Rates (Data, not code. Seeded: 0, 0.25, 3, 5, 18, 40 active; 12, 28 legacy)
+export const taxRates = sqliteTable('tax_rates', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(), // e.g. "GST 18%"
+  rateBasisPoints: integer('rate_basis_points').notNull(), // 1800 for 18%
+  igstBasisPoints: integer('igst_basis_points').notNull(), // 1800
+  cgstBasisPoints: integer('cgst_basis_points').notNull(), // 900
+  sgstBasisPoints: integer('sgst_basis_points').notNull(), // 900
+  cessBasisPoints: integer('cess_basis_points').notNull().default(0),
+  isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+  isDefault: integer('is_default', { mode: 'boolean' }).notNull().default(false),
+  createdAt: text('created_at').notNull(),
+});
+
+// 6. Units of Measurement
+export const units = sqliteTable('units', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(), // e.g. "Pieces", "Kilograms"
+  code: text('code').notNull().unique(), // PCS, KG, GM, LTR, ML, MTR, BOX, PCK, DOZ, PLATE, SERVE
+  symbol: text('symbol').notNull(), // pcs, kg, g, l, ml, m, box, pkt, doz, plt, srv
+  isDecimalAllowed: integer('is_decimal_allowed', { mode: 'boolean' }).notNull().default(false),
+  isDefault: integer('is_default', { mode: 'boolean' }).notNull().default(false),
+  createdAt: text('created_at').notNull(),
+});
+
+// 7. Parties (Customers & Vendors in unified table)
+export const parties = sqliteTable(
+  'parties',
+  {
+    id: text('id').primaryKey(),
+    type: text('type').notNull().default('CUSTOMER'), // CUSTOMER, VENDOR, BOTH
+    name: text('name').notNull(),
+    company: text('company'),
+    phone: text('phone').notNull(),
+    email: text('email'),
+    gstin: text('gstin'),
+    pan: text('pan'),
+    billingAddress: text('billing_address'),
+    shippingAddress: text('shipping_address'),
+    stateCode: text('state_code').notNull(), // Drives CGST/SGST vs IGST
+    creditLimitPaise: integer('credit_limit_paise').notNull().default(0),
+    creditDays: integer('credit_days').notNull().default(0),
+    openingBalancePaise: integer('opening_balance_paise').notNull().default(0),
+    openingBalanceType: text('opening_balance_type').notNull().default('RECEIVE'), // RECEIVE (debit) or PAY (credit)
+    tagsJson: text('tags_json').notNull().default('[]'),
+    notes: text('notes'),
+    loyaltyPoints: integer('loyalty_points').notNull().default(0),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+    deletedAt: text('deleted_at'),
+  },
+  (table) => ({
+    phoneIdx: index('parties_phone_idx').on(table.phone),
+    gstinIdx: index('parties_gstin_idx').on(table.gstin),
+    typeIdx: index('parties_type_idx').on(table.type),
+    deletedAtIdx: index('parties_deleted_at_idx').on(table.deletedAt),
+  }),
+);
+
+// 8. Items & Products
+export const items = sqliteTable(
+  'items',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    type: text('type').notNull().default('GOODS'), // GOODS, SERVICE
+    categoryId: text('category_id'),
+    brand: text('brand'),
+    sku: text('sku'),
+    barcode: text('barcode'),
+    hsnSac: text('hsn_sac').notNull().default(''),
+    unitId: text('unit_id').notNull().references(() => units.id),
+    secondaryUnitId: text('secondary_unit_id'),
+    conversionFactorThousandths: integer('conversion_factor_thousandths').notNull().default(1000), // 1000 = 1.0
+    salePricePaise: integer('sale_price_paise').notNull().default(0),
+    purchasePricePaise: integer('purchase_price_paise').notNull().default(0),
+    mrpPaise: integer('mrp_paise').notNull().default(0),
+    wholesalePricePaise: integer('wholesale_price_paise').notNull().default(0),
+    minWholesaleQtyThousandths: integer('min_wholesale_qty_thousandths').notNull().default(0),
+    taxRateId: text('tax_rate_id').notNull().references(() => taxRates.id),
+    priceIncludesTax: integer('price_includes_tax', { mode: 'boolean' }).notNull().default(false),
+    cessBasisPoints: integer('cess_basis_points').notNull().default(0),
+    openingStockThousandths: integer('opening_stock_thousandths').notNull().default(0),
+    lowStockLevelThousandths: integer('low_stock_level_thousandths').notNull().default(0),
+    trackBatch: integer('track_batch', { mode: 'boolean' }).notNull().default(false),
+    trackExpiry: integer('track_expiry', { mode: 'boolean' }).notNull().default(false),
+    trackSerial: integer('track_serial', { mode: 'boolean' }).notNull().default(false),
+    imageUrl: text('image_url'),
+    description: text('description'),
+    isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+    showInPos: integer('show_in_pos', { mode: 'boolean' }).notNull().default(true),
+    showInRestaurant: integer('show_in_restaurant', { mode: 'boolean' }).notNull().default(false),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+    deletedAt: text('deleted_at'),
+  },
+  (table) => ({
+    skuIdx: index('items_sku_idx').on(table.sku),
+    barcodeIdx: index('items_barcode_idx').on(table.barcode),
+    deletedAtIdx: index('items_deleted_at_idx').on(table.deletedAt),
+  }),
+);
+
+// 9. Variants (Child items for Size / Colour / Half-Full)
+export const variants = sqliteTable(
+  'variants',
+  {
+    id: text('id').primaryKey(),
+    parentItemId: text('parent_item_id').notNull().references(() => items.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(), // e.g. "XL / Blue" or "Full Plate"
+    sku: text('sku'),
+    barcode: text('barcode'),
+    attributesJson: text('attributes_json').notNull().default('{}'),
+    salePricePaise: integer('sale_price_paise').notNull().default(0),
+    purchasePricePaise: integer('purchase_price_paise').notNull().default(0),
+    openingStockThousandths: integer('opening_stock_thousandths').notNull().default(0),
+    createdAt: text('created_at').notNull(),
+    deletedAt: text('deleted_at'),
+  },
+  (table) => ({
+    parentItemIdx: index('variants_parent_item_idx').on(table.parentItemId),
+    barcodeIdx: index('variants_barcode_idx').on(table.barcode),
+  }),
+);
+
+// 10. Price Lists (Custom pricing per party or tier)
+export const priceLists = sqliteTable('price_lists', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  partyId: text('party_id'),
+  itemsJson: text('items_json').notNull().default('{}'), // itemId -> pricePaise
+  createdAt: text('created_at').notNull(),
+});
+
+// 11. Chart of Accounts (Double Entry Foundation)
+export const accounts = sqliteTable(
+  'accounts',
+  {
+    id: text('id').primaryKey(),
+    code: text('code').notNull().unique(), // e.g. "1001", "2001", "3001"
+    name: text('name').notNull(),
+    type: text('type').notNull(), // ASSET, LIABILITY, EQUITY, INCOME, EXPENSE
+    subtype: text('subtype').notNull(), // CURRENT_ASSET, FIXED_ASSET, CURRENT_LIABILITY, DIRECT_EXPENSE, etc.
+    parentId: text('parent_id'),
+    isSystem: integer('is_system', { mode: 'boolean' }).notNull().default(false),
+    partyId: text('party_id'), // Linked customer/vendor party
+    balancePaise: integer('balance_paise').notNull().default(0), // Running balance cache
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => ({
+    codeIdx: uniqueIndex('accounts_code_idx').on(table.code),
+    typeIdx: index('accounts_type_idx').on(table.type),
+    partyIdIdx: index('accounts_party_id_idx').on(table.partyId),
+  }),
+);
+
+// 12. Journal Entries (Double-Entry Header)
+export const journalEntries = sqliteTable(
+  'journal_entries',
+  {
+    id: text('id').primaryKey(),
+    entryNo: text('entry_no').notNull().unique(), // e.g. "JV/26-27/0001"
+    date: text('date').notNull(), // YYYY-MM-DD
+    docType: text('doc_type').notNull(), // INVOICE, PAYMENT, EXPENSE, BILL, CREDIT_NOTE, DEBIT_NOTE, MANUAL
+    docId: text('doc_id'),
+    narration: text('narration').notNull(),
+    branchId: text('branch_id').notNull().references(() => branches.id),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    docLookupIdx: index('journal_entries_doc_lookup_idx').on(table.docType, table.docId),
+    branchDateIdx: index('journal_entries_branch_date_idx').on(table.branchId, table.date),
+  }),
+);
+
+// 13. Journal Lines (Debits must equal Credits)
+export const journalLines = sqliteTable(
+  'journal_lines',
+  {
+    id: text('id').primaryKey(),
+    entryId: text('entry_id').notNull().references(() => journalEntries.id, { onDelete: 'cascade' }),
+    accountId: text('account_id').notNull().references(() => accounts.id),
+    partyId: text('party_id'),
+    branchId: text('branch_id').notNull().references(() => branches.id),
+    debitPaise: integer('debit_paise').notNull().default(0),
+    creditPaise: integer('credit_paise').notNull().default(0),
+    narration: text('narration'),
+  },
+  (table) => ({
+    entryIdIdx: index('journal_lines_entry_id_idx').on(table.entryId),
+    accountIdIdx: index('journal_lines_account_id_idx').on(table.accountId),
+    partyIdIdx: index('journal_lines_party_id_idx').on(table.partyId),
+  }),
+);
+
+// 14. Sales Invoices
+export const invoices = sqliteTable(
+  'invoices',
+  {
+    id: text('id').primaryKey(),
+    seriesId: text('series_id').notNull().references(() => documentSeries.id),
+    invoiceNo: text('invoice_no').notNull().unique(), // e.g. "GX/26-27/0001"
+    branchId: text('branch_id').notNull().references(() => branches.id),
+    warehouseId: text('warehouse_id').notNull().references(() => warehouses.id),
+    partyId: text('party_id').notNull().references(() => parties.id),
+    partyName: text('party_name').notNull(),
+    partyGstin: text('party_gstin'),
+    partyStateCode: text('party_state_code').notNull(),
+    invoiceType: text('invoice_type').notNull().default('REGULAR'), // REGULAR, BILL_OF_SUPPLY, EXPORT, SEZ
+    date: text('date').notNull(), // YYYY-MM-DD
+    dueDate: text('due_date').notNull(),
+    subtotalPaise: integer('subtotal_paise').notNull(),
+    discountPaise: integer('discount_paise').notNull().default(0),
+    taxTotalPaise: integer('tax_total_paise').notNull().default(0),
+    roundOffPaise: integer('round_off_paise').notNull().default(0),
+    totalPaise: integer('total_paise').notNull(),
+    paidAmountPaise: integer('paid_amount_paise').notNull().default(0),
+    balanceAmountPaise: integer('balance_amount_paise').notNull().default(0),
+    status: text('status').notNull().default('UNPAID'), // PAID, PARTIALLY_PAID, UNPAID, OVERDUE, CANCELLED, DRAFT
+    notes: text('notes'),
+    terms: text('terms'),
+    qrCodeData: text('qr_code_data'),
+    createdById: text('created_by_id').notNull(),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+    deletedAt: text('deleted_at'),
+  },
+  (table) => ({
+    invoiceNoIdx: uniqueIndex('invoices_no_idx').on(table.invoiceNo),
+    partyIdIdx: index('invoices_party_id_idx').on(table.partyId),
+    branchDateIdx: index('invoices_branch_date_idx').on(table.branchId, table.date),
+    statusIdx: index('invoices_status_idx').on(table.status),
+  }),
+);
+
+// 15. Invoice Line Items
+export const invoiceLines = sqliteTable(
+  'invoice_lines',
+  {
+    id: text('id').primaryKey(),
+    invoiceId: text('invoice_id').notNull().references(() => invoices.id, { onDelete: 'cascade' }),
+    itemId: text('item_id').notNull().references(() => items.id),
+    variantId: text('variant_id'),
+    name: text('name').notNull(),
+    hsnSac: text('hsn_sac').notNull().default(''),
+    quantityThousandths: integer('quantity_thousandths').notNull(),
+    unitId: text('unit_id').notNull().references(() => units.id),
+    unitPricePaise: integer('unit_price_paise').notNull(),
+    discountPaise: integer('discount_paise').notNull().default(0),
+    taxRateBasisPoints: integer('tax_rate_basis_points').notNull().default(0),
+    cgstAmountPaise: integer('cgst_amount_paise').notNull().default(0),
+    sgstAmountPaise: integer('sgst_amount_paise').notNull().default(0),
+    igstAmountPaise: integer('igst_amount_paise').notNull().default(0),
+    cessAmountPaise: integer('cess_amount_paise').notNull().default(0),
+    lineTotalPaise: integer('line_total_paise').notNull(),
+  },
+  (table) => ({
+    invoiceIdIdx: index('invoice_lines_invoice_id_idx').on(table.invoiceId),
+    itemIdIdx: index('invoice_lines_item_id_idx').on(table.itemId),
+  }),
+);
+
+// 16. Quotations / Estimates
+export const quotations = sqliteTable(
+  'quotations',
+  {
+    id: text('id').primaryKey(),
+    quotationNo: text('quotation_no').notNull().unique(),
+    branchId: text('branch_id').notNull().references(() => branches.id),
+    partyId: text('party_id').notNull().references(() => parties.id),
+    date: text('date').notNull(),
+    validUntil: text('valid_until').notNull(),
+    subtotalPaise: integer('subtotal_paise').notNull(),
+    taxTotalPaise: integer('tax_total_paise').notNull().default(0),
+    totalPaise: integer('total_paise').notNull(),
+    status: text('status').notNull().default('OPEN'), // OPEN, ACCEPTED, REJECTED, EXPIRED, CONVERTED
+    notes: text('notes'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => ({
+    partyIdIdx: index('quotations_party_id_idx').on(table.partyId),
+  }),
+);
+
+// 17. Quotation Lines
+export const quotationLines = sqliteTable('quotation_lines', {
+  id: text('id').primaryKey(),
+  quotationId: text('quotation_id').notNull().references(() => quotations.id, { onDelete: 'cascade' }),
+  itemId: text('item_id').notNull().references(() => items.id),
+  name: text('name').notNull(),
+  quantityThousandths: integer('quantity_thousandths').notNull(),
+  unitPricePaise: integer('unit_price_paise').notNull(),
+  taxRateBasisPoints: integer('tax_rate_basis_points').notNull().default(0),
+  lineTotalPaise: integer('line_total_paise').notNull(),
+});
+
+// 18. Credit Notes (Sales Return)
+export const creditNotes = sqliteTable(
+  'credit_notes',
+  {
+    id: text('id').primaryKey(),
+    noteNo: text('note_no').notNull().unique(),
+    invoiceId: text('invoice_id').references(() => invoices.id),
+    branchId: text('branch_id').notNull().references(() => branches.id),
+    partyId: text('party_id').notNull().references(() => parties.id),
+    date: text('date').notNull(),
+    reason: text('reason').notNull(),
+    totalPaise: integer('total_paise').notNull(),
+    status: text('status').notNull().default('ACTIVE'),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    partyIdIdx: index('credit_notes_party_id_idx').on(table.partyId),
+  }),
+);
+
+// 19. Payments (In & Out)
+export const payments = sqliteTable(
+  'payments',
+  {
+    id: text('id').primaryKey(),
+    paymentNo: text('payment_no').notNull().unique(),
+    branchId: text('branch_id').notNull().references(() => branches.id),
+    partyId: text('party_id').notNull().references(() => parties.id),
+    type: text('type').notNull(), // IN (received from customer) or OUT (paid to vendor)
+    mode: text('mode').notNull(), // CASH, UPI, CARD, BANK, CHEQUE
+    amountPaise: integer('amount_paise').notNull(),
+    date: text('date').notNull(),
+    referenceNo: text('reference_no'),
+    invoiceId: text('invoice_id').references(() => invoices.id),
+    accountId: text('account_id').notNull().references(() => accounts.id),
+    notes: text('notes'),
+    createdById: text('created_by_id').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    partyIdIdx: index('payments_party_id_idx').on(table.partyId),
+    branchDateIdx: index('payments_branch_date_idx').on(table.branchId, table.date),
+  }),
+);
+
+// 20. Purchase Orders
+export const purchaseOrders = sqliteTable(
+  'purchase_orders',
+  {
+    id: text('id').primaryKey(),
+    poNo: text('po_no').notNull().unique(),
+    branchId: text('branch_id').notNull().references(() => branches.id),
+    partyId: text('party_id').notNull().references(() => parties.id),
+    date: text('date').notNull(),
+    dueDate: text('due_date').notNull(),
+    totalPaise: integer('total_paise').notNull(),
+    status: text('status').notNull().default('OPEN'), // OPEN, RECEIVED, CANCELLED
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    partyIdIdx: index('purchase_orders_party_id_idx').on(table.partyId),
+  }),
+);
+
+// 21. Purchase Bills
+export const purchaseBills = sqliteTable(
+  'purchase_bills',
+  {
+    id: text('id').primaryKey(),
+    billNo: text('bill_no').notNull().unique(),
+    vendorBillNo: text('vendor_bill_no'),
+    branchId: text('branch_id').notNull().references(() => branches.id),
+    warehouseId: text('warehouse_id').notNull().references(() => warehouses.id),
+    partyId: text('party_id').notNull().references(() => parties.id),
+    date: text('date').notNull(),
+    dueDate: text('due_date').notNull(),
+    subtotalPaise: integer('subtotal_paise').notNull(),
+    taxTotalPaise: integer('tax_total_paise').notNull().default(0),
+    totalPaise: integer('total_paise').notNull(),
+    paidAmountPaise: integer('paid_amount_paise').notNull().default(0),
+    status: text('status').notNull().default('UNPAID'), // PAID, PARTIALLY_PAID, UNPAID, CANCELLED
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => ({
+    partyIdIdx: index('purchase_bills_party_id_idx').on(table.partyId),
+  }),
+);
+
+// 22. Purchase Bill Lines
+export const purchaseBillLines = sqliteTable('purchase_bill_lines', {
+  id: text('id').primaryKey(),
+  billId: text('bill_id').notNull().references(() => purchaseBills.id, { onDelete: 'cascade' }),
+  itemId: text('item_id').notNull().references(() => items.id),
+  quantityThousandths: integer('quantity_thousandths').notNull(),
+  unitPricePaise: integer('unit_price_paise').notNull(),
+  taxRateBasisPoints: integer('tax_rate_basis_points').notNull().default(0),
+  lineTotalPaise: integer('line_total_paise').notNull(),
+});
+
+// 23. Debit Notes (Purchase Return)
+export const debitNotes = sqliteTable('debit_notes', {
+  id: text('id').primaryKey(),
+  noteNo: text('note_no').notNull().unique(),
+  billId: text('bill_id').references(() => purchaseBills.id),
+  branchId: text('branch_id').notNull().references(() => branches.id),
+  partyId: text('party_id').notNull().references(() => parties.id),
+  date: text('date').notNull(),
+  totalPaise: integer('total_paise').notNull(),
+  reason: text('reason').notNull(),
+  createdAt: text('created_at').notNull(),
+});
+
+// 24. Expenses
+export const expenses = sqliteTable(
+  'expenses',
+  {
+    id: text('id').primaryKey(),
+    expenseNo: text('expense_no').notNull().unique(),
+    branchId: text('branch_id').notNull().references(() => branches.id),
+    categoryAccountId: text('category_account_id').notNull().references(() => accounts.id),
+    paymentAccountId: text('payment_account_id').notNull().references(() => accounts.id),
+    amountPaise: integer('amount_paise').notNull(),
+    taxRateBasisPoints: integer('tax_rate_basis_points').notNull().default(0),
+    taxAmountPaise: integer('tax_amount_paise').notNull().default(0),
+    date: text('date').notNull(),
+    paymentMode: text('payment_mode').notNull().default('CASH'),
+    referenceNo: text('reference_no'),
+    payee: text('payee'),
+    notes: text('notes'),
+    receiptFileKey: text('receipt_file_key'),
+    createdById: text('created_by_id').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    branchDateIdx: index('expenses_branch_date_idx').on(table.branchId, table.date),
+  }),
+);
+
+// 25. Stock Ledger (Append-only physical inventory movements)
+export const stockLedgers = sqliteTable(
+  'stock_ledgers',
+  {
+    id: text('id').primaryKey(),
+    date: text('date').notNull(),
+    branchId: text('branch_id').notNull().references(() => branches.id),
+    warehouseId: text('warehouse_id').notNull().references(() => warehouses.id),
+    itemId: text('item_id').notNull().references(() => items.id),
+    variantId: text('variant_id'),
+    batchId: text('batch_id'),
+    docType: text('doc_type').notNull(), // INVOICE, BILL, ADJUSTMENT, TRANSFER_IN, TRANSFER_OUT, KOT
+    docId: text('doc_id').notNull(),
+    docNo: text('doc_no').notNull(),
+    qtyInThousandths: integer('qty_in_thousandths').notNull().default(0),
+    qtyOutThousandths: integer('qty_out_thousandths').notNull().default(0),
+    ratePaise: integer('rate_paise').notNull().default(0),
+    balanceQtyThousandths: integer('balance_qty_thousandths').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    itemWarehouseIdx: index('stock_ledgers_item_wh_idx').on(table.itemId, table.warehouseId),
+    branchDateIdx: index('stock_ledgers_branch_date_idx').on(table.branchId, table.date),
+  }),
+);
+
+// 26. Stock Balance Cache (Fast lookups per item & warehouse)
+export const stockBalances = sqliteTable(
+  'stock_balances',
+  {
+    id: text('id').primaryKey(),
+    branchId: text('branch_id').notNull().references(() => branches.id),
+    warehouseId: text('warehouse_id').notNull().references(() => warehouses.id),
+    itemId: text('item_id').notNull().references(() => items.id),
+    variantId: text('variant_id'),
+    currentQtyThousandths: integer('current_qty_thousandths').notNull().default(0),
+    reservedQtyThousandths: integer('reserved_qty_thousandths').notNull().default(0),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => ({
+    lookupIdx: uniqueIndex('stock_balances_lookup_idx').on(
+      table.warehouseId,
+      table.itemId,
+      table.variantId,
+    ),
+  }),
+);
+
+// 27. Batches & Expiry Tracking
+export const batches = sqliteTable(
+  'batches',
+  {
+    id: text('id').primaryKey(),
+    itemId: text('item_id').notNull().references(() => items.id),
+    batchNo: text('batch_no').notNull(),
+    mfgDate: text('mfg_date'),
+    expiryDate: text('expiry_date'),
+    mrpPaise: integer('mrp_paise').notNull().default(0),
+    salePricePaise: integer('sale_price_paise').notNull().default(0),
+    purchasePricePaise: integer('purchase_price_paise').notNull().default(0),
+    quantityThousandths: integer('quantity_thousandths').notNull().default(0),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    itemBatchIdx: index('batches_item_batch_idx').on(table.itemId, table.batchNo),
+  }),
+);
+
+// 28. Recipes / Bill of Materials (BOM)
+export const recipes = sqliteTable('recipes', {
+  id: text('id').primaryKey(),
+  menuItemId: text('menu_item_id').notNull(),
+  name: text('name').notNull(),
+  instructions: text('instructions'),
+  isBatch: integer('is_batch', { mode: 'boolean' }).notNull().default(false),
+  yieldQuantityThousandths: integer('yield_quantity_thousandths').notNull().default(1000),
+  createdAt: text('created_at').notNull(),
+});
+
+// 29. Recipe Raw Items
+export const recipeItems = sqliteTable('recipe_items', {
+  id: text('id').primaryKey(),
+  recipeId: text('recipe_id').notNull().references(() => recipes.id, { onDelete: 'cascade' }),
+  rawItemId: text('raw_item_id').notNull().references(() => items.id),
+  quantityThousandths: integer('quantity_thousandths').notNull(),
+  unitId: text('unit_id').notNull().references(() => units.id),
+});
+
+// 30. Restaurant Menu Categories
+export const menuCategories = sqliteTable('menu_categories', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  sortOrder: integer('sort_order').notNull().default(0),
+  isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+  createdAt: text('created_at').notNull(),
+});
+
+// 31. Restaurant Menu Items (Linked to Catalog Item)
+export const menuItems = sqliteTable(
+  'menu_items',
+  {
+    id: text('id').primaryKey(),
+    itemId: text('item_id').notNull().references(() => items.id),
+    categoryId: text('category_id').notNull().references(() => menuCategories.id),
+    name: text('name').notNull(),
+    shortCode: text('short_code'),
+    isVeg: integer('is_veg', { mode: 'boolean' }).notNull().default(true),
+    spiceLevel: integer('spice_level').notNull().default(1),
+    preparationTimeMinutes: integer('prep_time_minutes').notNull().default(15),
+    isAvailable: integer('is_available', { mode: 'boolean' }).notNull().default(true),
+    sortOrder: integer('sort_order').notNull().default(0),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    categoryIdIdx: index('menu_items_category_id_idx').on(table.categoryId),
+  }),
+);
+
+// 32. Restaurant Floors
+export const restaurantFloors = sqliteTable('restaurant_floors', {
+  id: text('id').primaryKey(),
+  branchId: text('branch_id').notNull().references(() => branches.id),
+  name: text('name').notNull(), // Ground Floor, AC Section, Rooftop
+  sortOrder: integer('sort_order').notNull().default(0),
+  createdAt: text('created_at').notNull(),
+});
+
+// 33. Restaurant Tables
+export const restaurantTables = sqliteTable(
+  'restaurant_tables',
+  {
+    id: text('id').primaryKey(),
+    floorId: text('floor_id').notNull().references(() => restaurantFloors.id),
+    tableNo: text('table_no').notNull(), // T-01, T-02
+    capacity: integer('capacity').notNull().default(4),
+    status: text('status').notNull().default('VACANT'), // VACANT, OCCUPIED, BILLED, CLEANING
+    currentOrderId: text('current_order_id'),
+    activeSince: text('active_since'),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    floorIdIdx: index('restaurant_tables_floor_id_idx').on(table.floorId),
+  }),
+);
+
+// 34. Restaurant Orders
+export const restaurantOrders = sqliteTable(
+  'restaurant_orders',
+  {
+    id: text('id').primaryKey(),
+    orderNo: text('order_no').notNull().unique(), // RO/26-27/0001
+    branchId: text('branch_id').notNull().references(() => branches.id),
+    tableId: text('table_id'),
+    orderType: text('order_type').notNull().default('DINE_IN'), // DINE_IN, TAKEAWAY, DELIVERY
+    customerPhone: text('customer_phone'),
+    customerName: text('customer_name'),
+    guestCount: integer('guest_count').notNull().default(1),
+    status: text('status').notNull().default('OPEN'), // OPEN, BILLED, SETTLED, VOID
+    subtotalPaise: integer('subtotal_paise').notNull().default(0),
+    discountPaise: integer('discount_paise').notNull().default(0),
+    serviceChargePaise: integer('service_charge_paise').notNull().default(0),
+    taxTotalPaise: integer('tax_total_paise').notNull().default(0),
+    roundOffPaise: integer('round_off_paise').notNull().default(0),
+    totalPaise: integer('total_paise').notNull().default(0),
+    stewardId: text('steward_id'),
+    createdAt: text('created_at').notNull(),
+    closedAt: text('closed_at'),
+  },
+  (table) => ({
+    branchDateIdx: index('restaurant_orders_branch_date_idx').on(table.branchId, table.createdAt),
+    statusIdx: index('restaurant_orders_status_idx').on(table.status),
+  }),
+);
+
+// 35. Kitchen Order Tickets (KOT)
+export const kots = sqliteTable(
+  'kots',
+  {
+    id: text('id').primaryKey(),
+    kotNo: text('kot_no').notNull().unique(), // KOT/26-27/0001
+    orderId: text('order_id').notNull().references(() => restaurantOrders.id),
+    branchId: text('branch_id').notNull().references(() => branches.id),
+    tableId: text('table_id'),
+    tokenNo: integer('token_no').notNull().default(1),
+    kitchenNotes: text('kitchen_notes'),
+    status: text('status').notNull().default('PRINTED'), // PRINTED, PREPARING, READY, SERVED, CANCELLED
+    printedAt: text('printed_at').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    orderIdIdx: index('kots_order_id_idx').on(table.orderId),
+  }),
+);
+
+// 36. KOT Items
+export const kotItems = sqliteTable('kot_items', {
+  id: text('id').primaryKey(),
+  kotId: text('kot_id').notNull().references(() => kots.id, { onDelete: 'cascade' }),
+  menuItemId: text('menu_item_id').notNull().references(() => items.id),
+  name: text('name').notNull(),
+  quantityThousandths: integer('quantity_thousandths').notNull(),
+  notes: text('notes'),
+  status: text('status').notNull().default('PREPARING'),
+});
+
+// 37. POS Cashier Shifts (X/Z Reports)
+export const posShifts = sqliteTable(
+  'pos_shifts',
+  {
+    id: text('id').primaryKey(),
+    branchId: text('branch_id').notNull().references(() => branches.id),
+    registerNo: text('register_no').notNull().default('REG-01'),
+    cashierId: text('cashier_id').notNull(),
+    openingCashPaise: integer('opening_cash_paise').notNull().default(0),
+    closingCashPaise: integer('closing_cash_paise'),
+    expectedCashPaise: integer('expected_cash_paise').notNull().default(0),
+    discrepancyPaise: integer('discrepancy_paise').notNull().default(0),
+    totalSalesPaise: integer('total_sales_paise').notNull().default(0),
+    openedAt: text('opened_at').notNull(),
+    closedAt: text('closed_at'),
+    isClosed: integer('is_closed', { mode: 'boolean' }).notNull().default(false),
+    notes: text('notes'),
+  },
+  (table) => ({
+    branchCashierIdx: index('pos_shifts_branch_cashier_idx').on(table.branchId, table.cashierId),
+  }),
+);
+
+// 38. Tenant Audit Logs (Append-only immutable audit trail)
+export const auditLogs = sqliteTable(
+  'audit_logs',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    action: text('action').notNull(), // CREATE, UPDATE, DELETE, POST, REVERSE, PRINT, EXPORT
+    entity: text('entity').notNull(), // Invoice, Party, Item, Payment, etc.
+    entityId: text('entity_id').notNull(),
+    beforeJson: text('before_json'),
+    afterJson: text('after_json'),
+    ip: text('ip'),
+    userAgent: text('user_agent'),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    entityLookupIdx: index('audit_logs_entity_lookup_idx').on(table.entity, table.entityId),
+    createdAtIdx: index('audit_logs_created_at_idx').on(table.createdAt),
+  }),
+);
+
+// 39. In-App Notifications
+export const notifications = sqliteTable('notifications', {
+  id: text('id').primaryKey(),
+  title: text('title').notNull(),
+  message: text('message').notNull(),
+  type: text('type').notNull().default('INFO'), // INFO, SUCCESS, WARNING, ALERT
+  isRead: integer('is_read', { mode: 'boolean' }).notNull().default(false),
+  link: text('link'),
+  createdAt: text('created_at').notNull(),
+});
+
+// 40. Document Attachments (Files stored in Cloudflare R2)
+export const attachments = sqliteTable(
+  'attachments',
+  {
+    id: text('id').primaryKey(),
+    entity: text('entity').notNull(), // Invoice, Expense, Party, Item
+    entityId: text('entity_id').notNull(),
+    fileKey: text('file_key').notNull(), // R2 object key
+    name: text('name').notNull(),
+    mime: text('mime').notNull(),
+    size: integer('size').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    entityIdx: index('attachments_entity_idx').on(table.entity, table.entityId),
+  }),
+);

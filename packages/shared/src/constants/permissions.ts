@@ -51,9 +51,12 @@ export const PERMISSIONS = [
   'user.manage',
   'branch.manage',
   'subscription.manage',
+  'business.delete',
 ] as const;
 
+export const ALL_PERMISSIONS: readonly string[] = PERMISSIONS;
 export type Permission = (typeof PERMISSIONS)[number];
+
 
 export const SYSTEM_ROLES = {
   SUPER_ADMIN: 'Super Admin',

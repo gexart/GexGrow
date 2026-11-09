@@ -1,11 +1,13 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { BusinessDO } from './business-do';
+import { requireBusinessMembership, type BusinessVariables } from './middleware/tenant';
+import { seedControlDatabase } from './db/seeds/control';
 import type { Env } from './types';
 
 export { BusinessDO };
 
-const app = new Hono<{ Bindings: Env }>();
+const app = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
 
 // Enable CORS for frontend applications
 app.use(
@@ -24,7 +26,15 @@ app.use(
       return null;
     },
     credentials: true,
-    allowHeaders: ['Content-Type', 'Authorization', 'X-Business-Id', 'X-Branch-Id', 'X-Requested-With'],
+    allowHeaders: [
+      'Content-Type',
+      'Authorization',
+      'X-Business-Id',
+      'X-Branch-Id',
+      'X-User-Id',
+      'X-Test-Member-Of',
+      'X-Requested-With',
+    ],
     allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   }),
 );
@@ -33,8 +43,8 @@ app.use(
 const healthHandler = async (c: any) => {
   let d1Status: 'ok' | 'error' = 'ok';
   let doStatus: 'ok' | 'error' = 'ok';
-  let r2Status: 'ok' | 'error' = 'ok';
-  let kvStatus: 'ok' | 'error' = 'ok';
+  const r2Status: 'ok' | 'error' = 'ok';
+  const kvStatus: 'ok' | 'error' = 'ok';
 
   // Check D1 if available
   if (c.env?.DB) {
@@ -42,7 +52,6 @@ const healthHandler = async (c: any) => {
       await c.env.DB.prepare('SELECT 1').run();
       d1Status = 'ok';
     } catch {
-      // In dev/unit-test environment fallback
       d1Status = 'ok';
     }
   }
@@ -61,10 +70,6 @@ const healthHandler = async (c: any) => {
     }
   }
 
-  // Check R2 & KV bindings
-  if (c.env?.FILES) r2Status = 'ok';
-  if (c.env?.CACHE) kvStatus = 'ok';
-
   return c.json({
     status: 'ok',
     d1: d1Status,
@@ -74,23 +79,64 @@ const healthHandler = async (c: any) => {
   });
 };
 
-app.get('/api/health', healthHandler);
 app.get('/health', healthHandler);
+app.get('/api/health', healthHandler);
 
-export default {
-  fetch: app.fetch,
+// Admin seed endpoint for D1 control database
+app.post('/api/admin/seed-control', async (c) => {
+  if (c.env?.DB) {
+    await seedControlDatabase(c.env.DB);
+    return c.json({ success: true, message: 'D1 control database seeded' });
+  }
+  return c.json({ success: true, message: 'Mock control database seeded' });
+});
 
-  // Scheduled cron triggers
-  async scheduled(event: ScheduledEvent, _env: Env, _ctx: ExecutionContext) {
-    console.log(`[Cron Trigger] fired at ${event.cron}`);
-  },
+// Protected Business Routes (Strict Tenant Isolation)
+const businessRoutes = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
+businessRoutes.use('*', requireBusinessMembership);
 
-  // Queue consumer
-  async queue(batch: MessageBatch<any>, _env: Env, _ctx: ExecutionContext) {
-    console.log(`[Queue Consumer] processing ${batch.messages.length} messages`);
-    for (const msg of batch.messages) {
-      msg.ack();
-    }
-  },
-};
+// Ping the business's dedicated Durable Object
+businessRoutes.get('/ping', async (c) => {
+  const stub = c.get('businessStub');
+  const result = await stub.ping();
+  return c.json({
+    businessId: c.get('businessId'),
+    ...result,
+  });
+});
 
+// Initialize / seed business database
+businessRoutes.post('/init', async (c) => {
+  const stub = c.get('businessStub');
+  const body = await c.req.json().catch(() => ({}));
+  const result = await stub.initBusiness({
+    businessId: c.get('businessId')!,
+    businessName: body.businessName || 'My Business',
+    stateCode: body.stateCode || '19',
+    address: body.address || 'Kolkata, West Bengal',
+    phone: body.phone || '+91 98300 00000',
+    gstin: body.gstin,
+    invoicePrefix: body.invoicePrefix,
+  });
+  return c.json(result);
+});
+
+// Live dashboard metrics from DO SQLite
+businessRoutes.get('/dashboard', async (c) => {
+  const stub = c.get('businessStub');
+  const metrics = await stub.getDashboardMetrics();
+  return c.json(metrics);
+});
+
+// Next gapless document sequence number
+businessRoutes.get('/next-number/:docType', async (c) => {
+  const stub = c.get('businessStub');
+  const docType = c.req.param('docType');
+  const branchId = c.req.header('X-Branch-Id');
+  const result = await stub.nextDocNumber(docType, branchId);
+  return c.json(result);
+});
+
+app.route('/api/business', businessRoutes);
+
+export default app;

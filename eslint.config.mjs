@@ -14,6 +14,7 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/*.d.ts',
       '**/test-stubs/**',
+      'scripts/**',
     ],
   },
   {

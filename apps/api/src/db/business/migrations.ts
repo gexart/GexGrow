@@ -1,0 +1,608 @@
+/**
+ * BusinessDO SQLite Migrations
+ * Creates all 40 tenant-level tables and indexes inside the business's dedicated Durable Object.
+ */
+export const BUSINESS_MIGRATION_SQL = `
+CREATE TABLE IF NOT EXISTS branches (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  code TEXT NOT NULL,
+  gstin TEXT,
+  state_code TEXT NOT NULL,
+  address TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  is_default INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS branches_code_idx ON branches(code);
+CREATE INDEX IF NOT EXISTS branches_state_code_idx ON branches(state_code);
+
+CREATE TABLE IF NOT EXISTS warehouses (
+  id TEXT PRIMARY KEY,
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  name TEXT NOT NULL,
+  is_default INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT
+);
+CREATE INDEX IF NOT EXISTS warehouses_branch_id_idx ON warehouses(branch_id);
+
+CREATE TABLE IF NOT EXISTS settings (
+  id TEXT PRIMARY KEY,
+  key TEXT NOT NULL UNIQUE,
+  value_json TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS document_series (
+  id TEXT PRIMARY KEY,
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  doc_type TEXT NOT NULL,
+  prefix TEXT NOT NULL,
+  next_number INTEGER NOT NULL DEFAULT 1,
+  fy_suffix_enabled INTEGER NOT NULL DEFAULT 1,
+  financial_year TEXT NOT NULL,
+  padding INTEGER NOT NULL DEFAULT 4,
+  is_default INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS document_series_branch_doctype_idx ON document_series(branch_id, doc_type);
+
+CREATE TABLE IF NOT EXISTS tax_rates (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  rate_basis_points INTEGER NOT NULL,
+  igst_basis_points INTEGER NOT NULL,
+  cgst_basis_points INTEGER NOT NULL,
+  sgst_basis_points INTEGER NOT NULL,
+  cess_basis_points INTEGER NOT NULL DEFAULT 0,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  is_default INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS units (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  code TEXT NOT NULL UNIQUE,
+  symbol TEXT NOT NULL,
+  is_decimal_allowed INTEGER NOT NULL DEFAULT 0,
+  is_default INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS parties (
+  id TEXT PRIMARY KEY,
+  type TEXT NOT NULL DEFAULT 'CUSTOMER',
+  name TEXT NOT NULL,
+  company TEXT,
+  phone TEXT NOT NULL,
+  email TEXT,
+  gstin TEXT,
+  pan TEXT,
+  billing_address TEXT,
+  shipping_address TEXT,
+  state_code TEXT NOT NULL,
+  credit_limit_paise INTEGER NOT NULL DEFAULT 0,
+  credit_days INTEGER NOT NULL DEFAULT 0,
+  opening_balance_paise INTEGER NOT NULL DEFAULT 0,
+  opening_balance_type TEXT NOT NULL DEFAULT 'RECEIVE',
+  tags_json TEXT NOT NULL DEFAULT '[]',
+  notes TEXT,
+  loyalty_points INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT
+);
+CREATE INDEX IF NOT EXISTS parties_phone_idx ON parties(phone);
+CREATE INDEX IF NOT EXISTS parties_gstin_idx ON parties(gstin);
+CREATE INDEX IF NOT EXISTS parties_type_idx ON parties(type);
+CREATE INDEX IF NOT EXISTS parties_deleted_at_idx ON parties(deleted_at);
+
+CREATE TABLE IF NOT EXISTS items (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  type TEXT NOT NULL DEFAULT 'GOODS',
+  category_id TEXT,
+  brand TEXT,
+  sku TEXT,
+  barcode TEXT,
+  hsn_sac TEXT NOT NULL DEFAULT '',
+  unit_id TEXT NOT NULL REFERENCES units(id),
+  secondary_unit_id TEXT,
+  conversion_factor_thousandths INTEGER NOT NULL DEFAULT 1000,
+  sale_price_paise INTEGER NOT NULL DEFAULT 0,
+  purchase_price_paise INTEGER NOT NULL DEFAULT 0,
+  mrp_paise INTEGER NOT NULL DEFAULT 0,
+  wholesale_price_paise INTEGER NOT NULL DEFAULT 0,
+  min_wholesale_qty_thousandths INTEGER NOT NULL DEFAULT 0,
+  tax_rate_id TEXT NOT NULL REFERENCES tax_rates(id),
+  price_includes_tax INTEGER NOT NULL DEFAULT 0,
+  cess_basis_points INTEGER NOT NULL DEFAULT 0,
+  opening_stock_thousandths INTEGER NOT NULL DEFAULT 0,
+  low_stock_level_thousandths INTEGER NOT NULL DEFAULT 0,
+  track_batch INTEGER NOT NULL DEFAULT 0,
+  track_expiry INTEGER NOT NULL DEFAULT 0,
+  track_serial INTEGER NOT NULL DEFAULT 0,
+  image_url TEXT,
+  description TEXT,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  show_in_pos INTEGER NOT NULL DEFAULT 1,
+  show_in_restaurant INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT
+);
+CREATE INDEX IF NOT EXISTS items_sku_idx ON items(sku);
+CREATE INDEX IF NOT EXISTS items_barcode_idx ON items(barcode);
+CREATE INDEX IF NOT EXISTS items_deleted_at_idx ON items(deleted_at);
+
+CREATE TABLE IF NOT EXISTS variants (
+  id TEXT PRIMARY KEY,
+  parent_item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  sku TEXT,
+  barcode TEXT,
+  attributes_json TEXT NOT NULL DEFAULT '{}',
+  sale_price_paise INTEGER NOT NULL DEFAULT 0,
+  purchase_price_paise INTEGER NOT NULL DEFAULT 0,
+  opening_stock_thousandths INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  deleted_at TEXT
+);
+CREATE INDEX IF NOT EXISTS variants_parent_item_idx ON variants(parent_item_id);
+CREATE INDEX IF NOT EXISTS variants_barcode_idx ON variants(barcode);
+
+CREATE TABLE IF NOT EXISTS price_lists (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  party_id TEXT,
+  items_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS accounts (
+  id TEXT PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  type TEXT NOT NULL,
+  subtype TEXT NOT NULL,
+  parent_id TEXT,
+  is_system INTEGER NOT NULL DEFAULT 0,
+  party_id TEXT,
+  balance_paise INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS accounts_code_idx ON accounts(code);
+CREATE INDEX IF NOT EXISTS accounts_type_idx ON accounts(type);
+CREATE INDEX IF NOT EXISTS accounts_party_id_idx ON accounts(party_id);
+
+CREATE TABLE IF NOT EXISTS journal_entries (
+  id TEXT PRIMARY KEY,
+  entry_no TEXT NOT NULL UNIQUE,
+  date TEXT NOT NULL,
+  doc_type TEXT NOT NULL,
+  doc_id TEXT,
+  narration TEXT NOT NULL,
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS journal_entries_doc_lookup_idx ON journal_entries(doc_type, doc_id);
+CREATE INDEX IF NOT EXISTS journal_entries_branch_date_idx ON journal_entries(branch_id, date);
+
+CREATE TABLE IF NOT EXISTS journal_lines (
+  id TEXT PRIMARY KEY,
+  entry_id TEXT NOT NULL REFERENCES journal_entries(id) ON DELETE CASCADE,
+  account_id TEXT NOT NULL REFERENCES accounts(id),
+  party_id TEXT,
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  debit_paise INTEGER NOT NULL DEFAULT 0,
+  credit_paise INTEGER NOT NULL DEFAULT 0,
+  narration TEXT
+);
+CREATE INDEX IF NOT EXISTS journal_lines_entry_id_idx ON journal_lines(entry_id);
+CREATE INDEX IF NOT EXISTS journal_lines_account_id_idx ON journal_lines(account_id);
+CREATE INDEX IF NOT EXISTS journal_lines_party_id_idx ON journal_lines(party_id);
+
+CREATE TABLE IF NOT EXISTS invoices (
+  id TEXT PRIMARY KEY,
+  series_id TEXT NOT NULL REFERENCES document_series(id),
+  invoice_no TEXT NOT NULL UNIQUE,
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  warehouse_id TEXT NOT NULL REFERENCES warehouses(id),
+  party_id TEXT NOT NULL REFERENCES parties(id),
+  party_name TEXT NOT NULL,
+  party_gstin TEXT,
+  party_state_code TEXT NOT NULL,
+  invoice_type TEXT NOT NULL DEFAULT 'REGULAR',
+  date TEXT NOT NULL,
+  due_date TEXT NOT NULL,
+  subtotal_paise INTEGER NOT NULL,
+  discount_paise INTEGER NOT NULL DEFAULT 0,
+  tax_total_paise INTEGER NOT NULL DEFAULT 0,
+  round_off_paise INTEGER NOT NULL DEFAULT 0,
+  total_paise INTEGER NOT NULL,
+  paid_amount_paise INTEGER NOT NULL DEFAULT 0,
+  balance_amount_paise INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'UNPAID',
+  notes TEXT,
+  terms TEXT,
+  qr_code_data TEXT,
+  created_by_id TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS invoices_no_idx ON invoices(invoice_no);
+CREATE INDEX IF NOT EXISTS invoices_party_id_idx ON invoices(party_id);
+CREATE INDEX IF NOT EXISTS invoices_branch_date_idx ON invoices(branch_id, date);
+CREATE INDEX IF NOT EXISTS invoices_status_idx ON invoices(status);
+
+CREATE TABLE IF NOT EXISTS invoice_lines (
+  id TEXT PRIMARY KEY,
+  invoice_id TEXT NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+  item_id TEXT NOT NULL REFERENCES items(id),
+  variant_id TEXT,
+  name TEXT NOT NULL,
+  hsn_sac TEXT NOT NULL DEFAULT '',
+  quantity_thousandths INTEGER NOT NULL,
+  unit_id TEXT NOT NULL REFERENCES units(id),
+  unit_price_paise INTEGER NOT NULL,
+  discount_paise INTEGER NOT NULL DEFAULT 0,
+  tax_rate_basis_points INTEGER NOT NULL DEFAULT 0,
+  cgst_amount_paise INTEGER NOT NULL DEFAULT 0,
+  sgst_amount_paise INTEGER NOT NULL DEFAULT 0,
+  igst_amount_paise INTEGER NOT NULL DEFAULT 0,
+  cess_amount_paise INTEGER NOT NULL DEFAULT 0,
+  line_total_paise INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS invoice_lines_invoice_id_idx ON invoice_lines(invoice_id);
+CREATE INDEX IF NOT EXISTS invoice_lines_item_id_idx ON invoice_lines(item_id);
+
+CREATE TABLE IF NOT EXISTS quotations (
+  id TEXT PRIMARY KEY,
+  quotation_no TEXT NOT NULL UNIQUE,
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  party_id TEXT NOT NULL REFERENCES parties(id),
+  date TEXT NOT NULL,
+  valid_until TEXT NOT NULL,
+  subtotal_paise INTEGER NOT NULL,
+  tax_total_paise INTEGER NOT NULL DEFAULT 0,
+  total_paise INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'OPEN',
+  notes TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS quotations_party_id_idx ON quotations(party_id);
+
+CREATE TABLE IF NOT EXISTS quotation_lines (
+  id TEXT PRIMARY KEY,
+  quotation_id TEXT NOT NULL REFERENCES quotations(id) ON DELETE CASCADE,
+  item_id TEXT NOT NULL REFERENCES items(id),
+  name TEXT NOT NULL,
+  quantity_thousandths INTEGER NOT NULL,
+  unit_price_paise INTEGER NOT NULL,
+  tax_rate_basis_points INTEGER NOT NULL DEFAULT 0,
+  line_total_paise INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS credit_notes (
+  id TEXT PRIMARY KEY,
+  note_no TEXT NOT NULL UNIQUE,
+  invoice_id TEXT REFERENCES invoices(id),
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  party_id TEXT NOT NULL REFERENCES parties(id),
+  date TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  total_paise INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'ACTIVE',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS credit_notes_party_id_idx ON credit_notes(party_id);
+
+CREATE TABLE IF NOT EXISTS payments (
+  id TEXT PRIMARY KEY,
+  payment_no TEXT NOT NULL UNIQUE,
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  party_id TEXT NOT NULL REFERENCES parties(id),
+  type TEXT NOT NULL,
+  mode TEXT NOT NULL,
+  amount_paise INTEGER NOT NULL,
+  date TEXT NOT NULL,
+  reference_no TEXT,
+  invoice_id TEXT REFERENCES invoices(id),
+  account_id TEXT NOT NULL REFERENCES accounts(id),
+  notes TEXT,
+  created_by_id TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS payments_party_id_idx ON payments(party_id);
+CREATE INDEX IF NOT EXISTS payments_branch_date_idx ON payments(branch_id, date);
+
+CREATE TABLE IF NOT EXISTS purchase_orders (
+  id TEXT PRIMARY KEY,
+  po_no TEXT NOT NULL UNIQUE,
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  party_id TEXT NOT NULL REFERENCES parties(id),
+  date TEXT NOT NULL,
+  due_date TEXT NOT NULL,
+  total_paise INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'OPEN',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS purchase_orders_party_id_idx ON purchase_orders(party_id);
+
+CREATE TABLE IF NOT EXISTS purchase_bills (
+  id TEXT PRIMARY KEY,
+  bill_no TEXT NOT NULL UNIQUE,
+  vendor_bill_no TEXT,
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  warehouse_id TEXT NOT NULL REFERENCES warehouses(id),
+  party_id TEXT NOT NULL REFERENCES parties(id),
+  date TEXT NOT NULL,
+  due_date TEXT NOT NULL,
+  subtotal_paise INTEGER NOT NULL,
+  tax_total_paise INTEGER NOT NULL DEFAULT 0,
+  total_paise INTEGER NOT NULL,
+  paid_amount_paise INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'UNPAID',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS purchase_bills_party_id_idx ON purchase_bills(party_id);
+
+CREATE TABLE IF NOT EXISTS purchase_bill_lines (
+  id TEXT PRIMARY KEY,
+  bill_id TEXT NOT NULL REFERENCES purchase_bills(id) ON DELETE CASCADE,
+  item_id TEXT NOT NULL REFERENCES items(id),
+  quantity_thousandths INTEGER NOT NULL,
+  unit_price_paise INTEGER NOT NULL,
+  tax_rate_basis_points INTEGER NOT NULL DEFAULT 0,
+  line_total_paise INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS debit_notes (
+  id TEXT PRIMARY KEY,
+  note_no TEXT NOT NULL UNIQUE,
+  bill_id TEXT REFERENCES purchase_bills(id),
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  party_id TEXT NOT NULL REFERENCES parties(id),
+  date TEXT NOT NULL,
+  total_paise INTEGER NOT NULL,
+  reason TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS expenses (
+  id TEXT PRIMARY KEY,
+  expense_no TEXT NOT NULL UNIQUE,
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  category_account_id TEXT NOT NULL REFERENCES accounts(id),
+  payment_account_id TEXT NOT NULL REFERENCES accounts(id),
+  amount_paise INTEGER NOT NULL,
+  tax_rate_basis_points INTEGER NOT NULL DEFAULT 0,
+  tax_amount_paise INTEGER NOT NULL DEFAULT 0,
+  date TEXT NOT NULL,
+  payment_mode TEXT NOT NULL DEFAULT 'CASH',
+  reference_no TEXT,
+  payee TEXT,
+  notes TEXT,
+  receipt_file_key TEXT,
+  created_by_id TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS expenses_branch_date_idx ON expenses(branch_id, date);
+
+CREATE TABLE IF NOT EXISTS stock_ledgers (
+  id TEXT PRIMARY KEY,
+  date TEXT NOT NULL,
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  warehouse_id TEXT NOT NULL REFERENCES warehouses(id),
+  item_id TEXT NOT NULL REFERENCES items(id),
+  variant_id TEXT,
+  batch_id TEXT,
+  doc_type TEXT NOT NULL,
+  doc_id TEXT NOT NULL,
+  doc_no TEXT NOT NULL,
+  qty_in_thousandths INTEGER NOT NULL DEFAULT 0,
+  qty_out_thousandths INTEGER NOT NULL DEFAULT 0,
+  rate_paise INTEGER NOT NULL DEFAULT 0,
+  balance_qty_thousandths INTEGER NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS stock_ledgers_item_wh_idx ON stock_ledgers(item_id, warehouse_id);
+CREATE INDEX IF NOT EXISTS stock_ledgers_branch_date_idx ON stock_ledgers(branch_id, date);
+
+CREATE TABLE IF NOT EXISTS stock_balances (
+  id TEXT PRIMARY KEY,
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  warehouse_id TEXT NOT NULL REFERENCES warehouses(id),
+  item_id TEXT NOT NULL REFERENCES items(id),
+  variant_id TEXT,
+  current_qty_thousandths INTEGER NOT NULL DEFAULT 0,
+  reserved_qty_thousandths INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS stock_balances_lookup_idx ON stock_balances(warehouse_id, item_id, variant_id);
+
+CREATE TABLE IF NOT EXISTS batches (
+  id TEXT PRIMARY KEY,
+  item_id TEXT NOT NULL REFERENCES items(id),
+  batch_no TEXT NOT NULL,
+  mfg_date TEXT,
+  expiry_date TEXT,
+  mrp_paise INTEGER NOT NULL DEFAULT 0,
+  sale_price_paise INTEGER NOT NULL DEFAULT 0,
+  purchase_price_paise INTEGER NOT NULL DEFAULT 0,
+  quantity_thousandths INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS batches_item_batch_idx ON batches(item_id, batch_no);
+
+CREATE TABLE IF NOT EXISTS recipes (
+  id TEXT PRIMARY KEY,
+  menu_item_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  instructions TEXT,
+  is_batch INTEGER NOT NULL DEFAULT 0,
+  yield_quantity_thousandths INTEGER NOT NULL DEFAULT 1000,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS recipe_items (
+  id TEXT PRIMARY KEY,
+  recipe_id TEXT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+  raw_item_id TEXT NOT NULL REFERENCES items(id),
+  quantity_thousandths INTEGER NOT NULL,
+  unit_id TEXT NOT NULL REFERENCES units(id)
+);
+
+CREATE TABLE IF NOT EXISTS menu_categories (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS menu_items (
+  id TEXT PRIMARY KEY,
+  item_id TEXT NOT NULL REFERENCES items(id),
+  category_id TEXT NOT NULL REFERENCES menu_categories(id),
+  name TEXT NOT NULL,
+  short_code TEXT,
+  is_veg INTEGER NOT NULL DEFAULT 1,
+  spice_level INTEGER NOT NULL DEFAULT 1,
+  prep_time_minutes INTEGER NOT NULL DEFAULT 15,
+  is_available INTEGER NOT NULL DEFAULT 1,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS menu_items_category_id_idx ON menu_items(category_id);
+
+CREATE TABLE IF NOT EXISTS restaurant_floors (
+  id TEXT PRIMARY KEY,
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  name TEXT NOT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS restaurant_tables (
+  id TEXT PRIMARY KEY,
+  floor_id TEXT NOT NULL REFERENCES restaurant_floors(id),
+  table_no TEXT NOT NULL,
+  capacity INTEGER NOT NULL DEFAULT 4,
+  status TEXT NOT NULL DEFAULT 'VACANT',
+  current_order_id TEXT,
+  active_since TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS restaurant_tables_floor_id_idx ON restaurant_tables(floor_id);
+
+CREATE TABLE IF NOT EXISTS restaurant_orders (
+  id TEXT PRIMARY KEY,
+  order_no TEXT NOT NULL UNIQUE,
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  table_id TEXT,
+  order_type TEXT NOT NULL DEFAULT 'DINE_IN',
+  customer_phone TEXT,
+  customer_name TEXT,
+  guest_count INTEGER NOT NULL DEFAULT 1,
+  status TEXT NOT NULL DEFAULT 'OPEN',
+  subtotal_paise INTEGER NOT NULL DEFAULT 0,
+  discount_paise INTEGER NOT NULL DEFAULT 0,
+  service_charge_paise INTEGER NOT NULL DEFAULT 0,
+  tax_total_paise INTEGER NOT NULL DEFAULT 0,
+  round_off_paise INTEGER NOT NULL DEFAULT 0,
+  total_paise INTEGER NOT NULL DEFAULT 0,
+  steward_id TEXT,
+  created_at TEXT NOT NULL,
+  closed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS restaurant_orders_branch_date_idx ON restaurant_orders(branch_id, created_at);
+CREATE INDEX IF NOT EXISTS restaurant_orders_status_idx ON restaurant_orders(status);
+
+CREATE TABLE IF NOT EXISTS kots (
+  id TEXT PRIMARY KEY,
+  kot_no TEXT NOT NULL UNIQUE,
+  order_id TEXT NOT NULL REFERENCES restaurant_orders(id),
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  table_id TEXT,
+  token_no INTEGER NOT NULL DEFAULT 1,
+  kitchen_notes TEXT,
+  status TEXT NOT NULL DEFAULT 'PRINTED',
+  printed_at TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS kots_order_id_idx ON kots(order_id);
+
+CREATE TABLE IF NOT EXISTS kot_items (
+  id TEXT PRIMARY KEY,
+  kot_id TEXT NOT NULL REFERENCES kots(id) ON DELETE CASCADE,
+  menu_item_id TEXT NOT NULL REFERENCES items(id),
+  name TEXT NOT NULL,
+  quantity_thousandths INTEGER NOT NULL,
+  notes TEXT,
+  status TEXT NOT NULL DEFAULT 'PREPARING'
+);
+
+CREATE TABLE IF NOT EXISTS pos_shifts (
+  id TEXT PRIMARY KEY,
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  register_no TEXT NOT NULL DEFAULT 'REG-01',
+  cashier_id TEXT NOT NULL,
+  opening_cash_paise INTEGER NOT NULL DEFAULT 0,
+  closing_cash_paise INTEGER,
+  expected_cash_paise INTEGER NOT NULL DEFAULT 0,
+  discrepancy_paise INTEGER NOT NULL DEFAULT 0,
+  total_sales_paise INTEGER NOT NULL DEFAULT 0,
+  opened_at TEXT NOT NULL,
+  closed_at TEXT,
+  is_closed INTEGER NOT NULL DEFAULT 0,
+  notes TEXT
+);
+CREATE INDEX IF NOT EXISTS pos_shifts_branch_cashier_idx ON pos_shifts(branch_id, cashier_id);
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  action TEXT NOT NULL,
+  entity TEXT NOT NULL,
+  entity_id TEXT NOT NULL,
+  before_json TEXT,
+  after_json TEXT,
+  ip TEXT,
+  user_agent TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS audit_logs_entity_lookup_idx ON audit_logs(entity, entity_id);
+CREATE INDEX IF NOT EXISTS audit_logs_created_at_idx ON audit_logs(created_at);
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  message TEXT NOT NULL,
+  type TEXT NOT NULL DEFAULT 'INFO',
+  is_read INTEGER NOT NULL DEFAULT 0,
+  link TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS attachments (
+  id TEXT PRIMARY KEY,
+  entity TEXT NOT NULL,
+  entity_id TEXT NOT NULL,
+  file_key TEXT NOT NULL,
+  name TEXT NOT NULL,
+  mime TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS attachments_entity_idx ON attachments(entity, entity_id);
+`;
