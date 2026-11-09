@@ -1,5 +1,4 @@
 import {
-  Bell,
   Building2,
   Check,
   ChevronDown,
@@ -23,6 +22,7 @@ import {
 } from 'lucide-react';
 import * as React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { NotificationPopover } from './notification-popover';
 import {
   Button,
   DropdownMenu,
@@ -238,14 +238,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         </button>
 
         {/* Notifications Bell */}
-        <button
-          type="button"
-          className="relative flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-          aria-label="Notifications"
-        >
-          <Bell className="h-[18px] w-[18px]" />
-          <span className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-card dark:ring-slate-900" />
-        </button>
+        <NotificationPopover />
 
         {/* User Profile Menu */}
         <DropdownMenu>

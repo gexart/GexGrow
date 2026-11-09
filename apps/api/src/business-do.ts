@@ -53,6 +53,7 @@ import {
 } from './services/restaurant';
 import { ReportService } from './services/reports';
 import { SettingsService, BranchInput, RoleInput, TeamMemberInput } from './services/settings';
+import { NotificationService } from './services/notification';
 import type { Env } from './types';
 
 export class BusinessDO extends DurableObject {
@@ -277,6 +278,10 @@ export class BusinessDO extends DurableObject {
 
   private get settingsService(): SettingsService {
     return new SettingsService((this.ctx.storage as any).sql);
+  }
+
+  private get notificationService(): NotificationService {
+    return new NotificationService((this.ctx.storage as any).sql);
   }
 
   async createParty(data: PartyInput): Promise<PartyRecord> {
@@ -781,5 +786,29 @@ export class BusinessDO extends DurableObject {
 
   async exportAllBusinessData(): Promise<any> {
     return this.settingsService.exportAllData();
+  }
+
+  // --- Notification Methods ---
+  async getNotifications(): Promise<any> {
+    return this.notificationService.getNotifications();
+  }
+
+  async markNotificationAsRead(id: string): Promise<any> {
+    return this.notificationService.markAsRead(id);
+  }
+
+  async markAllNotificationsAsRead(): Promise<any> {
+    return this.notificationService.markAllAsRead();
+  }
+
+  async createNotification(params: {
+    title: string;
+    message: string;
+    type?: 'INFO' | 'SUCCESS' | 'WARNING' | 'ALERT';
+    link?: string;
+  }): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.notificationService.createNotification(params);
+    });
   }
 }
