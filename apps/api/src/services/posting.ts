@@ -389,12 +389,11 @@ export class PostingService {
     }
 
     // 4. CREDITS: Sales Revenue
-    const grossSalesPaise = params.taxableAmountPaise + (params.discountPaise || 0);
     lines.push({
       accountId: accSales.id,
       partyId: params.partyId,
       debitPaise: 0,
-      creditPaise: grossSalesPaise,
+      creditPaise: params.taxableAmountPaise,
       narration: `Sales revenue for ${params.invoiceNo}`,
     });
 

@@ -1,0 +1,223 @@
+import { Hono } from 'hono';
+import { z } from 'zod';
+import type { Env } from '../types';
+import type { BusinessVariables } from '../middleware/tenant';
+
+export const salesRoutes = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
+
+// 1. LIST INVOICES
+salesRoutes.get('/invoices', async (c) => {
+  const stub =
+    c.get('businessStub') ||
+    c.env.BUSINESS_DO.get(
+      c.env.BUSINESS_DO.idFromName(c.req.header('X-Business-Id') || 'biz_default'),
+    );
+
+  const status = c.req.query('status');
+  const partyId = c.req.query('partyId');
+  const startDate = c.req.query('startDate');
+  const endDate = c.req.query('endDate');
+  const search = c.req.query('search') || c.req.query('q');
+  const limit = parseInt(c.req.query('limit') || '50', 10);
+  const offset = parseInt(c.req.query('offset') || '0', 10);
+
+  const result = await stub.listSalesInvoices({
+    status,
+    partyId,
+    startDate,
+    endDate,
+    search,
+    limit,
+    offset,
+  });
+
+  return c.json({ ok: true, ...result });
+});
+
+// 2. GET INVOICE DETAIL
+salesRoutes.get('/invoices/:id', async (c) => {
+  const stub =
+    c.get('businessStub') ||
+    c.env.BUSINESS_DO.get(
+      c.env.BUSINESS_DO.idFromName(c.req.header('X-Business-Id') || 'biz_default'),
+    );
+  const id = c.req.param('id');
+  const invoice = await stub.getSalesInvoice(id);
+
+  if (!invoice) {
+    return c.json({ error: 'Invoice not found' }, 404);
+  }
+
+  return c.json({ ok: true, invoice });
+});
+
+// 3. CREATE INVOICE
+const createInvoiceSchema = z.object({
+  invoiceType: z.enum(['REGULAR', 'BILL_OF_SUPPLY', 'EXPORT', 'SEZ']).default('REGULAR'),
+  branchId: z.string().min(1),
+  warehouseId: z.string().min(1),
+  partyId: z.string().optional(),
+  partyName: z.string().min(1, 'Customer name is required'),
+  partyGstin: z.string().optional(),
+  partyStateCode: z.string().default('19'),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  paymentMode: z.enum(['CASH', 'BANK', 'UPI', 'CREDIT', 'CARD']).default('CASH'),
+  paymentAccountId: z.string().optional(),
+  items: z
+    .array(
+      z.object({
+        itemId: z.string().min(1),
+        variantId: z.string().optional(),
+        name: z.string().min(1),
+        hsnSac: z.string().default(''),
+        quantityThousandths: z.number().int().min(1),
+        unitId: z.string().min(1),
+        unitPricePaise: z.number().int().min(0),
+        discountPaise: z.number().int().min(0).default(0),
+        taxRatePercent: z.number().min(0).default(0),
+        isTaxInclusive: z.boolean().default(false),
+        cessPercent: z.number().min(0).default(0),
+      }),
+    )
+    .min(1, 'At least one line item is required'),
+  extraDiscountPaise: z.number().int().min(0).default(0),
+  enableRoundOff: z.boolean().default(true),
+  paidAmountPaise: z.number().int().min(0).default(0),
+  notes: z.string().optional(),
+  terms: z.string().optional(),
+});
+
+salesRoutes.post('/invoices', async (c) => {
+  const stub =
+    c.get('businessStub') ||
+    c.env.BUSINESS_DO.get(
+      c.env.BUSINESS_DO.idFromName(c.req.header('X-Business-Id') || 'biz_default'),
+    );
+
+  const body = await c.req.json();
+  const parsed = createInvoiceSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: 'Validation failed', details: parsed.error.format() }, 400);
+  }
+
+  const userId = c.req.header('X-User-Id') || 'user_default';
+
+  try {
+    const result = await stub.createSalesInvoice({
+      ...parsed.data,
+      createdById: userId,
+    });
+    return c.json({ ok: true, ...result }, 201);
+  } catch (err: any) {
+    return c.json({ error: err.message || 'Failed to create sales invoice' }, 400);
+  }
+});
+
+// 4. RECORD PAYMENT AGAINST INVOICE
+const recordPaymentSchema = z.object({
+  amountPaise: z.number().int().min(1),
+  paymentMode: z.enum(['CASH', 'BANK', 'UPI', 'CARD', 'NET_BANKING', 'CHEQUE']).default('CASH'),
+  paymentAccountId: z.string().optional(),
+  branchId: z.string().min(1),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  notes: z.string().optional(),
+});
+
+salesRoutes.post('/invoices/:id/payments', async (c) => {
+  const stub =
+    c.get('businessStub') ||
+    c.env.BUSINESS_DO.get(
+      c.env.BUSINESS_DO.idFromName(c.req.header('X-Business-Id') || 'biz_default'),
+    );
+  const invoiceId = c.req.param('id');
+  const body = await c.req.json();
+  const parsed = recordPaymentSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: 'Validation failed', details: parsed.error.format() }, 400);
+  }
+
+  const userId = c.req.header('X-User-Id') || 'user_default';
+
+  try {
+    const result = await stub.recordSalesPayment({
+      invoiceId,
+      ...parsed.data,
+      createdById: userId,
+    });
+    return c.json({ ok: true, ...result });
+  } catch (err: any) {
+    return c.json({ error: err.message || 'Failed to record payment' }, 400);
+  }
+});
+
+// 5. CREATE CREDIT NOTE
+const createCreditNoteSchema = z.object({
+  branchId: z.string().min(1),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  reason: z.string().min(1, 'Reason for credit note is required'),
+  totalAmountPaise: z.number().int().min(1).optional(),
+});
+
+salesRoutes.post('/invoices/:id/credit-note', async (c) => {
+  const stub =
+    c.get('businessStub') ||
+    c.env.BUSINESS_DO.get(
+      c.env.BUSINESS_DO.idFromName(c.req.header('X-Business-Id') || 'biz_default'),
+    );
+  const invoiceId = c.req.param('id');
+  const body = await c.req.json();
+  const parsed = createCreditNoteSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: 'Validation failed', details: parsed.error.format() }, 400);
+  }
+
+  const userId = c.req.header('X-User-Id') || 'user_default';
+
+  try {
+    const result = await stub.createSalesCreditNote({
+      invoiceId,
+      ...parsed.data,
+      createdById: userId,
+    });
+    return c.json({ ok: true, ...result }, 201);
+  } catch (err: any) {
+    return c.json({ error: err.message || 'Failed to create credit note' }, 400);
+  }
+});
+
+// 6. CANCEL INVOICE
+salesRoutes.post('/invoices/:id/cancel', async (c) => {
+  const stub =
+    c.get('businessStub') ||
+    c.env.BUSINESS_DO.get(
+      c.env.BUSINESS_DO.idFromName(c.req.header('X-Business-Id') || 'biz_default'),
+    );
+  const invoiceId = c.req.param('id');
+  const body = await c.req.json().catch(() => ({}));
+  const reason = body.reason || 'Cancelled by user';
+
+  try {
+    const success = await stub.cancelSalesInvoice(invoiceId, reason);
+    return c.json({ ok: true, success });
+  } catch (err: any) {
+    return c.json({ error: err.message || 'Failed to cancel invoice' }, 400);
+  }
+});
+
+// 7. PUBLIC SHARE LINK RESOLVER: connect.gexpro.com/i/:token
+salesRoutes.get('/public/:token', async (c) => {
+  const stub =
+    c.get('businessStub') ||
+    c.env.BUSINESS_DO.get(
+      c.env.BUSINESS_DO.idFromName(c.req.header('X-Business-Id') || 'biz_default'),
+    );
+  const token = c.req.param('token');
+  const result = await stub.getPublicInvoice(token);
+
+  if (!result) {
+    return c.json({ error: 'Invoice not found or link expired' }, 404);
+  }
+
+  return c.json({ ok: true, ...result });
+});

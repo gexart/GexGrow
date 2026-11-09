@@ -624,4 +624,25 @@ CREATE TABLE IF NOT EXISTS attachments (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS attachments_entity_idx ON attachments(entity, entity_id);
+
+CREATE TABLE IF NOT EXISTS invoice_share_tokens (
+  id TEXT PRIMARY KEY,
+  invoice_id TEXT NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+  token TEXT NOT NULL UNIQUE,
+  viewed_at TEXT,
+  view_count INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS invoice_share_tokens_token_idx ON invoice_share_tokens(token);
+
+CREATE TABLE IF NOT EXISTS recurring_invoices (
+  id TEXT PRIMARY KEY,
+  template_invoice_id TEXT NOT NULL REFERENCES invoices(id),
+  frequency TEXT NOT NULL,
+  next_run_date TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'ACTIVE',
+  auto_send INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 `;

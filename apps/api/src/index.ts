@@ -7,6 +7,7 @@ import { authRoutes } from './routes/auth';
 import { onboardingRoutes } from './routes/onboarding';
 import { mastersRoutes } from './routes/masters';
 import { accountingRoutes } from './routes/accounting';
+import { salesRoutes } from './routes/sales';
 import type { Env } from './types';
 
 export { BusinessDO };
@@ -152,6 +153,7 @@ app.route('/api/onboarding', onboardingRoutes);
 // Mount Business Masters Routes (Guarded by requireBusinessMembership)
 businessRoutes.route('/masters', mastersRoutes);
 businessRoutes.route('/accounting', accountingRoutes);
+businessRoutes.route('/sales', salesRoutes);
 businessRoutes.route('/', mastersRoutes);
 
 app.route('/api/business', businessRoutes);
@@ -165,5 +167,20 @@ const accountingApp = new Hono<{ Bindings: Env; Variables: BusinessVariables }>(
 accountingApp.use('*', requireBusinessMembership);
 accountingApp.route('/', accountingRoutes);
 app.route('/api/accounting', accountingApp);
+
+const salesApp = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
+salesApp.use('*', requireBusinessMembership);
+salesApp.route('/', salesRoutes);
+app.route('/api/sales', salesApp);
+
+// Public Invoice Share Link: connect.gexpro.com/i/:token
+app.get('/i/:token', async (c) => {
+  const token = c.req.param('token');
+  const businessId = c.req.header('X-Business-Id') || 'biz_default';
+  const stub = c.env.BUSINESS_DO.get(c.env.BUSINESS_DO.idFromName(businessId));
+  const res = await (stub as any).getPublicInvoice(token);
+  if (!res) return c.json({ error: 'Invoice not found or link expired' }, 404);
+  return c.json({ ok: true, ...res });
+});
 
 export default app;

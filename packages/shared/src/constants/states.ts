@@ -56,3 +56,6 @@ export function getStateFromGstin(gstin: string): IndianState | undefined {
   return getStateByCode(code);
 }
 
+export const STATE_CODES = INDIAN_STATES;
+
+

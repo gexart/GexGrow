@@ -8,3 +8,4 @@ export * from './money/words';
 export * from './utils/id';
 export * from './utils/import-mapper';
 export * from './auth/crypto';
+export { default as Decimal } from 'decimal.js';

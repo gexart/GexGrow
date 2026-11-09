@@ -16,6 +16,13 @@ import {
   PostStockAdjustmentParams,
   TrialBalanceRow,
 } from './services/posting';
+import {
+  InvoiceService,
+  CreateInvoiceInput,
+  ListInvoicesParams,
+  RecordPaymentInput,
+  CreateCreditNoteInput,
+} from './services/invoice';
 import type { Env } from './types';
 
 export class BusinessDO extends DurableObject {
@@ -229,6 +236,10 @@ export class BusinessDO extends DurableObject {
     return new PostingService((this.ctx.storage as any).sql);
   }
 
+  private get invoiceService(): InvoiceService {
+    return new InvoiceService((this.ctx.storage as any).sql);
+  }
+
   async createParty(data: PartyInput): Promise<PartyRecord> {
     return (this.ctx.storage as any).transactionSync(() => {
       return this.partyService.create(data);
@@ -405,5 +416,45 @@ export class BusinessDO extends DurableObject {
       row = cursor.next();
     }
     return results;
+  }
+
+  // --- Sales & Invoicing RPC Methods ---
+
+  async createSalesInvoice(input: CreateInvoiceInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.invoiceService.createInvoice(input);
+    });
+  }
+
+  async getSalesInvoice(id: string): Promise<any> {
+    return this.invoiceService.getInvoice(id);
+  }
+
+  async listSalesInvoices(params: ListInvoicesParams): Promise<any> {
+    return this.invoiceService.listInvoices(params);
+  }
+
+  async recordSalesPayment(input: RecordPaymentInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.invoiceService.recordPayment(input);
+    });
+  }
+
+  async createSalesCreditNote(input: CreateCreditNoteInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.invoiceService.createCreditNote(input);
+    });
+  }
+
+  async cancelSalesInvoice(id: string, reason: string): Promise<boolean> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.invoiceService.cancelInvoice(id, reason);
+    });
+  }
+
+  async getPublicInvoice(token: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.invoiceService.getPublicInvoice(token);
+    });
   }
 }

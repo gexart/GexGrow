@@ -815,3 +815,31 @@ export const attachments = sqliteTable(
     entityIdx: index('attachments_entity_idx').on(table.entity, table.entityId),
   }),
 );
+
+// 41. Public Share Tokens (e.g. connect.gexpro.com/i/{randomToken})
+export const invoiceShareTokens = sqliteTable(
+  'invoice_share_tokens',
+  {
+    id: text('id').primaryKey(),
+    invoiceId: text('invoice_id').notNull().references(() => invoices.id, { onDelete: 'cascade' }),
+    token: text('token').notNull().unique(),
+    viewedAt: text('viewed_at'),
+    viewCount: integer('view_count').notNull().default(0),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    tokenIdx: uniqueIndex('invoice_share_tokens_token_idx').on(table.token),
+  }),
+);
+
+// 42. Recurring Invoices (Scheduled via BusinessDO Alarm)
+export const recurringInvoices = sqliteTable('recurring_invoices', {
+  id: text('id').primaryKey(),
+  templateInvoiceId: text('template_invoice_id').notNull().references(() => invoices.id),
+  frequency: text('frequency').notNull(), // 'MONTHLY', 'QUARTERLY', 'YEARLY'
+  nextRunDate: text('next_run_date').notNull(),
+  status: text('status').notNull().default('ACTIVE'), // 'ACTIVE', 'PAUSED', 'CANCELLED'
+  autoSend: integer('auto_send', { mode: 'boolean' }).notNull().default(false),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});

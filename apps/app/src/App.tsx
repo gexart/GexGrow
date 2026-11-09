@@ -13,6 +13,10 @@ import { ItemsPage } from './pages/items';
 import { ItemsImportPage } from './pages/items/import';
 import { BankingPage } from './pages/banking';
 import { AccountingPage } from './pages/accounting';
+import { SalesInvoicesPage } from './pages/sales';
+import { CreateSalesInvoicePage } from './pages/sales/create';
+import { ViewSalesInvoicePage } from './pages/sales/view';
+import { PublicInvoiceViewPage } from './pages/sales/public-view';
 import { EmptyState } from '@gexpro/ui';
 
 function ModulePlaceholder({ title, description }: { title: string; description: string }) {
@@ -38,6 +42,7 @@ export function App() {
           <Route path="/auth/signup" element={<SignupPage />} />
           <Route path="/signup" element={<SignupPage />} />
           <Route path="/onboarding" element={<OnboardingWizardPage />} />
+          <Route path="/i/:token" element={<PublicInvoiceViewPage />} />
 
           {/* Authenticated Routes wrapped in AppShell */}
           <Route
@@ -55,14 +60,13 @@ export function App() {
                   <Route path="/items/import" element={<ItemsImportPage />} />
                   <Route path="/banking" element={<BankingPage />} />
                   <Route path="/accounting/banks" element={<BankingPage />} />
+                  <Route path="/sales" element={<SalesInvoicesPage />} />
+                  <Route path="/sales/invoices" element={<SalesInvoicesPage />} />
+                  <Route path="/sales/invoices/new" element={<CreateSalesInvoicePage />} />
+                  <Route path="/sales/invoices/:id" element={<ViewSalesInvoicePage />} />
                   <Route
                     path="/sales/*"
-                    element={
-                      <ModulePlaceholder
-                        title="Sales & Invoicing Module"
-                        description="Invoices, Quotations, Credit Notes, and Payment In will be active in Step 8."
-                      />
-                    }
+                    element={<SalesInvoicesPage />}
                   />
                   <Route
                     path="/pos"
