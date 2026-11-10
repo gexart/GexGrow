@@ -1875,6 +1875,121 @@ export const offlineSyncMutations = sqliteTable(
   }),
 );
 
+// 94. Approval Rules (11.1)
+export const approvalRules = sqliteTable('approval_rules', {
+  id: text('id').primaryKey(),
+  ruleType: text('rule_type').notNull(), // 'PURCHASE_ABOVE', 'DISCOUNT_ABOVE', 'CREDIT_LIMIT_ABOVE', 'REFUND_ABOVE'
+  thresholdValue: integer('threshold_value').notNull(), // Amount in paise or basis points for discount
+  approverRoleKey: text('approver_role_key').notNull().default('owner'), // 'owner', 'manager'
+  isActive: integer('is_active').notNull().default(1),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+// 95. Approval Requests (11.1)
+export const approvalRequests = sqliteTable(
+  'approval_requests',
+  {
+    id: text('id').primaryKey(),
+    ruleId: text('rule_id').references(() => approvalRules.id),
+    entityType: text('entity_type').notNull(), // 'PURCHASE' | 'INVOICE' | 'CREDIT_NOTE' | 'PARTY'
+    entityId: text('entity_id').notNull(),
+    requestedByUserId: text('requested_by_user_id').notNull(),
+    status: text('status').notNull().default('PENDING'), // 'PENDING' | 'APPROVED' | 'REJECTED'
+    approvedByUserId: text('approved_by_user_id'),
+    rejectionReason: text('rejection_reason'),
+    actionedAt: text('actioned_at'),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    statusIdx: index('approval_requests_status_idx').on(table.status),
+    entityIdx: index('approval_requests_entity_idx').on(table.entityType, table.entityId),
+  }),
+);
+
+// 96. Custom Fields Definitions (11.2)
+export const customFields = sqliteTable('custom_fields', {
+  id: text('id').primaryKey(),
+  entityType: text('entity_type').notNull(), // 'ITEM' | 'PARTY' | 'INVOICE'
+  fieldKey: text('field_key').notNull().unique(), // e.g. 'batch_serial', 'fssai_licence'
+  fieldLabel: text('field_label').notNull(),
+  fieldType: text('field_type').notNull().default('TEXT'), // 'TEXT' | 'NUMBER' | 'DATE' | 'SELECT'
+  isRequired: integer('is_required').notNull().default(0),
+  showOnPdf: integer('show_on_pdf').notNull().default(1),
+  optionsJson: text('options_json'), // JSON array for SELECT
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+// 97. Custom Field Values (11.2)
+export const customFieldValues = sqliteTable(
+  'custom_field_values',
+  {
+    id: text('id').primaryKey(),
+    customFieldId: text('custom_field_id').notNull().references(() => customFields.id),
+    entityId: text('entity_id').notNull(),
+    valueText: text('value_text').notNull(),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => ({
+    fieldEntityIdx: index('custom_values_lookup_idx').on(table.customFieldId, table.entityId),
+  }),
+);
+
+// 98. Custom Invoice Templates (11.2)
+export const invoiceTemplates = sqliteTable('invoice_templates', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  primaryColour: text('primary_colour').notNull().default('#111C2E'),
+  fontFamily: text('font_family').notNull().default('Inter'),
+  headerLayout: text('header_layout').notNull().default('STANDARD'), // 'STANDARD' | 'CENTERED' | 'MODERN'
+  showQr: integer('show_qr').notNull().default(1),
+  showBankDetails: integer('show_bank_details').notNull().default(1),
+  termsText: text('terms_text'),
+  isDefault: integer('is_default').notNull().default(0),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+// 99. Public API Keys (11.3)
+export const apiKeys = sqliteTable('api_keys', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  keyPrefix: text('key_prefix').notNull(), // e.g. 'gx_live_...'
+  keyHash: text('key_hash').notNull().unique(), // SHA-256 hash of secret key
+  scopesJson: text('scopes_json').notNull(), // JSON array of scopes
+  rateLimitRpm: integer('rate_limit_rpm').notNull().default(60),
+  lastUsedAt: text('last_used_at'),
+  isActive: integer('is_active').notNull().default(1),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+// 100. Outgoing Webhooks (11.3)
+export const outgoingWebhooks = sqliteTable('outgoing_webhooks', {
+  id: text('id').primaryKey(),
+  url: text('url').notNull(),
+  eventTypesJson: text('event_types_json').notNull(), // ['invoice.created', 'payment.received']
+  secret: text('secret').notNull(), // Webhook HMAC signing secret
+  failureCount: integer('failure_count').notNull().default(0),
+  isActive: integer('is_active').notNull().default(1),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+// 101. AI Conversations ("Ask GexPro") (11.5)
+export const aiConversations = sqliteTable('ai_conversations', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  question: text('question').notNull(),
+  answer: text('answer').notNull(),
+  toolCallsJson: text('tool_calls_json'),
+  tokensUsed: integer('tokens_used').notNull().default(0),
+  createdAt: text('created_at').notNull(),
+});
+
+
 
 
 

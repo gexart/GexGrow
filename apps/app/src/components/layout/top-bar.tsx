@@ -22,11 +22,13 @@ import {
   Wifi,
   WifiOff,
   RefreshCw,
+  Sparkles,
 } from 'lucide-react';
 import * as React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { NotificationPopover } from './notification-popover';
 import { syncEngine, type SyncEngineStatus } from '../../offline/sync-engine';
+import { AskGexProDrawer } from '../ai/ask-gexpro';
 import {
   Button,
   DropdownMenu,
@@ -54,6 +56,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   const [activeBranch, setActiveBranch] = React.useState('Main Branch');
   const branches = ['Main Branch', 'Warehouse North', 'South Outlet'];
 
+  const [isAiDrawerOpen, setIsAiDrawerOpen] = React.useState(false);
   const [syncStatus, setSyncStatus] = React.useState<SyncEngineStatus>({
     isOnline: true,
     state: 'ONLINE',
@@ -131,6 +134,16 @@ export const TopBar: React.FC<TopBarProps> = ({
               ? `Sync (${syncStatus.pendingCount})`
               : 'Online'}
           </span>
+        </button>
+
+        {/* Ask GexPro AI Assistant (Step 2.11) */}
+        <button
+          type="button"
+          onClick={() => setIsAiDrawerOpen(true)}
+          className="flex items-center gap-1.5 h-9 px-3 rounded-xl bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/20 text-xs font-semibold hover:bg-orange-500/20 transition-all shadow-xs"
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Ask AI</span>
         </button>
 
         {/* Branch Selector */}
@@ -350,6 +363,12 @@ export const TopBar: React.FC<TopBarProps> = ({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      {/* Ask GexPro AI Drawer */}
+      <AskGexProDrawer
+        isOpen={isAiDrawerOpen}
+        onClose={() => setIsAiDrawerOpen(false)}
+      />
     </header>
   );
 };

@@ -1477,6 +1477,102 @@ CREATE TABLE IF NOT EXISTS offline_sync_mutations (
 CREATE INDEX IF NOT EXISTS offline_mutations_uuid_idx ON offline_sync_mutations(mutation_id);
 CREATE INDEX IF NOT EXISTS offline_mutations_device_status_idx ON offline_sync_mutations(device_id, sync_status);
 
+CREATE TABLE IF NOT EXISTS approval_rules (
+  id TEXT PRIMARY KEY,
+  rule_type TEXT NOT NULL,
+  threshold_value INTEGER NOT NULL,
+  approver_role_key TEXT NOT NULL DEFAULT 'owner',
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS approval_requests (
+  id TEXT PRIMARY KEY,
+  rule_id TEXT REFERENCES approval_rules(id),
+  entity_type TEXT NOT NULL,
+  entity_id TEXT NOT NULL,
+  requested_by_user_id TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'PENDING',
+  approved_by_user_id TEXT,
+  rejection_reason TEXT,
+  actioned_at TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS approval_requests_status_idx ON approval_requests(status);
+CREATE INDEX IF NOT EXISTS approval_requests_entity_idx ON approval_requests(entity_type, entity_id);
+
+CREATE TABLE IF NOT EXISTS custom_fields (
+  id TEXT PRIMARY KEY,
+  entity_type TEXT NOT NULL,
+  field_key TEXT NOT NULL UNIQUE,
+  field_label TEXT NOT NULL,
+  field_type TEXT NOT NULL DEFAULT 'TEXT',
+  is_required INTEGER NOT NULL DEFAULT 0,
+  show_on_pdf INTEGER NOT NULL DEFAULT 1,
+  options_json TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS custom_field_values (
+  id TEXT PRIMARY KEY,
+  custom_field_id TEXT NOT NULL REFERENCES custom_fields(id),
+  entity_id TEXT NOT NULL,
+  value_text TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS custom_values_lookup_idx ON custom_field_values(custom_field_id, entity_id);
+
+CREATE TABLE IF NOT EXISTS invoice_templates (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  primary_colour TEXT NOT NULL DEFAULT '#111C2E',
+  font_family TEXT NOT NULL DEFAULT 'Inter',
+  header_layout TEXT NOT NULL DEFAULT 'STANDARD',
+  show_qr INTEGER NOT NULL DEFAULT 1,
+  show_bank_details INTEGER NOT NULL DEFAULT 1,
+  terms_text TEXT,
+  is_default INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS api_keys (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  key_prefix TEXT NOT NULL,
+  key_hash TEXT NOT NULL UNIQUE,
+  scopes_json TEXT NOT NULL,
+  rate_limit_rpm INTEGER NOT NULL DEFAULT 60,
+  last_used_at TEXT,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS outgoing_webhooks (
+  id TEXT PRIMARY KEY,
+  url TEXT NOT NULL,
+  event_types_json TEXT NOT NULL,
+  secret TEXT NOT NULL,
+  failure_count INTEGER NOT NULL DEFAULT 0,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS ai_conversations (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  question TEXT NOT NULL,
+  answer TEXT NOT NULL,
+  tool_calls_json TEXT,
+  tokens_used INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
 
 
 

@@ -12,4 +12,5 @@ export * from './utils/import-mapper';
 export * from './auth/crypto';
 export * from './accounting/bank-statement-parser';
 export * from './accounting/tally-xml';
+export * from './i18n';
 export { default as Decimal } from 'decimal.js';
