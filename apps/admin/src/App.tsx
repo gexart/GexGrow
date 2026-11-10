@@ -6,6 +6,7 @@ import { AdminOverviewPage } from './pages/overview';
 import { AdminBusinessesPage } from './pages/businesses';
 import { AdminCouponsPage } from './pages/coupons';
 import { AdminAuditLogsPage } from './pages/audit-logs';
+import { AdminGrowthPage } from './pages/growth';
 
 function AdminPlaceholder({ title, description }: { title: string; description: string }) {
   return (
@@ -33,6 +34,8 @@ export function App() {
             <Route path="/coupons/*" element={<AdminCouponsPage />} />
             <Route path="/audit-logs" element={<AdminAuditLogsPage />} />
             <Route path="/audit-logs/*" element={<AdminAuditLogsPage />} />
+            <Route path="/growth" element={<AdminGrowthPage />} />
+            <Route path="/growth/*" element={<AdminGrowthPage />} />
 
             <Route
               path="/subscriptions/*"

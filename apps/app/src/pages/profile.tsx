@@ -1,4 +1,6 @@
 import {
+  Copy,
+  Gift,
   Laptop,
   Lock,
   LogOut,
@@ -232,6 +234,42 @@ export const ProfilePage: React.FC = () => {
               )}
             </div>
           ))}
+        </div>
+      </PanelCard>
+
+      {/* Referral Program */}
+      <PanelCard
+        title="Refer a Friend & Earn ₹500"
+        subtitle="Share your link with fellow business owners. When they subscribe, both of you get ₹500 billing credit."
+        action={
+          <div className="flex items-center gap-1.5 text-xs text-indigo-600 dark:text-indigo-400 font-semibold bg-indigo-50 dark:bg-indigo-950/60 px-2.5 py-1 rounded-full">
+            <Gift className="h-3.5 w-3.5" />
+            <span>₹1,500 Credits Earned</span>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <div className="flex-1 bg-muted/60 px-4 py-2.5 rounded-lg border border-border flex items-center justify-between">
+              <span className="font-mono text-xs sm:text-sm font-bold text-foreground">
+                https://gexpro.com/signup?ref=SAKCHHAM500
+              </span>
+            </div>
+            <Button
+              variant="outline"
+              onClick={() => {
+                navigator.clipboard.writeText('https://gexpro.com/signup?ref=SAKCHHAM500');
+                alert('Referral link copied to clipboard!');
+              }}
+              className="gap-2 shrink-0"
+            >
+              <Copy className="h-4 w-4" />
+              Copy Link
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            3 businesses onboarded using your link. Credits automatically deduct from your next monthly or annual subscription bill.
+          </p>
         </div>
       </PanelCard>
 

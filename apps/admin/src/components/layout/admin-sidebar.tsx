@@ -8,6 +8,7 @@ import {
   Settings,
   Shield,
   Tag,
+  TrendingUp,
 } from 'lucide-react';
 import * as React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -58,6 +59,12 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       label: 'Modules & Pricing',
       icon: <Receipt className="h-[18px] w-[18px]" />,
       path: '/pricing',
+    },
+    {
+      id: 'growth',
+      label: 'Growth & Partners',
+      icon: <TrendingUp className="h-[18px] w-[18px]" />,
+      path: '/growth',
     },
     {
       id: 'coupons',

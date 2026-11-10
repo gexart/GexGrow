@@ -366,3 +366,92 @@ export const businessUsages = sqliteTable(
   }),
 );
 
+// 1. Reseller / Partner Accounts (12.1)
+export const partners = sqliteTable('partners', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  email: text('email').notNull().unique(),
+  phone: text('phone').notNull(),
+  companyName: text('company_name'),
+  commissionRateBps: integer('commission_rate_bps').notNull().default(2000), // 20%
+  referralCode: text('referral_code').notNull().unique(),
+  balancePaise: integer('balance_paise').notNull().default(0),
+  isActive: integer('is_active').notNull().default(1),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+// 2. Business Referral Program (12.1)
+export const referrals = sqliteTable('referrals', {
+  id: text('id').primaryKey(),
+  referrerBusinessId: text('referrer_business_id').notNull().references(() => businesses.id),
+  referredBusinessId: text('referred_business_id').notNull().references(() => businesses.id),
+  referralCode: text('referral_code').notNull(),
+  rewardPaise: integer('reward_paise').notNull().default(100000), // ₹1,000 credit
+  status: text('status').notNull().default('PENDING'), // 'PENDING' | 'REWARDED' | 'EXPIRED'
+  createdAt: text('created_at').notNull(),
+});
+
+// 3. Support Tickets (12.2)
+export const supportTickets = sqliteTable(
+  'support_tickets',
+  {
+    id: text('id').primaryKey(),
+    businessId: text('business_id').notNull().references(() => businesses.id),
+    userId: text('user_id').notNull().references(() => users.id),
+    subject: text('subject').notNull(),
+    priority: text('priority').notNull().default('NORMAL'), // 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT'
+    status: text('status').notNull().default('OPEN'), // 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED'
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => ({
+    businessIdx: index('support_tickets_business_idx').on(table.businessId),
+    statusIdx: index('support_tickets_status_idx').on(table.status),
+  }),
+);
+
+// 4. Support Messages (12.2)
+export const supportMessages = sqliteTable('support_messages', {
+  id: text('id').primaryKey(),
+  ticketId: text('ticket_id').notNull().references(() => supportTickets.id, { onDelete: 'cascade' }),
+  senderType: text('sender_type').notNull(), // 'USER' | 'ADMIN'
+  senderName: text('sender_name').notNull(),
+  message: text('message').notNull(),
+  createdAt: text('created_at').notNull(),
+});
+
+// 5. Feature Flags (12.3)
+export const featureFlags = sqliteTable('feature_flags', {
+  id: text('id').primaryKey(),
+  flagKey: text('flag_key').notNull().unique(), // e.g. 'ai_assistant_v2', 'ecom_multivendor'
+  description: text('description').notNull(),
+  isGlobal: integer('is_global').notNull().default(0),
+  enabledBusinessIdsJson: text('enabled_business_ids_json').notNull().default('[]'),
+  rolloutPercentage: integer('rollout_percentage').notNull().default(0),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+// 6. Broadcast Campaigns (12.4)
+export const broadcastCampaigns = sqliteTable('broadcast_campaigns', {
+  id: text('id').primaryKey(),
+  title: text('title').notNull(),
+  channel: text('channel').notNull(), // 'EMAIL' | 'WHATSAPP' | 'IN_APP'
+  message: text('message').notNull(),
+  targetSegment: text('target_segment').notNull().default('ALL'), // 'ALL' | 'TRIAL' | 'ACTIVE' | 'CHURNED'
+  sentCount: integer('sent_count').notNull().default(0),
+  createdAt: text('created_at').notNull(),
+});
+
+// 7. NPS Surveys (12.5)
+export const npsSurveys = sqliteTable('nps_surveys', {
+  id: text('id').primaryKey(),
+  businessId: text('business_id').notNull().references(() => businesses.id),
+  userId: text('user_id').notNull().references(() => users.id),
+  score: integer('score').notNull(), // 0 to 10
+  feedbackText: text('feedback_text'),
+  createdAt: text('created_at').notNull(),
+});
+
+
