@@ -2,7 +2,7 @@ import http from 'k6/http';
 import { check, sleep } from 'k6';
 
 /**
- * GexPro Scale & Spike Load Test (Cloudflare Native)
+ * GexGrow Scale & Spike Load Test (Cloudflare Native)
  * Simulates:
  *  - 500 concurrent POS terminals
  *  - 50 bills/sec sustained throughput across multiple businesses
@@ -39,7 +39,7 @@ export const options = {
   },
 };
 
-const BASE_URL = __ENV.API_BASE_URL || 'https://api.gexpro.com';
+const BASE_URL = __ENV.API_BASE_URL || 'https://api.gexgrow.com';
 
 export default function () {
   const tenantIndex = Math.floor(Math.random() * 50) + 1;

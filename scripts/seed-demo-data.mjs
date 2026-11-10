@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 console.log('====================================================');
-console.log('🚀 GexPro Demo Seeder: Initializing Demo Environments');
+console.log('🚀 GexGrow Demo Seeder: Initializing Demo Environments');
 console.log('====================================================');
 
 // 1. Generate Demo Mart (Retail Supermarket with 300 Items)

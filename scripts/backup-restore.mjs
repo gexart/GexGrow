@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 console.log('====================================================');
-console.log('🛡️  GexPro Disaster Recovery: Backup & Restore Engine');
+console.log('🛡️  GexGrow Disaster Recovery: Backup & Restore Engine');
 console.log('====================================================');
 
 const BACKUP_DIR = path.resolve('docs/backups');

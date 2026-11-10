@@ -1,4 +1,4 @@
-# GexPro — Business Operating System
+# GexGrow — Business Operating System
 
 All-in-one business operating system for Indian small businesses (billing, POS, restaurant, inventory, accounting, CRM, commerce, HR).
 Made by **Gexart Technologies (a unit of Gexart Ventures), Kolkata, India**.
@@ -11,10 +11,10 @@ Made by **Gexart Technologies (a unit of Gexart Ventures), Kolkata, India**.
 
 | App / Package | Domain | Stack | Local Port |
 |---|---|---|---|
-| `apps/api` | `api.gexpro.com` | Cloudflare Workers + Hono + Drizzle ORM | **8787** (configurable via `API_PORT` or `--port`) |
-| `apps/app` | `connect.gexpro.com` | Vite + React + React Router + TanStack Query + Tailwind | **5173** |
-| `apps/admin` | `admin.gexpro.com` | Vite + React + React Router + TanStack Query + Tailwind | **5174** |
-| `apps/web` | `gexpro.com` | Astro (static) + React islands | **4321** |
+| `apps/api` | `api.gexgrow.com` | Cloudflare Workers + Hono + Drizzle ORM | **8787** (configurable via `API_PORT` or `--port`) |
+| `apps/app` | `connect.gexgrow.com` | Vite + React + React Router + TanStack Query + Tailwind | **5173** |
+| `apps/admin` | `admin.gexgrow.com` | Vite + React + React Router + TanStack Query + Tailwind | **5174** |
+| `apps/web` | `gexgrow.com` | Astro (static) + React islands | **4321** |
 | `packages/ui` | – | Shared components + design tokens (shadcn/ui, Tailwind, lucide) | – |
 | `packages/shared` | – | GST math, Decimal/INTEGER converters, zod schemas, types | – |
 | `packages/config` | – | Shared TypeScript, ESLint, and Tailwind configurations | – |
