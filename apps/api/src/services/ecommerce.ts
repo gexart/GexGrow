@@ -57,7 +57,7 @@ export class ProductionShiprocketProvider implements ShippingProvider {
     };
   }
 
-  async createShipment(_order: any): Promise<{ waybill: string; carrier: string; labelUrl: string; trackingUrl: string }> {
+  async createShipment(order: any): Promise<{ waybill: string; carrier: string; labelUrl: string; trackingUrl: string }> {
     const res = await fetch(`https://apiv2.shiprocket.in/v1/external/orders/create/adhoc`, {
       method: 'POST',
       headers: this.headers,
@@ -80,7 +80,7 @@ export class ProductionShiprocketProvider implements ShippingProvider {
     };
   }
 
-  async trackShipment(_waybill: string): Promise<{ status: string; currentLocation?: string }> {
+  async trackShipment(waybill: string): Promise<{ status: string; currentLocation?: string }> {
     const res = await fetch(`https://apiv2.shiprocket.in/v1/external/courier/track/awb/${waybill}`, {
       headers: this.headers,
     });

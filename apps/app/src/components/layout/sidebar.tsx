@@ -23,6 +23,7 @@ import {
   Users,
   UtensilsCrossed,
   Warehouse,
+  WifiOff,
 } from 'lucide-react';
 import * as React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -249,6 +250,12 @@ const navGroups: NavGroup[] = [
         label: 'Settings',
         icon: <Settings className="h-[18px] w-[18px]" />,
         path: '/settings',
+      },
+      {
+        id: 'offline',
+        label: 'Offline & POS Sync',
+        icon: <WifiOff className="h-[18px] w-[18px]" />,
+        path: '/settings/offline',
       },
       {
         id: 'subscription',

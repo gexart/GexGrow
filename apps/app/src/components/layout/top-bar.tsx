@@ -19,10 +19,14 @@ import {
   Sun,
   User,
   UserPlus,
+  Wifi,
+  WifiOff,
+  RefreshCw,
 } from 'lucide-react';
 import * as React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { NotificationPopover } from './notification-popover';
+import { syncEngine, type SyncEngineStatus } from '../../offline/sync-engine';
 import {
   Button,
   DropdownMenu,
@@ -49,6 +53,18 @@ export const TopBar: React.FC<TopBarProps> = ({
 
   const [activeBranch, setActiveBranch] = React.useState('Main Branch');
   const branches = ['Main Branch', 'Warehouse North', 'South Outlet'];
+
+  const [syncStatus, setSyncStatus] = React.useState<SyncEngineStatus>({
+    isOnline: true,
+    state: 'ONLINE',
+    pendingCount: 0,
+    lastSyncedAt: null,
+    deviceCode: null,
+  });
+
+  React.useEffect(() => {
+    return syncEngine.subscribe(setSyncStatus);
+  }, []);
 
   return (
     <header className="sticky top-0 z-30 flex h-[72px] w-full items-center justify-between border-b border-border bg-card px-4 sm:px-6 transition-colors dark:bg-slate-900">
@@ -88,6 +104,35 @@ export const TopBar: React.FC<TopBarProps> = ({
 
       {/* Right Controls */}
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        {/* Offline / Online Sync Pill (Step 2.8) */}
+        <button
+          type="button"
+          onClick={() => syncEngine.syncNow()}
+          title={syncStatus.isOnline ? `Online (${syncStatus.pendingCount} pending)` : 'Offline mode active'}
+          className={`hidden sm:flex items-center gap-1.5 h-8 px-2.5 rounded-full text-xs font-medium border transition-colors ${
+            !syncStatus.isOnline
+              ? 'bg-amber-500/10 text-amber-600 border-amber-500/30 dark:text-amber-400'
+              : syncStatus.state === 'SYNCING'
+              ? 'bg-blue-500/10 text-blue-600 border-blue-500/30'
+              : 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30 dark:text-emerald-400'
+          }`}
+        >
+          {!syncStatus.isOnline ? (
+            <WifiOff className="h-3.5 w-3.5" />
+          ) : syncStatus.state === 'SYNCING' ? (
+            <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Wifi className="h-3.5 w-3.5" />
+          )}
+          <span>
+            {!syncStatus.isOnline
+              ? `Offline (${syncStatus.pendingCount})`
+              : syncStatus.pendingCount > 0
+              ? `Sync (${syncStatus.pendingCount})`
+              : 'Online'}
+          </span>
+        </button>
+
         {/* Branch Selector */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

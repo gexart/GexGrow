@@ -1835,6 +1835,46 @@ export const abandonedCarts = sqliteTable(
   }),
 );
 
+// 92. Registered Offline POS Devices (Terminals)
+export const posDevices = sqliteTable(
+  'pos_devices',
+  {
+    id: text('id').primaryKey(),
+    deviceCode: text('device_code').notNull().unique(), // e.g. 'POS-01'
+    deviceName: text('device_name').notNull(),
+    branchId: text('branch_id').notNull().references(() => branches.id),
+    offlineSeriesPrefix: text('offline_series_prefix').notNull().unique(), // e.g. 'GX/POS1/'
+    lastSyncedAt: text('last_synced_at'),
+    isActive: integer('is_active').notNull().default(1),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => ({
+    branchIdx: index('pos_devices_branch_idx').on(table.branchId),
+    codeIdx: index('pos_devices_code_idx').on(table.deviceCode),
+  }),
+);
+
+// 93. Offline Sync Mutations Log (Client UUID Idempotency & Conflict Tracking)
+export const offlineSyncMutations = sqliteTable(
+  'offline_sync_mutations',
+  {
+    id: text('id').primaryKey(),
+    deviceId: text('device_id').notNull().references(() => posDevices.id),
+    mutationId: text('mutation_id').notNull().unique(), // client-generated UUID
+    entityType: text('entity_type').notNull(), // 'INVOICE' | 'KOT' | 'PAYMENT'
+    payloadJson: text('payload_json').notNull(),
+    syncStatus: text('sync_status').notNull().default('SYNCED'), // 'SYNCED' | 'CONFLICT' | 'REJECTED'
+    conflictReason: text('conflict_reason'),
+    syncedAt: text('synced_at').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    mutationIdx: index('offline_mutations_uuid_idx').on(table.mutationId),
+    deviceStatusIdx: index('offline_mutations_device_status_idx').on(table.deviceId, table.syncStatus),
+  }),
+);
+
 
 
 

@@ -1449,6 +1449,35 @@ CREATE TABLE IF NOT EXISTS abandoned_carts (
 );
 CREATE INDEX IF NOT EXISTS abandoned_carts_active_idx ON abandoned_carts(last_active_at);
 
+CREATE TABLE IF NOT EXISTS pos_devices (
+  id TEXT PRIMARY KEY,
+  device_code TEXT NOT NULL UNIQUE,
+  device_name TEXT NOT NULL,
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  offline_series_prefix TEXT NOT NULL UNIQUE,
+  last_synced_at TEXT,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS pos_devices_branch_idx ON pos_devices(branch_id);
+CREATE INDEX IF NOT EXISTS pos_devices_code_idx ON pos_devices(device_code);
+
+CREATE TABLE IF NOT EXISTS offline_sync_mutations (
+  id TEXT PRIMARY KEY,
+  device_id TEXT NOT NULL REFERENCES pos_devices(id),
+  mutation_id TEXT NOT NULL UNIQUE,
+  entity_type TEXT NOT NULL,
+  payload_json TEXT NOT NULL,
+  sync_status TEXT NOT NULL DEFAULT 'SYNCED',
+  conflict_reason TEXT,
+  synced_at TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS offline_mutations_uuid_idx ON offline_sync_mutations(mutation_id);
+CREATE INDEX IF NOT EXISTS offline_mutations_device_status_idx ON offline_sync_mutations(device_id, sync_status);
+
+
 
 
 

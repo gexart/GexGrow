@@ -32,6 +32,7 @@ import { FinancialReportsPage } from './pages/reports/financial';
 import { Gstr1ReportPage } from './pages/reports/gstr1';
 import { SettingsPage } from './pages/settings';
 import { SubscriptionPage } from './pages/subscription';
+import { OfflineSettingsPage } from './pages/settings/offline';
 import { CrmPage } from './pages/crm';
 import { HrPage } from './pages/hr';
 import { MfgPage } from './pages/mfg';
@@ -172,6 +173,7 @@ export function App() {
                   <Route path="/reports/*" element={<ReportsHubPage />} />
                   <Route path="/subscription" element={<SubscriptionPage />} />
                   <Route path="/settings/subscription" element={<SubscriptionPage />} />
+                  <Route path="/settings/offline" element={<OfflineSettingsPage />} />
                   <Route path="/settings" element={<SettingsPage />} />
                   <Route path="/settings/*" element={<SettingsPage />} />
                   <Route

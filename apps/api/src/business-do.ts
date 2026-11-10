@@ -74,6 +74,7 @@ import { HrService, CreateEmployeeInput, RecordAttendanceInput } from './service
 import { MfgService, CreateBomInput, IssueMaterialInput } from './services/mfg';
 import { OnlineOrderService, IncomingOrderInput } from './services/online-ordering';
 import { EcommerceService, StoreSettingsInput, CreateWebOrderInput } from './services/ecommerce';
+import { OfflineSyncService, RegisterDeviceInput, SyncBatchInput } from './services/offline-sync';
 import type { Gstr2bRecord } from '@gexpro/shared';
 import type { Env } from './types';
 
@@ -331,6 +332,10 @@ export class BusinessDO extends DurableObject {
 
   private get ecommerceService(): EcommerceService {
     return new EcommerceService((this.ctx.storage as any).sql);
+  }
+
+  private get offlineSyncService(): OfflineSyncService {
+    return new OfflineSyncService((this.ctx.storage as any).sql);
   }
 
   async createParty(data: PartyInput): Promise<PartyRecord> {
@@ -1501,5 +1506,37 @@ export class BusinessDO extends DurableObject {
     return (this.ctx.storage as any).transactionSync(() => {
       return this.ecommerceService.sendAbandonedCartReminders();
     });
+  }
+
+  // ==========================================
+  // OFFLINE MODE & CLIENT SYNC (Step 2.8)
+  // ==========================================
+
+  async registerPosDevice(input: RegisterDeviceInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.offlineSyncService.registerDevice(input);
+    });
+  }
+
+  async getPosDevice(deviceCode: string): Promise<any> {
+    return this.offlineSyncService.getDevice(deviceCode);
+  }
+
+  async listPosDevices(branchId?: string): Promise<any[]> {
+    return this.offlineSyncService.listDevices(branchId);
+  }
+
+  async getOfflineMastersCache(branchId: string, deviceCode?: string): Promise<any> {
+    return this.offlineSyncService.getMastersCache(branchId, deviceCode);
+  }
+
+  async syncOfflineMutations(batch: SyncBatchInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(async () => {
+      return this.offlineSyncService.syncMutations(batch);
+    });
+  }
+
+  async listOfflineConflicts(branchId?: string): Promise<any[]> {
+    return this.offlineSyncService.listConflicts(branchId);
   }
 }
