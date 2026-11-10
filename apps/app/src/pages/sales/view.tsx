@@ -11,6 +11,9 @@ import {
   FileText,
   AlertTriangle,
   Receipt,
+  QrCode,
+  Truck,
+  ShieldCheck,
 } from 'lucide-react';
 import { Button, Input, StatusPill, Dialog, DialogContent, DialogHeader, DialogTitle } from '@gexpro/ui';
 import { formatIndianCurrency } from '@gexpro/shared';
@@ -48,9 +51,76 @@ export function ViewSalesInvoicePage() {
   const [cancelReason, setCancelReason] = useState('');
   const [isCancelling, setIsCancelling] = useState(false);
 
+  // E-Invoice & E-Way Bill states
+  const [gstStatus, setGstStatus] = useState<{ eInvoice: any; eWayBill: any }>({ eInvoice: null, eWayBill: null });
+  const [isGeneratingIrn, setIsGeneratingIrn] = useState(false);
+  const [isEwbModalOpen, setIsEwbModalOpen] = useState(false);
+  const [isGeneratingEwb, setIsGeneratingEwb] = useState(false);
+  const [ewbForm, setEwbForm] = useState({
+    transMode: '1' as '1' | '2' | '3' | '4',
+    transDistanceKm: 150,
+    vehicleNo: 'WB02AB1234',
+    transporterName: 'Express Logistics India',
+    transDocNo: 'LR-99881',
+  });
+
   useEffect(() => {
     fetchInvoice();
+    fetchGstStatus();
   }, [id]);
+
+  const fetchGstStatus = async () => {
+    try {
+      const res = await fetch(`/api/einvoice/status/${id}`);
+      if (res.ok) {
+        const json = await res.json();
+        setGstStatus(json.data || { eInvoice: null, eWayBill: null });
+      }
+    } catch {
+      // offline / mock fallback
+    }
+  };
+
+  const handleGenerateIrn = async () => {
+    setIsGeneratingIrn(true);
+    try {
+      const res = await fetch(`/api/einvoice/irn/${id}`, { method: 'POST' });
+      const json = await res.json();
+      if (res.ok) {
+        setGstStatus((prev) => ({ ...prev, eInvoice: json.data }));
+        alert('E-Invoice IRN generated successfully on IRP!');
+      } else {
+        alert(json.error + (json.suggestion ? `\nFix: ${json.suggestion}` : ''));
+      }
+    } catch (e: any) {
+      alert(e.message);
+    } finally {
+      setIsGeneratingIrn(false);
+    }
+  };
+
+  const handleGenerateEwb = async () => {
+    setIsGeneratingEwb(true);
+    try {
+      const res = await fetch(`/api/einvoice/ewb/${id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(ewbForm),
+      });
+      const json = await res.json();
+      if (res.ok) {
+        setGstStatus((prev) => ({ ...prev, eWayBill: json.data }));
+        setIsEwbModalOpen(false);
+        alert(`E-Way Bill ${json.data.ewbNumber} generated successfully!`);
+      } else {
+        alert(json.error + (json.suggestion ? `\nFix: ${json.suggestion}` : ''));
+      }
+    } catch (e: any) {
+      alert(e.message);
+    } finally {
+      setIsGeneratingEwb(false);
+    }
+  };
 
   const fetchInvoice = async () => {
     setIsLoading(true);
@@ -314,6 +384,41 @@ export function ViewSalesInvoicePage() {
           )}
 
           {!isCancelled && (
+            <>
+              {gstStatus.eInvoice ? (
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 text-xs font-semibold border border-emerald-200 dark:border-emerald-800">
+                  <ShieldCheck className="h-4 w-4" /> IRN Active
+                </div>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleGenerateIrn}
+                  disabled={isGeneratingIrn}
+                  className="gap-1.5 text-blue-600 hover:text-blue-700 border-blue-200 hover:bg-blue-50 dark:hover:bg-blue-950/30"
+                >
+                  <QrCode className="h-4 w-4" /> {isGeneratingIrn ? 'Generating...' : 'E-Invoice (IRN)'}
+                </Button>
+              )}
+
+              {gstStatus.eWayBill ? (
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 text-xs font-semibold border border-blue-200 dark:border-blue-800">
+                  <Truck className="h-4 w-4" /> EWB: {gstStatus.eWayBill.ewbNumber || gstStatus.eWayBill.ewb_number}
+                </div>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsEwbModalOpen(true)}
+                  className="gap-1.5 text-indigo-600 hover:text-indigo-700 border-indigo-200 hover:bg-indigo-50 dark:hover:bg-indigo-950/30"
+                >
+                  <Truck className="h-4 w-4" /> E-Way Bill
+                </Button>
+              )}
+            </>
+          )}
+
+          {!isCancelled && (
             <Button
               variant="outline"
               size="sm"
@@ -325,6 +430,45 @@ export function ViewSalesInvoicePage() {
           )}
         </div>
       </div>
+
+      {/* E-Invoice details banner */}
+      {gstStatus.eInvoice && (
+        <div className="print:hidden rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="p-2 rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
+              <QrCode className="h-6 w-6" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-sm text-foreground">E-Invoice Registered (NIC / IRP)</span>
+                <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300">
+                  {gstStatus.eInvoice.status}
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground mt-0.5 font-mono break-all">
+                IRN: {gstStatus.eInvoice.irn}
+              </p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Ack No: <span className="font-medium text-foreground">{gstStatus.eInvoice.ackNo || gstStatus.eInvoice.ack_no}</span> &bull;
+                Date: <span className="font-medium text-foreground">{gstStatus.eInvoice.ackDate || gstStatus.eInvoice.ack_date}</span>
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                navigator.clipboard.writeText(gstStatus.eInvoice.irn);
+                alert('IRN copied to clipboard');
+              }}
+              className="text-xs gap-1"
+            >
+              <Copy className="h-3.5 w-3.5" /> Copy IRN
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Cancelled Alert Banner */}
       {isCancelled && (
@@ -505,6 +649,88 @@ export function ViewSalesInvoicePage() {
               </Button>
               <Button variant="destructive" onClick={handleCancelInvoice} disabled={isCancelling}>
                 {isCancelling ? 'Cancelling...' : 'Confirm Cancellation'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Generate E-Way Bill Dialog */}
+      <Dialog open={isEwbModalOpen} onOpenChange={setIsEwbModalOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Generate E-Way Bill (NIC)</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <p className="text-xs text-muted-foreground">
+              Generate 12-digit E-Way Bill for invoice <span className="font-semibold text-foreground">{invoice.invoice_no}</span> to accompany consignment goods.
+            </p>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-semibold text-muted-foreground uppercase">Transport Mode</label>
+                <select
+                  value={ewbForm.transMode}
+                  onChange={(e) => setEwbForm({ ...ewbForm, transMode: e.target.value as any })}
+                  className="w-full h-10 px-3 py-2 text-sm rounded-md border border-input bg-background mt-1"
+                >
+                  <option value="1">1. Road</option>
+                  <option value="2">2. Rail</option>
+                  <option value="3">3. Air</option>
+                  <option value="4">4. Ship</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-muted-foreground uppercase">Distance (KM)</label>
+                <Input
+                  type="number"
+                  value={ewbForm.transDistanceKm}
+                  onChange={(e) => setEwbForm({ ...ewbForm, transDistanceKm: Number(e.target.value) })}
+                  className="mt-1"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-muted-foreground uppercase">Vehicle Number (Part B)</label>
+              <Input
+                type="text"
+                value={ewbForm.vehicleNo}
+                onChange={(e) => setEwbForm({ ...ewbForm, vehicleNo: e.target.value })}
+                placeholder="e.g. WB02AB1234"
+                className="mt-1 font-mono uppercase"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-semibold text-muted-foreground uppercase">Transporter Name</label>
+                <Input
+                  type="text"
+                  value={ewbForm.transporterName}
+                  onChange={(e) => setEwbForm({ ...ewbForm, transporterName: e.target.value })}
+                  className="mt-1"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-muted-foreground uppercase">LR / Doc Number</label>
+                <Input
+                  type="text"
+                  value={ewbForm.transDocNo}
+                  onChange={(e) => setEwbForm({ ...ewbForm, transDocNo: e.target.value })}
+                  className="mt-1 font-mono"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-border">
+              <Button variant="outline" onClick={() => setIsEwbModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button onClick={handleGenerateEwb} disabled={isGeneratingEwb} className="bg-indigo-600 hover:bg-indigo-700">
+                {isGeneratingEwb ? 'Generating...' : 'Generate E-Way Bill'}
               </Button>
             </div>
           </div>

@@ -1085,5 +1085,64 @@ export const fixedAssetDepreciations = sqliteTable('fixed_asset_depreciations', 
   createdAt: text('created_at').notNull(),
 });
 
+// 59. E-Invoices (IRN registration via GSP/IRP)
+export const eInvoices = sqliteTable(
+  'e_invoices',
+  {
+    id: text('id').primaryKey(),
+    invoiceId: text('invoice_id').notNull().references(() => invoices.id, { onDelete: 'cascade' }),
+    irn: text('irn').notNull().unique(), // 64-character SHA-256 hash
+    ackNo: text('ack_no').notNull(),
+    ackDate: text('ack_date').notNull(),
+    signedInvoice: text('signed_invoice'),
+    signedQrCode: text('signed_qr_code').notNull(),
+    status: text('status').notNull().default('ACTIVE'), // 'ACTIVE' | 'CANCELLED'
+    cancelReason: text('cancel_reason'), // '1' - Duplicate, '2' - Data entry mistake, '3' - Order cancelled, '4' - Other
+    cancelRemarks: text('cancel_remarks'),
+    cancelledAt: text('cancelled_at'),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    invoiceIdx: index('e_invoices_invoice_idx').on(table.invoiceId),
+  }),
+);
+
+// 60. E-Way Bills (Part A + Part B)
+export const eWayBills = sqliteTable(
+  'e_way_bills',
+  {
+    id: text('id').primaryKey(),
+    documentType: text('document_type').notNull().default('INVOICE'), // 'INVOICE' | 'DELIVERY_CHALLAN'
+    documentId: text('document_id').notNull(),
+    ewbNumber: text('ewb_number').notNull().unique(), // 12-digit numeric
+    ewbDate: text('ewb_date').notNull(),
+    validUpto: text('valid_upto').notNull(),
+    supplyType: text('supply_type').notNull().default('O'), // 'O' Outward, 'I' Inward
+    subSupplyType: text('sub_supply_type').notNull().default('1'),
+    transporterId: text('transporter_id'),
+    transporterName: text('transporter_name'),
+    transDocNo: text('trans_doc_no'),
+    transMode: text('trans_mode').notNull().default('ROAD'), // 'ROAD' | 'RAIL' | 'AIR' | 'SHIP'
+    distanceKm: integer('distance_km').notNull().default(0),
+    vehicleNo: text('vehicle_no'),
+    vehicleType: text('vehicle_type').notNull().default('REGULAR'), // 'REGULAR' | 'OVER_DIMENSIONAL'
+    fromPlace: text('from_place').notNull(),
+    fromPincode: integer('from_pincode').notNull(),
+    toPlace: text('to_place').notNull(),
+    toPincode: integer('to_pincode').notNull(),
+    totalValuePaise: integer('total_value_paise').notNull(),
+    partBStatus: text('part_b_status').notNull().default('PENDING'), // 'PENDING' | 'GENERATED' | 'UPDATED'
+    status: text('status').notNull().default('ACTIVE'), // 'ACTIVE' | 'CANCELLED' | 'EXTENDED'
+    cancelReason: text('cancel_reason'),
+    cancelRemarks: text('cancel_remarks'),
+    cancelledAt: text('cancelled_at'),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    docIdx: index('e_way_bills_doc_idx').on(table.documentType, table.documentId),
+  }),
+);
+
+
 
 

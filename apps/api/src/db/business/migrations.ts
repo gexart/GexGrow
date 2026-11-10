@@ -877,4 +877,51 @@ CREATE TABLE IF NOT EXISTS fixed_asset_depreciations (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS e_invoices (
+  id TEXT PRIMARY KEY,
+  invoice_id TEXT NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+  irn TEXT NOT NULL UNIQUE,
+  ack_no TEXT NOT NULL,
+  ack_date TEXT NOT NULL,
+  signed_invoice TEXT,
+  signed_qr_code TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'ACTIVE',
+  cancel_reason TEXT,
+  cancel_remarks TEXT,
+  cancelled_at TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS e_invoices_invoice_idx ON e_invoices(invoice_id);
+
+CREATE TABLE IF NOT EXISTS e_way_bills (
+  id TEXT PRIMARY KEY,
+  document_type TEXT NOT NULL DEFAULT 'INVOICE',
+  document_id TEXT NOT NULL,
+  ewb_number TEXT NOT NULL UNIQUE,
+  ewb_date TEXT NOT NULL,
+  valid_upto TEXT NOT NULL,
+  supply_type TEXT NOT NULL DEFAULT 'O',
+  sub_supply_type TEXT NOT NULL DEFAULT '1',
+  transporter_id TEXT,
+  transporter_name TEXT,
+  trans_doc_no TEXT,
+  trans_mode TEXT NOT NULL DEFAULT 'ROAD',
+  distance_km INTEGER NOT NULL DEFAULT 0,
+  vehicle_no TEXT,
+  vehicle_type TEXT NOT NULL DEFAULT 'REGULAR',
+  from_place TEXT NOT NULL,
+  from_pincode INTEGER NOT NULL,
+  to_place TEXT NOT NULL,
+  to_pincode INTEGER NOT NULL,
+  total_value_paise INTEGER NOT NULL,
+  part_b_status TEXT NOT NULL DEFAULT 'PENDING',
+  status TEXT NOT NULL DEFAULT 'ACTIVE',
+  cancel_reason TEXT,
+  cancel_remarks TEXT,
+  cancelled_at TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS e_way_bills_doc_idx ON e_way_bills(document_type, document_id);
+
+
 `;

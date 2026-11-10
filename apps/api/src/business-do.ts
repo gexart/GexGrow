@@ -62,6 +62,7 @@ import {
   CostCentreInput,
   FixedAssetInput,
 } from './services/accounting';
+import { EInvoiceService, TransportDetails } from './services/einvoice';
 import type { Gstr2bRecord } from '@gexpro/shared';
 import type { Env } from './types';
 
@@ -295,6 +296,10 @@ export class BusinessDO extends DurableObject {
 
   private get accountingService(): AccountingService {
     return new AccountingService((this.ctx.storage as any).sql);
+  }
+
+  private get eInvoiceService(): EInvoiceService {
+    return new EInvoiceService((this.ctx.storage as any).sql);
   }
 
   async createParty(data: PartyInput): Promise<PartyRecord> {
@@ -987,5 +992,44 @@ export class BusinessDO extends DurableObject {
     return (this.ctx.storage as any).transactionSync(() => {
       return this.notificationService.createNotification(params);
     });
+  }
+
+  // --- E-Invoice & E-Way Bill RPC Methods ---
+  async generateEInvoice(invoiceId: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.eInvoiceService.generateEInvoice(invoiceId);
+    });
+  }
+
+  async cancelEInvoice(invoiceId: string, cancelReason: '1' | '2' | '3' | '4', cancelRemarks?: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.eInvoiceService.cancelEInvoice(invoiceId, cancelReason, cancelRemarks);
+    });
+  }
+
+  async bulkGenerateEInvoices(invoiceIds: string[]): Promise<any> {
+    return this.eInvoiceService.bulkGenerateEInvoices(invoiceIds);
+  }
+
+  async generateEWayBill(invoiceId: string, transport: TransportDetails): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.eInvoiceService.generateEWayBill(invoiceId, transport);
+    });
+  }
+
+  async updateEwbVehicle(ewbId: string, vehicleNo: string, fromPlace: string, fromStateCode: number, reasonCode: '1' | '2' | '3' | '4'): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.eInvoiceService.updateEwbVehicle(ewbId, vehicleNo, fromPlace, fromStateCode, reasonCode);
+    });
+  }
+
+  async cancelEWayBill(ewbId: string, cancelReason: '1' | '2' | '3' | '4', cancelRemarks?: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.eInvoiceService.cancelEWayBill(ewbId, cancelReason, cancelRemarks);
+    });
+  }
+
+  async getInvoiceGstStatus(invoiceId: string): Promise<any> {
+    return this.eInvoiceService.getInvoiceGstStatus(invoiceId);
   }
 }
