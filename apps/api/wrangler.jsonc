@@ -15,7 +15,8 @@
     {
       "binding": "DB",
       "database_name": "gexpro_control",
-      "database_id": "local-control-db"
+      "database_id": "local-control-db",
+      "migrations_dir": "migrations"
     }
   ],
   "durable_objects": {

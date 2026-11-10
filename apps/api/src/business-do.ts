@@ -266,7 +266,7 @@ export class BusinessDO extends DurableObject {
   private get bankService(): BankService {
     return new BankService(
       (this.ctx.storage as any).sql,
-      (this.env as any).JWT_SECRET || 'gexpro-default-encryption-secret',
+      (this.env as any).ENCRYPTION_KEY || (this.env as any).JWT_SECRET || 'gexpro-default-encryption-secret',
     );
   }
 

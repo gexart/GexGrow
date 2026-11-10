@@ -15,3 +15,4 @@ export * from './accounting/tally-xml';
 export * from './i18n';
 export { default as Decimal } from 'decimal.js';
 export * from './constants/brand';
+export * from './modules';

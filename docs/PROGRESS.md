@@ -47,3 +47,16 @@
 - [x] **iOS + Android builds on TestFlight / Play internal track with Bluetooth printing and barcode scanning**: Verified in Step 2.9 (`apps/mobile/`, `apps/app/src/mobile/index.ts`, `docs/MOBILE_RELEASE.md`).
 - [x] **Isolation audit passed, load test passed, DR drill done, WAF on**: Verified in Step 2.13 (`apps/api/src/scale-hardening.spec.ts`, `docs/SECURITY.md`, `docs/DISASTER_RECOVERY.md`, `tests/load/k6-pos-spike.js`).
 
+
+## GexGrow upgrade (docs/CLAUDE_CODE_TASK.md) — status 2026-11-11
+
+| Section | Status | Notes |
+|---|---|---|
+| 0 Audit | DONE | `docs/AUDIT.md` |
+| 1 Branding | DONE | GexGrow name, vector logo set (`packages/ui/assets/logo`), `<Logo>`, `APP_BASE_DOMAIN` brand helpers, website Login / Create account |
+| 2–3 Backend (security, modules, buying) | DONE | Module manifest `packages/shared/src/modules.ts`; every business API route = JWT → membership → module entitlement → expiry (read-only / locked); header-spoofing bypasses removed; D1 migrations (`apps/api/migrations`); secure auth rewrite (signup needs verified mobile + email); `/api/catalog`, `/api/account/*` (companies, trial, checkout, verify against server-stored order, downgrade, invoices), Razorpay webhook. Security suite `src/tenant-isolation.spec.ts` (33 attack tests) + `src/auth.spec.ts` (12). |
+| 2–3 Frontend | NOT STARTED | App still has no session/API client: needs `lib/api.ts` + session context (`/api/auth/me`), route guard, new login/signup stepper (mobile+email OTP → company → choose modules → trial/buy), manifest-driven sidebar / + New / palette, `/upgrade/:module`, read-only banner, company switcher, Subscription page on `/api/account`. Remove `biz_default` + sample-data fallbacks in 19 files. Website pricing must read `/api/catalog`. |
+| 4 Billing depth | NOT STARTED | Generic document engine (quotation → SO → DC/packing → invoice → CN; PO → bill; DN), payments, vendors, projects, integrations, insights, document settings. |
+| 5 Company mgmt | PARTIAL | Multi-company + owner role in API; profile, GSTINs, roles matrix UI pending. |
+| 6–7 Quality, Playwright E2E, screenshots | NOT STARTED | |
+| Restaurant / HR depth, native apps | NOT STARTED | Owner priority: restaurant + billing deepest, then sales, HR. Then iOS, native Android, desktop .exe. |

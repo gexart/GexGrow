@@ -43,7 +43,7 @@ export async function requireBusinessMembership(
   }
 
   // Get current user ID (set by auth middleware or test header)
-  const userId = c.get('userId') || c.req.header('X-User-Id');
+  const userId = c.get('userId') || (c.env?.ENVIRONMENT === 'test' ? c.req.header('X-User-Id') : undefined);
   if (!userId) {
     return c.json(
       {
@@ -117,7 +117,7 @@ export async function requireBusinessMembership(
   }
 
   // In test / mock mode without D1 records, check mock header or deny
-  if (!membership) {
+  if (!membership && c.env?.ENVIRONMENT === 'test') {
     const isTestOwner = c.req.header('X-Test-Member-Of') === businessId;
     if (isTestOwner) {
       membership = {
@@ -135,7 +135,7 @@ export async function requireBusinessMembership(
   if (!membership) {
     return c.json(
       {
-        error: `Forbidden: User ${userId} is not a member of business ${businessId}`,
+        error: 'Forbidden: you are not a member of this business',
         code: 'FORBIDDEN_TENANT_ACCESS',
       },
       403,

@@ -34,3 +34,15 @@ This document records all architectural choices, assumptions, and trade-offs mad
   `gexpro://` deep-link scheme, storage keys). They are invisible to users and renaming them would break deployed resources.
 - Logo set lives in `packages/ui/assets/logo/` (generated: G icon traced from the reference PNG as clean vector paths; wordmark is
   Poppins Bold converted to outlines so the SVG needs no font). Copied to every app's `public/logo/`; `<Logo>` in `@gexpro/ui` renders it.
+
+## 2026-11-11 — Entitlements, auth & buying (CLAUDE_CODE_TASK §2–3)
+- Module → API ownership is by longest path prefix in the manifest; unknown paths belong to `billing` (core). `/api/business/<x>` is checked as `/api/<x>`.
+- No subscription row = company created but no plan → API 402 `NO_SUBSCRIPTION` (app resumes signup at "choose modules").
+  Expired ≤15 days = read-only (writes 402), >15 days = locked (only export + ping).
+- Razorpay verify activates ONLY the modules stored in `saas_orders` at order creation. Adding modules mid-period charges the
+  added modules prorated to the current period end; removing modules applies at renewal (`next_period_modules`).
+- Without Razorpay keys, checkout works only in development/test with `order_dev_*` orders and signature `dev_paid`; production returns 503.
+- Signup creates the user only with BOTH a verified mobile and a verified email (short-lived contact tokens signed with a separate key, `typ: contact`,
+  never accepted as access tokens). Login OTP never creates accounts and does not reveal whether an account exists.
+- Refresh token is delivered only as an HttpOnly cookie (`gexgrow_refresh`), not in JSON.
+- Legacy `/api/saas/*` routes unmounted (trusted client module lists and mock signatures). `SaasService` kept only for its unit-tested GST maths.

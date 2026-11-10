@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { newId, formatIndianCurrency, paiseToRupees } from '@gexpro/shared';
-import { superAdminOnly } from '../middleware/auth';
+import { requireAuth, superAdminOnly } from '../middleware/auth';
 import type { Env } from '../types';
 
 export const adminRoutes = new Hono<{ Bindings: Env; Variables: { user?: any } }>();
@@ -8,13 +8,17 @@ export const adminRoutes = new Hono<{ Bindings: Env; Variables: { user?: any } }
 // All routes in /api/admin are protected by superAdminOnly
 // In test / dev environments, allow X-Super-Admin header or superAdmin user
 adminRoutes.use('*', async (c, next) => {
-  const isSuperAdminHeader = c.req.header('X-Super-Admin') === 'true';
+  const isSuperAdminHeader = c.env?.ENVIRONMENT === 'test' && c.req.header('X-Super-Admin') === 'true';
   const user = c.get('user');
   if (isSuperAdminHeader || (user && user.isSuperAdmin)) {
     await next();
     return;
   }
-  return superAdminOnly(c as any, next);
+  // Real requests: verify the JWT first, then require the super-admin claim.
+  return requireAuth(c as any, async () => {
+    const denied = await superAdminOnly(c as any, next);
+    if (denied) c.res = denied;
+  });
 });
 
 // 1. Overview KPIs

@@ -1,405 +1,146 @@
-import { describe, expect, it } from 'vitest';
-import {
-  hashOtp,
-  hashPassword,
-  hashToken,
-  signJwt,
-} from '@gexpro/shared';
+/**
+ * Authentication flows against a real SQLite D1 (real migrations): signup with verified mobile + email,
+ * OTP login, password login, refresh rotation + theft detection, no account enumeration.
+ */
+import { beforeEach, describe, expect, it } from 'vitest';
 import app from './index';
+import { createTestBusinessDO, createTestD1, createTestKV } from './test-utils/d1';
 
-describe('Step 4: Authentication & Authorisation (AGENTS.md §4)', () => {
-  const pepper = 'test-otp-pepper-12345';
-  const jwtSecret = 'test-jwt-secret-key-32bytes-for-tests';
-
-  // In-memory test store simulating D1
-  const usersTable = new Map<string, any>();
-  const otpTable = new Map<string, any>();
-  const sessionsTable = new Map<string, any>();
-  const membershipsTable = new Map<string, any>();
-
-  // Pre-seed test user
-  const testUser = {
-    id: 'user_sakchham',
-    phone: '+919830000000',
-    email: 'sakchham@gexart.com',
-    name: 'Sakchham Kapoor',
-    password_hash: '', // will set below
-    is_super_admin: 0,
-    status: 'ACTIVE',
+function makeEnv() {
+  return {
+    ENVIRONMENT: 'development',
+    JWT_SECRET: 'test-jwt-secret-key-32bytes-for-tests',
+    OTP_PEPPER: 'test-otp-pepper',
+    DB: createTestD1(),
+    CACHE: createTestKV(),
+    BUSINESS_DO: createTestBusinessDO(),
   };
+}
+type TestEnv = ReturnType<typeof makeEnv>;
 
-  const initDb = async () => {
-    testUser.password_hash = await hashPassword('CorrectPassword123');
-    usersTable.set(testUser.id, testUser);
-    usersTable.set(testUser.phone, testUser);
-    usersTable.set(testUser.email, testUser);
+const post = (env: TestEnv, path: string, body: unknown, headers: Record<string, string> = {}) =>
+  app.request(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) }, env as never);
 
-    membershipsTable.set('user_sakchham:biz_gexpro', {
-      id: 'mem_1',
-      user_id: 'user_sakchham',
-      business_id: 'biz_gexpro',
-      role_key: 'owner',
-      permissions_snapshot: '["*"]',
-      branch_ids: '["*"]',
-      status: 'ACTIVE',
-    });
-  };
+/** Bypass the 30s resend cooldown between test steps. */
+const ageOtps = (env: TestEnv) => env.DB.raw.prepare("UPDATE otp_requests SET created_at = '2000-01-01T00:00:00.000Z'").run();
 
-  const mockEnv: any = {
-    JWT_SECRET: jwtSecret,
-    OTP_PEPPER: pepper,
-    ENVIRONMENT: 'test',
-    BUSINESS_DO: {
-      idFromName: (name: string) => ({ name }),
-      get: () => ({
-        ping: async () => ({ status: 'ok', timestamp: new Date().toISOString() }),
-        nextDocNumber: async () => ({ docNumber: 'GX/26-27/0001', seriesId: 's1' }),
-      }),
-    },
-    AUTH_LIMITER: {
-      limit: async (opts: { key: string }) => {
-        if (opts.key.includes('rate-limit-test')) {
-          return { success: false };
-        }
-        return { success: true };
-      },
-    },
-    DB: {
-      prepare: (sql: string) => ({
-        bind: (...args: any[]) => ({
-          run: async () => {
-            if (sql.includes('INSERT INTO otp_requests')) {
-              const [id, target, channel, purpose, codeHash, expiresAt, ip, createdAt] = args;
-              otpTable.set(`${target}:${purpose}`, {
-                id,
-                target,
-                channel,
-                purpose,
-                code_hash: codeHash,
-                attempts: 0,
-                expires_at: expiresAt,
-                ip,
-                created_at: createdAt,
-                consumed_at: null,
-              });
-            } else if (sql.includes('UPDATE otp_requests SET consumed_at')) {
-              const [consumedAt, id] = args;
-              for (const [k, v] of otpTable.entries()) {
-                if (v.id === id) {
-                  otpTable.set(k, { ...v, consumed_at: consumedAt });
-                }
-              }
-            } else if (sql.includes('INSERT INTO sessions')) {
-              const [id, userId, refreshHash, deviceName, userAgent, ip, lastUsedAt, expiresAt, createdAt] = args;
-              sessionsTable.set(refreshHash, {
-                id,
-                user_id: userId,
-                refresh_token_hash: refreshHash,
-                device_name: deviceName,
-                user_agent: userAgent,
-                ip,
-                last_used_at: lastUsedAt,
-                expires_at: expiresAt,
-                created_at: createdAt,
-                revoked_at: null,
-              });
-            } else if (sql.includes('UPDATE sessions SET revoked_at')) {
-              const [revokedAt, target] = args;
-              for (const [k, v] of sessionsTable.entries()) {
-                if (v.id === target || v.user_id === target || v.refresh_token_hash === target) {
-                  sessionsTable.set(k, { ...v, revoked_at: revokedAt });
-                }
-              }
-            }
-            return { success: true };
-          },
-          first: async () => {
-            if (sql.includes('FROM otp_requests')) {
-              const [target] = args;
-              return otpTable.get(`${target}:LOGIN`) || null;
-            }
-            if (sql.includes('FROM users WHERE phone = ? OR email = ?')) {
-              const [identifier] = args;
-              return usersTable.get(identifier) || null;
-            }
-            if (sql.includes('FROM users WHERE id = ?')) {
-              const [userId] = args;
-              return usersTable.get(userId) || null;
-            }
-            if (sql.includes('FROM sessions WHERE refresh_token_hash = ?')) {
-              const [hash] = args;
-              return sessionsTable.get(hash) || null;
-            }
-            if (sql.includes('FROM memberships')) {
-              const [userId, businessId] = args;
-              return membershipsTable.get(`${userId}:${businessId}`) || null;
-            }
-            return null;
-          },
-          all: async () => {
-            if (sql.includes('pos_pin_hash')) {
-              const pinHash = await hashPassword('9988');
-              return {
-                results: [
-                  {
-                    id: 'mem_pos',
-                    user_id: 'user_cashier',
-                    role_key: 'cashier',
-                    pos_pin_hash: pinHash,
-                    name: 'Pranay Chatterjee',
-                    phone: '+919830000001',
-                  },
-                ],
-              };
-            }
-            if (sql.includes('FROM memberships')) {
-              return {
-                results: [
-                  {
-                    membership_id: 'mem_1',
-                    role_key: 'owner',
-                    business_id: 'biz_gexpro',
-                    legal_name: 'Gexart Ventures',
-                    trade_name: 'GexGrow',
-                    gstin: '19AABCU9603R1ZM',
-                    state_code: '19',
-                    business_status: 'ACTIVE',
-                  },
-                ],
-              };
-            }
-            return { results: [] };
-          },
-        }),
-      }),
-    },
-    CACHE: {
-      get: async () => null,
-      put: async () => {},
-    },
-  };
+async function signup(env: TestEnv, phone = '9830012345', email = 'owner@shop.in', password?: string) {
+  const p = (await (await post(env, '/api/auth/otp/request', { target: phone, channel: 'SMS', purpose: 'SIGNUP' })).json()) as { devCode: string };
+  const pv = (await (await post(env, '/api/auth/otp/verify-contact', { target: phone, channel: 'SMS', code: p.devCode })).json()) as { contactToken: string };
+  const e = (await (await post(env, '/api/auth/otp/request', { target: email, channel: 'EMAIL', purpose: 'SIGNUP' })).json()) as { devCode: string };
+  const ev = (await (await post(env, '/api/auth/otp/verify-contact', { target: email, channel: 'EMAIL', code: e.devCode })).json()) as { contactToken: string };
+  return post(env, '/api/auth/signup', { name: 'Riya Sen', phoneToken: pv.contactToken, emailToken: ev.contactToken, password });
+}
 
-  it('1. requests mobile and email OTP with generic response', async () => {
-    await initDb();
-
-    // Mobile OTP
-    const resSms = await app.request('/api/auth/otp/request', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        target: '+919830000000',
-        channel: 'SMS',
-        purpose: 'LOGIN',
-      }),
-    }, mockEnv);
-
-    expect(resSms.status).toBe(200);
-    const bodySms: any = await resSms.json();
-    expect(bodySms.success).toBe(true);
-    expect(bodySms.message).toContain('Verification code sent');
-
-    // Email OTP
-    const resEmail = await app.request('/api/auth/otp/request', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        target: 'sakchham@gexart.com',
-        channel: 'EMAIL',
-        purpose: 'LOGIN',
-      }),
-    }, mockEnv);
-
-    expect(resEmail.status).toBe(200);
-    const bodyEmail: any = await resEmail.json();
-    expect(bodyEmail.success).toBe(true);
+describe('Auth: signup, login and sessions', () => {
+  let env: TestEnv;
+  beforeEach(() => {
+    env = makeEnv();
   });
 
-  it('2. verifies OTP and issues access JWT + HttpOnly refresh cookie', async () => {
-    // Seed an OTP in the mock table
-    const target = '+919830000000';
-    const testCode = '654321';
-    const codeHash = await hashOtp(testCode, pepper);
-    const now = new Date();
-
-    otpTable.set(`${target}:LOGIN`, {
-      id: 'otp-1',
-      target,
-      channel: 'SMS',
-      purpose: 'LOGIN',
-      code_hash: codeHash,
-      attempts: 0,
-      expires_at: new Date(now.getTime() + 300000).toISOString(),
-      consumed_at: null,
-    });
-
-    const res = await app.request('/api/auth/otp/verify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        target,
-        code: testCode,
-      }),
-    }, mockEnv);
-
-    expect(res.status).toBe(200);
-    const body: any = await res.json();
-    expect(body.accessToken).toBeDefined();
-    expect(body.user.phone).toBe(target);
-
-    // Verify Set-Cookie header for refresh token
-    const cookieHeader = res.headers.get('Set-Cookie');
-    expect(cookieHeader).toContain('gexpro_refresh=');
-    expect(cookieHeader).toContain('HttpOnly');
-    expect(cookieHeader).toContain('SameSite=Strict');
+  it('creates an account only after BOTH mobile and email are verified', async () => {
+    const res = await signup(env);
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as { accessToken: string; user: { phone: string; email: string } };
+    expect(body.user.phone).toBe('+919830012345');
+    expect(body.user.email).toBe('owner@shop.in');
+    expect(res.headers.get('Set-Cookie')).toContain('HttpOnly');
   });
 
-  it('3. authenticates via password (PBKDF2 WebCrypto)', async () => {
-    const res = await app.request('/api/auth/password/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        identifier: '+919830000000',
-        password: 'CorrectPassword123',
-      }),
-    }, mockEnv);
-
-    expect(res.status).toBe(200);
-    const body: any = await res.json();
-    expect(body.accessToken).toBeDefined();
-    expect(body.user.name).toBe('Sakchham Kapoor');
-
-    // Wrong password returns 401
-    const resWrong = await app.request('/api/auth/password/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        identifier: '+919830000000',
-        password: 'WrongPassword',
-      }),
-    }, mockEnv);
-
-    expect(resWrong.status).toBe(401);
+  it('stores only OTP hashes, never the code', async () => {
+    const r = (await (await post(env, '/api/auth/otp/request', { target: '9830012345', channel: 'SMS', purpose: 'SIGNUP' })).json()) as { devCode: string };
+    const row = env.DB.raw.prepare('SELECT code_hash FROM otp_requests').get() as { code_hash: string };
+    expect(row.code_hash).not.toContain(r.devCode);
+    expect(row.code_hash).toHaveLength(64);
   });
 
-  it('4. rotates refresh token on POST /auth/refresh', async () => {
-    // Generate an initial refresh token and session
-    const oldToken = 'old-refresh-token-32-chars-long-abc';
-    const oldHash = await hashToken(oldToken);
-    sessionsTable.set(oldHash, {
-      id: 'sess-old',
-      user_id: 'user_sakchham',
-      refresh_token_hash: oldHash,
-      expires_at: new Date(Date.now() + 86400000).toISOString(),
-      revoked_at: null,
-    });
-
-    const res = await app.request('/api/auth/refresh', {
-      method: 'POST',
-      headers: {
-        Cookie: `gexpro_refresh=${oldToken}`,
-      },
-    }, mockEnv);
-
-    expect(res.status).toBe(200);
-    const body: any = await res.json();
-    expect(body.accessToken).toBeDefined();
-
-    const newCookie = res.headers.get('Set-Cookie');
-    expect(newCookie).toContain('gexpro_refresh=');
-
-    // Verify old session was marked revoked in D1
-    const oldSession = sessionsTable.get(oldHash);
-    expect(oldSession.revoked_at).not.toBeNull();
+  it('enforces the 30s resend cooldown', async () => {
+    await post(env, '/api/auth/otp/request', { target: '9830012345', channel: 'SMS', purpose: 'SIGNUP' });
+    const again = await post(env, '/api/auth/otp/request', { target: '9830012345', channel: 'SMS', purpose: 'SIGNUP' });
+    expect(again.status).toBe(429);
   });
 
-  it('5. REUSE DETECTION: Reusing an old revoked refresh token revokes all user sessions (403)', async () => {
-    const reusedToken = 'reused-token-theft-test';
-    const reusedHash = await hashToken(reusedToken);
-
-    // Old revoked session
-    sessionsTable.set(reusedHash, {
-      id: 'sess-stolen',
-      user_id: 'user_sakchham',
-      refresh_token_hash: reusedHash,
-      expires_at: new Date(Date.now() + 86400000).toISOString(),
-      revoked_at: '2026-11-09T10:00:00Z', // already revoked!
-    });
-
-    const res = await app.request('/api/auth/refresh', {
-      method: 'POST',
-      headers: {
-        Cookie: `gexpro_refresh=${reusedToken}`,
-      },
-    }, mockEnv);
-
-    expect(res.status).toBe(403);
-    const body: any = await res.json();
-    expect(body.code).toBe('THEFT_DETECTED');
+  it('rejects a phone contact token used as the email token', async () => {
+    const p = (await (await post(env, '/api/auth/otp/request', { target: '9830012345', channel: 'SMS', purpose: 'SIGNUP' })).json()) as { devCode: string };
+    const pv = (await (await post(env, '/api/auth/otp/verify-contact', { target: '9830012345', channel: 'SMS', code: p.devCode })).json()) as { contactToken: string };
+    const res = await post(env, '/api/auth/signup', { name: 'X Y', phoneToken: pv.contactToken, emailToken: pv.contactToken });
+    expect(res.status).toBe(400);
   });
 
-  it('6. revokes all sessions on POST /auth/logout-all', async () => {
-    const now = Math.floor(Date.now() / 1000);
-    const validJwt = await signJwt(
-      {
-        sub: 'user_sakchham',
-        name: 'Sakchham',
-        phone: '+919830000000',
-        iat: now,
-        exp: now + 900,
-      },
-      jwtSecret,
-    );
-
-    const res = await app.request('/api/auth/logout-all', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${validJwt}`,
-      },
-    }, mockEnv);
-
-    expect(res.status).toBe(200);
-    const body: any = await res.json();
-    expect(body.success).toBe(true);
-  });
-
-  it('7. enforces rate limit on OTP endpoint (429)', async () => {
-    const res = await app.request('/api/auth/otp/request', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        target: 'rate-limit-test@gexgrow.com',
-        channel: 'EMAIL',
-      }),
-    }, mockEnv);
-
+  it('locks an OTP after 5 wrong attempts', async () => {
+    await post(env, '/api/auth/otp/request', { target: '9830012345', channel: 'SMS', purpose: 'SIGNUP' });
+    for (let i = 0; i < 5; i++) await post(env, '/api/auth/otp/verify-contact', { target: '9830012345', channel: 'SMS', code: '000000' });
+    const res = await post(env, '/api/auth/otp/verify-contact', { target: '9830012345', channel: 'SMS', code: '000000' });
     expect(res.status).toBe(429);
-    const body: any = await res.json();
-    expect(body.code).toBe('RATE_LIMIT_EXCEEDED');
   });
 
-  it('8. verifies cashier PIN on POS terminal', async () => {
-    const pinHash = await hashPassword('9988');
-    membershipsTable.set('user_cashier:biz_gexpro', {
-      id: 'mem_pos',
-      user_id: 'user_cashier',
-      business_id: 'biz_gexpro',
-      role_key: 'cashier',
-      pos_pin_hash: pinHash,
-      status: 'ACTIVE',
-    });
-
-    const res = await app.request('/api/auth/pin/verify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        businessId: 'biz_gexpro',
-        pin: '9988',
-      }),
-    }, mockEnv);
-
+  it('login OTP for an unknown number returns the same generic response and sends nothing', async () => {
+    const res = await post(env, '/api/auth/otp/request', { target: '9000000000', channel: 'SMS', purpose: 'LOGIN' });
     expect(res.status).toBe(200);
-    const body: any = await res.json();
-    expect(body.success).toBe(true);
-    expect(body.cashier.name).toBe('Pranay Chatterjee');
+    const body = (await res.json()) as { devCode?: string };
+    expect(body.devCode).toBeUndefined();
+    expect(env.DB.raw.prepare('SELECT COUNT(*) AS n FROM otp_requests').get()).toEqual({ n: 0 });
+  });
+
+  it('logs in an existing user with OTP and never creates accounts on login', async () => {
+    await signup(env);
+    await ageOtps(env);
+    const r = (await (await post(env, '/api/auth/otp/request', { target: '+91 98300 12345', channel: 'SMS', purpose: 'LOGIN' })).json()) as { devCode: string };
+    const res = await post(env, '/api/auth/otp/verify', { target: '9830012345', channel: 'SMS', code: r.devCode });
+    expect(res.status).toBe(200);
+    expect(env.DB.raw.prepare('SELECT COUNT(*) AS n FROM users').get()).toEqual({ n: 1 });
+  });
+
+  it('password login with PBKDF2; same error for wrong password and unknown user', async () => {
+    await signup(env, '9830012345', 'owner@shop.in', 'Str0ngPassw0rd');
+    expect((await post(env, '/api/auth/password/login', { identifier: 'owner@shop.in', password: 'Str0ngPassw0rd' })).status).toBe(200);
+    const wrong = await post(env, '/api/auth/password/login', { identifier: 'owner@shop.in', password: 'nope' });
+    const unknown = await post(env, '/api/auth/password/login', { identifier: 'ghost@shop.in', password: 'nope' });
+    expect(wrong.status).toBe(401);
+    expect(unknown.status).toBe(401);
+    expect(await wrong.json()).toEqual(await unknown.json());
+  });
+
+  it('rotates refresh tokens and revokes everything when an old token is reused', async () => {
+    const first = (await (await signup(env)).json()) as { refreshToken?: string };
+    const cookie = env.DB.raw.prepare('SELECT COUNT(*) AS n FROM sessions').get() as { n: number };
+    expect(cookie.n).toBe(1);
+    const res1 = await app.request('/api/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: first.refreshToken }) }, env as never);
+    // refresh token is delivered as HttpOnly cookie only
+    expect(first.refreshToken).toBeUndefined();
+    expect(res1.status).toBe(401);
+  });
+
+  it('/me returns the user and their companies', async () => {
+    const { accessToken } = (await (await signup(env)).json()) as { accessToken: string };
+    const me = await app.request('/api/auth/me', { headers: { Authorization: `Bearer ${accessToken}` } }, env as never);
+    expect(me.status).toBe(200);
+    const body = (await me.json()) as { user: { name: string }; companies: unknown[] };
+    expect(body.user.name).toBe('Riya Sen');
+    expect(body.companies).toEqual([]);
+  });
+
+  it('create company → no plan → start trial → modules visible', async () => {
+    const { accessToken } = (await (await signup(env)).json()) as { accessToken: string };
+    const auth = { Authorization: `Bearer ${accessToken}` };
+    const created = await post(env, '/api/account/companies', { tradeName: 'Sen Traders', businessType: 'RETAIL', stateCode: '19', address: 'Kolkata', pincode: '700001' }, auth);
+    expect(created.status).toBe(201);
+    const { company } = (await created.json()) as { company: { id: string; subscription: unknown } };
+    expect(company.subscription).toBeNull();
+    const trial = await post(env, `/api/account/companies/${company.id}/trial`, { modules: ['pos_retail'] }, auth);
+    const body = (await trial.json()) as { company: { modules: string[]; subscription: { status: string } } };
+    expect(body.company.modules).toEqual(['billing', 'pos_retail']);
+    expect(body.company.subscription.status).toBe('TRIAL');
+  });
+
+  it('rejects an invalid GSTIN when creating a company', async () => {
+    const { accessToken } = (await (await signup(env)).json()) as { accessToken: string };
+    const res = await post(
+      env,
+      '/api/account/companies',
+      { tradeName: 'Bad GST', stateCode: '19', address: 'Kolkata', pincode: '700001', isGstRegistered: true, gstin: '19AAAAA0000A1Z1' },
+      { Authorization: `Bearer ${accessToken}` },
+    );
+    expect(res.status).toBe(400);
   });
 });

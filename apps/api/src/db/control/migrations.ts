@@ -220,7 +220,7 @@ CREATE TABLE IF NOT EXISTS demo_requests (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS demo_requests_status_idx ON demo_requests(status);
-CREATE INDEX IF NOT EXISTS demo_requests_created_at_idx ON demo_requests(createdAt);
+CREATE INDEX IF NOT EXISTS demo_requests_created_at_idx ON demo_requests(created_at);
 
 CREATE TABLE IF NOT EXISTS announcements (
   id TEXT PRIMARY KEY,

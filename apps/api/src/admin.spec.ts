@@ -1,15 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import app from './index';
 
+const TEST_ENV = { ENVIRONMENT: 'test' } as never;
+
 describe('Step 16 — Super Admin Panel & Multi-Tenant Management (AGENTS.md §4 & §7)', () => {
-  it('rejects unauthenticated non-super-admin requests with 403 SUPER_ADMIN_REQUIRED', async () => {
+  it('rejects unauthenticated requests with 401', async () => {
     const res = await app.request('/api/admin/metrics', {
       method: 'GET',
-    });
+    }, TEST_ENV);
 
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(401);
     const body: any = await res.json();
-    expect(body.code).toBe('SUPER_ADMIN_REQUIRED');
+    expect(body.code).toBe('UNAUTHORIZED');
   });
 
   it('allows super-admin requests to fetch platform metrics & MRR', async () => {
@@ -18,7 +20,7 @@ describe('Step 16 — Super Admin Panel & Multi-Tenant Management (AGENTS.md §4
       headers: {
         'X-Super-Admin': 'true',
       },
-    });
+    }, TEST_ENV);
 
     expect(res.status).toBe(200);
     const body: any = await res.json();
@@ -33,7 +35,7 @@ describe('Step 16 — Super Admin Panel & Multi-Tenant Management (AGENTS.md §4
       headers: {
         'X-Super-Admin': 'true',
       },
-    });
+    }, TEST_ENV);
 
     expect(res.status).toBe(200);
     const body: any = await res.json();
@@ -49,7 +51,7 @@ describe('Step 16 — Super Admin Panel & Multi-Tenant Management (AGENTS.md §4
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ days: 14 }),
-    });
+    }, TEST_ENV);
 
     expect(res.status).toBe(200);
     const body: any = await res.json();
@@ -65,7 +67,7 @@ describe('Step 16 — Super Admin Panel & Multi-Tenant Management (AGENTS.md §4
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ months: 3 }),
-    });
+    }, TEST_ENV);
 
     expect(res.status).toBe(200);
     const body: any = await res.json();
@@ -80,7 +82,7 @@ describe('Step 16 — Super Admin Panel & Multi-Tenant Management (AGENTS.md §4
         'X-Super-Admin': 'true',
         'Content-Type': 'application/json',
       },
-    });
+    }, TEST_ENV);
 
     expect(res.status).toBe(200);
     const body: any = await res.json();
@@ -106,7 +108,7 @@ describe('Step 16 — Super Admin Panel & Multi-Tenant Management (AGENTS.md §4
         usageLimit: 200,
         validUntil: '2026-12-31',
       }),
-    });
+    }, TEST_ENV);
 
     expect(createRes.status).toBe(200);
     const createBody: any = await createRes.json();
@@ -117,7 +119,7 @@ describe('Step 16 — Super Admin Panel & Multi-Tenant Management (AGENTS.md §4
       headers: {
         'X-Super-Admin': 'true',
       },
-    });
+    }, TEST_ENV);
 
     expect(listRes.status).toBe(200);
     const listBody: any = await listRes.json();

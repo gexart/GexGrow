@@ -182,6 +182,10 @@ export interface JwtPayload {
   isSuperAdmin?: boolean;
   businessId?: string;
   roleKey?: string;
+  /** Token type. Access tokens are 'access'; signup contact-verification tokens are 'contact' and never accepted as auth. */
+  typ?: 'access' | 'contact';
+  /** For 'contact' tokens: the verified channel. */
+  ch?: 'SMS' | 'EMAIL';
   iat: number;
   exp: number;
 }

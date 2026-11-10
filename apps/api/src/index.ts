@@ -1,7 +1,9 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { BusinessDO } from './business-do';
-import { requireBusinessMembership, type BusinessVariables } from './middleware/tenant';
+import type { BusinessVariables } from './middleware/tenant';
+import { requireAuth, superAdminOnly } from './middleware/auth';
+import { businessGuard, isDevOrTestEnv, type GuardVariables } from './middleware/entitlement';
 import { seedControlDatabase } from './db/seeds/control';
 import { authRoutes } from './routes/auth';
 import { onboardingRoutes } from './routes/onboarding';
@@ -15,7 +17,7 @@ import { posRoutes } from './routes/pos';
 import { restaurantRoutes } from './routes/restaurant';
 import { reportRoutes } from './routes/reports';
 import { settingsRoutes } from './routes/settings';
-import { saasRoutes } from './routes/saas';
+import { accountRoutes, catalogRoutes, razorpayWebhook } from './routes/account';
 import { adminRoutes } from './routes/admin';
 import { notificationRoutes } from './routes/notifications';
 import { einvoiceRouter } from './routes/einvoice';
@@ -111,6 +113,7 @@ app.get('/api/health', healthHandler);
 
 // Admin seed endpoint for D1 control database
 app.post('/api/admin/seed-control', async (c) => {
+  if (!isDevOrTestEnv(c.env)) return c.json({ error: 'Not found' }, 404);
   if (c.env?.DB) {
     await seedControlDatabase(c.env.DB);
     return c.json({ success: true, message: 'D1 control database seeded' });
@@ -119,8 +122,8 @@ app.post('/api/admin/seed-control', async (c) => {
 });
 
 // Protected Business Routes (Strict Tenant Isolation)
-const businessRoutes = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
-businessRoutes.use('*', requireBusinessMembership);
+const businessRoutes = new Hono<{ Bindings: Env; Variables: GuardVariables }>();
+businessRoutes.use('*', businessGuard);
 
 // Ping the business's dedicated Durable Object
 businessRoutes.get('/ping', async (c) => {
@@ -165,19 +168,19 @@ businessRoutes.get('/next-number/:docType', async (c) => {
 });
 
 // Mount Authentication Routes
-app.route('/auth', authRoutes);
 app.route('/api/auth', authRoutes);
 
 // Mount Onboarding Routes
-app.route('/onboarding', onboardingRoutes);
 app.route('/api/onboarding', onboardingRoutes);
 
 // Mount SaaS Subscriptions & Razorpay Routes
-app.route('/saas', saasRoutes);
-app.route('/api/saas', saasRoutes);
+// Module catalogue (public), account/companies/subscriptions (auth), Razorpay webhook (HMAC).
+// The legacy /api/saas routes were removed: they trusted client-sent module lists and dev signatures.
+app.route('/api/catalog', catalogRoutes);
+app.route('/api/account', accountRoutes);
+app.route('/api/webhooks/razorpay', razorpayWebhook);
 
 // Mount Super Admin Routes
-app.route('/admin', adminRoutes);
 app.route('/api/admin', adminRoutes);
 
 // Mount Business Masters Routes (Guarded by requireBusinessMembership)
@@ -196,90 +199,51 @@ businessRoutes.route('/', mastersRoutes);
 
 app.route('/api/business', businessRoutes);
 
-const mastersApp = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
-mastersApp.use('*', requireBusinessMembership);
-mastersApp.route('/', mastersRoutes);
-app.route('/api/masters', mastersApp);
+/**
+ * Every business-scoped API prefix is mounted through businessGuard:
+ * JWT auth → D1 membership (tenant isolation) → module entitlement / expiry. Public endpoints are allow-listed
+ * in middleware/entitlement.ts (webhooks, storefront, share links).
+ */
+function mountBusiness(prefix: string, router: Hono<any>) {
+  const sub = new Hono<{ Bindings: Env; Variables: GuardVariables }>();
+  sub.use('*', businessGuard);
+  sub.route('/', router);
+  app.route(`/api${prefix}`, sub);
+}
 
-const accountingApp = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
-accountingApp.use('*', requireBusinessMembership);
-accountingApp.route('/', accountingRoutes);
-app.route('/api/accounting', accountingApp);
+mountBusiness('/masters', mastersRoutes);
+mountBusiness('/accounting', accountingRoutes);
+mountBusiness('/sales', salesRoutes);
+mountBusiness('/purchases', purchaseRoutes);
+mountBusiness('/expenses', expenseRoutes);
+mountBusiness('/inventory', inventoryRoutes);
+mountBusiness('/pos', posRoutes);
+mountBusiness('/restaurant', restaurantRoutes);
+mountBusiness('/reports', reportRoutes);
+mountBusiness('/settings', settingsRoutes);
+mountBusiness('/notifications', notificationRoutes);
+mountBusiness('/einvoice', einvoiceRouter);
+mountBusiness('/crm', crmRouter);
+mountBusiness('/hr', hrRouter);
+mountBusiness('/mfg', mfgRouter);
+mountBusiness('/online-orders', onlineOrdersRouter);
+mountBusiness('/ecommerce', ecommerceRouter);
+mountBusiness('/offline', offlineRouter);
+mountBusiness('/hardware', hardwareRouter);
+mountBusiness('/platform', platformRouter);
 
-const salesApp = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
-salesApp.use('*', requireBusinessMembership);
-salesApp.route('/', salesRoutes);
-app.route('/api/sales', salesApp);
-
-const purchasesApp = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
-purchasesApp.use('*', requireBusinessMembership);
-purchasesApp.route('/', purchaseRoutes);
-app.route('/api/purchases', purchasesApp);
-
-const expensesApp = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
-expensesApp.use('*', requireBusinessMembership);
-expensesApp.route('/', expenseRoutes);
-app.route('/api/expenses', expensesApp);
-
-const inventoryApp = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
-inventoryApp.use('*', requireBusinessMembership);
-inventoryApp.route('/', inventoryRoutes);
-app.route('/api/inventory', inventoryApp);
-
-const posApp = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
-posApp.use('*', requireBusinessMembership);
-posApp.route('/', posRoutes);
-app.route('/api/pos', posApp);
-
-const restaurantApp = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
-restaurantApp.use('*', requireBusinessMembership);
-restaurantApp.route('/', restaurantRoutes);
-app.route('/api/restaurant', restaurantApp);
-
-const reportApp = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
-reportApp.use('*', requireBusinessMembership);
-reportApp.route('/', reportRoutes);
-app.route('/api/reports', reportApp);
-
-const settingsApp = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
-settingsApp.use('*', requireBusinessMembership);
-settingsApp.route('/', settingsRoutes);
-app.route('/api/settings', settingsApp);
-
-const notificationsApp = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
-notificationsApp.use('*', requireBusinessMembership);
-notificationsApp.route('/', notificationRoutes);
-app.route('/api/notifications', notificationsApp);
-
-const einvoiceApp = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
-einvoiceApp.use('*', requireBusinessMembership);
-einvoiceApp.route('/', einvoiceRouter);
-app.route('/api/einvoice', einvoiceApp);
-
-const crmApp = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
-crmApp.use('*', requireBusinessMembership);
-crmApp.route('/', crmRouter);
-app.route('/api/crm', crmApp);
-
-const hrApp = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
-hrApp.use('*', requireBusinessMembership);
-hrApp.route('/', hrRouter);
-app.route('/api/hr', hrApp);
-
-const mfgApp = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
-mfgApp.use('*', requireBusinessMembership);
-mfgApp.route('/', mfgRouter);
-app.route('/api/mfg', mfgApp);
-
-app.route('/api/online-orders', onlineOrdersRouter);
-app.route('/api/ecommerce', ecommerceRouter);
-app.route('/shop', ecommerceRouter);
-app.route('/api/offline', offlineRouter);
 app.route('/api/app', mobileRoutes);
-app.route('/api/hardware', hardwareRouter);
-app.route('/api/platform', platformRouter);
-app.route('/api/admin/growth', adminGrowthRouter);
-app.route('/api/hardening', scaleHardeningRouter);
+
+// Super-admin only tools
+const adminGrowthApp = new Hono<{ Bindings: Env; Variables: GuardVariables }>();
+adminGrowthApp.use('*', requireAuth, superAdminOnly);
+adminGrowthApp.route('/', adminGrowthRouter);
+app.route('/api/admin/growth', adminGrowthApp);
+
+const hardeningApp = new Hono<{ Bindings: Env; Variables: GuardVariables }>();
+hardeningApp.use('*', requireAuth, superAdminOnly);
+hardeningApp.route('/', scaleHardeningRouter);
+app.route('/api/hardening', hardeningApp);
 
 // Public Invoice Share Link: connect.gexgrow.com/i/:token
 app.get('/i/:token', async (c) => {

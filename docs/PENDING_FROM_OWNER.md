@@ -61,3 +61,10 @@ Before taking GexPro live for real Indian business customers, the business owner
   - Apple Developer Account ($99/year) with Team ID and Distribution Certificate.
   - Google Play Console Account ($25 one-time fee) with Service Account JSON for automated Fastlane deployment.
 
+
+## Needed for GexGrow launch (2026-11-11)
+- Razorpay live keys: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` (webhook URL: `https://api.gexgrow.com/api/webhooks/razorpay`).
+- MSG91 (SMS OTP, DLT template) and Resend (email OTP) keys; verified sender domain `gexgrow.com`.
+- `OTP_PEPPER`, `JWT_SECRET`, `ENCRYPTION_KEY` set with `wrangler secret put` (production refuses to run without them).
+- Run `pnpm --filter @gexpro/api db:migrate:remote` once on the production D1.
+- Gexart GSTIN for SaaS invoices (placeholder in `GEXART_ENTITY` must be replaced).

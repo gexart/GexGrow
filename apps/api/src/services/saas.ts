@@ -522,7 +522,7 @@ export class SaasService {
           await this.db
             .prepare(
               `UPDATE subscriptions 
-               SET status = 'ACTIVE', enabled_modules = ?, current_period_start = ?, current_period_end = ?, updatedAt = ?
+               SET status = 'ACTIVE', enabled_modules = ?, current_period_start = ?, current_period_end = ?, updated_at = ?
                WHERE business_id = ?`,
             )
             .bind(enabledModulesJson, periodStart, periodEnd, periodStart, businessId)

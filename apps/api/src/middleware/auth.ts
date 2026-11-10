@@ -10,6 +10,22 @@ export interface AuthVariables extends BusinessVariables {
 }
 
 /**
+ * JWT signing secret. Falls back to a fixed dev key ONLY in development/test; production fails closed.
+ */
+export function jwtSecretFor(env: Partial<Env> | undefined): string | null {
+  if (env?.JWT_SECRET) return env.JWT_SECRET;
+  if (env?.ENVIRONMENT === 'development' || env?.ENVIRONMENT === 'test') return 'dev-fallback-secret-gexpro-key';
+  return null;
+}
+
+/** Like jwtSecretFor but throws when no secret is configured (used when signing tokens). */
+export function requireJwtSecret(env: Partial<Env> | undefined): string {
+  const s = jwtSecretFor(env);
+  if (!s) throw new Error('JWT_SECRET is not configured');
+  return s;
+}
+
+/**
  * Validates the Authorization Bearer JWT
  */
 export async function requireAuth(
@@ -20,7 +36,7 @@ export async function requireAuth(
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     // Also allow test header X-User-Id in test mode
     const testUserId = c.req.header('X-User-Id');
-    if (testUserId && (c.env?.ENVIRONMENT === 'test' || !c.env?.JWT_SECRET)) {
+    if (testUserId && c.env?.ENVIRONMENT === 'test') {
       c.set('userId', testUserId);
       c.set('user', {
         sub: testUserId,
@@ -42,10 +58,13 @@ export async function requireAuth(
   }
 
   const token = authHeader.substring(7);
-  const secret = c.env.JWT_SECRET || 'dev-fallback-secret-gexpro-key';
+  const secret = jwtSecretFor(c.env);
+  if (!secret) {
+    return c.json({ error: 'Server misconfigured', code: 'SERVER_MISCONFIGURED' }, 500);
+  }
   const payload = await verifyJwt(token, secret);
 
-  if (!payload) {
+  if (!payload || (payload.typ && payload.typ !== 'access')) {
     return c.json(
       {
         error: 'Unauthorized: Invalid or expired access token',
@@ -116,8 +135,8 @@ export function requireModule(moduleCode: string) {
     const businessId = c.req.header('X-Business-Id');
     const isTestMember = c.req.header('X-Test-Member-Of');
 
-    // Test bypass with mock header
-    if (isTestMember) {
+    // Test bypass with mock header (ENVIRONMENT=test only)
+    if (isTestMember && c.env?.ENVIRONMENT === 'test') {
       await next();
       return;
     }
