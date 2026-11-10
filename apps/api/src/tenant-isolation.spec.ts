@@ -174,4 +174,18 @@ describe('Step 3: Database Foundation & Tenant Isolation', () => {
     expect(body.itemsCount).toBe(12);
     expect(body.totalSalesPaise).toBe(2500000);
   });
+
+  it('strictly isolates accounting records: user 1 cannot access Business B accounting routes (403)', async () => {
+    const res = await app.request('/api/accounting/trial-balance', {
+      method: 'GET',
+      headers: {
+        'X-User-Id': 'user_1',
+        'X-Business-Id': 'business_B',
+      },
+    }, mockEnv);
+
+    expect(res.status).toBe(403);
+    const body: any = await res.json();
+    expect(body.code).toBe('FORBIDDEN_TENANT_ACCESS');
+  });
 });

@@ -73,6 +73,8 @@ export const SEED_CHART_OF_ACCOUNTS: ChartOfAccountItem[] = [
   { code: '1320', name: 'Input SGST', type: 'ASSET', subtype: 'TAX_INPUT', isSystem: true },
   { code: '1330', name: 'Input IGST', type: 'ASSET', subtype: 'TAX_INPUT', isSystem: true },
   { code: '1340', name: 'Input Cess', type: 'ASSET', subtype: 'TAX_INPUT', isSystem: true },
+  { code: '1501', name: 'Fixed Assets', type: 'ASSET', subtype: 'FIXED_ASSET', isSystem: true },
+  { code: '1502', name: 'Accumulated Depreciation', type: 'ASSET', subtype: 'FIXED_ASSET', isSystem: true },
 
   // LIABILITIES (2000 - 2999)
   { code: '2001', name: 'Sundry Creditors (Payables)', type: 'LIABILITY', subtype: 'PAYABLE', isSystem: true },
@@ -80,6 +82,8 @@ export const SEED_CHART_OF_ACCOUNTS: ChartOfAccountItem[] = [
   { code: '2120', name: 'Output SGST', type: 'LIABILITY', subtype: 'TAX_OUTPUT', isSystem: true },
   { code: '2130', name: 'Output IGST', type: 'LIABILITY', subtype: 'TAX_OUTPUT', isSystem: true },
   { code: '2140', name: 'Output Cess', type: 'LIABILITY', subtype: 'TAX_OUTPUT', isSystem: true },
+  { code: '2150', name: 'TDS Payable', type: 'LIABILITY', subtype: 'TAX_OUTPUT', isSystem: true },
+  { code: '2160', name: 'TCS Payable', type: 'LIABILITY', subtype: 'TAX_OUTPUT', isSystem: true },
 
   // EQUITY (3000 - 3999)
   { code: '3001', name: "Owner's Capital", type: 'EQUITY', subtype: 'EQUITY', isSystem: true },
@@ -91,6 +95,7 @@ export const SEED_CHART_OF_ACCOUNTS: ChartOfAccountItem[] = [
   { code: '4010', name: 'Sales Returns', type: 'INCOME', subtype: 'DIRECT_INCOME', isSystem: true },
   { code: '4020', name: 'Service Charge Income', type: 'INCOME', subtype: 'DIRECT_INCOME', isSystem: true },
   { code: '4030', name: 'Discount Received', type: 'INCOME', subtype: 'INDIRECT_INCOME', isSystem: true },
+  { code: '4100', name: 'Interest & Other Income', type: 'INCOME', subtype: 'INDIRECT_INCOME', isSystem: true },
 
   // EXPENSES (5000 - 5999)
   { code: '5001', name: 'Purchases (Cost of Goods Sold)', type: 'EXPENSE', subtype: 'DIRECT_EXPENSE', isSystem: true },
@@ -103,6 +108,8 @@ export const SEED_CHART_OF_ACCOUNTS: ChartOfAccountItem[] = [
   { code: '5104', name: 'Internet & Telephone', type: 'EXPENSE', subtype: 'INDIRECT_EXPENSE', isSystem: false },
   { code: '5105', name: 'Transport & Delivery', type: 'EXPENSE', subtype: 'INDIRECT_EXPENSE', isSystem: false },
   { code: '5106', name: 'Repairs & Maintenance', type: 'EXPENSE', subtype: 'INDIRECT_EXPENSE', isSystem: false },
+  { code: '5201', name: 'Bank Charges', type: 'EXPENSE', subtype: 'INDIRECT_EXPENSE', isSystem: true },
+  { code: '5300', name: 'Depreciation Expense', type: 'EXPENSE', subtype: 'INDIRECT_EXPENSE', isSystem: true },
   { code: '5199', name: 'Miscellaneous Expenses', type: 'EXPENSE', subtype: 'INDIRECT_EXPENSE', isSystem: false },
 ];
 

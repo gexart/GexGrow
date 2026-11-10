@@ -735,4 +735,146 @@ CREATE TABLE IF NOT EXISTS pos_held_bills (
   total_paise INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS bank_statements (
+  id TEXT PRIMARY KEY,
+  bank_account_id TEXT NOT NULL REFERENCES bank_accounts(id),
+  statement_date TEXT NOT NULL,
+  filename TEXT NOT NULL,
+  opening_balance_paise INTEGER NOT NULL DEFAULT 0,
+  closing_balance_paise INTEGER NOT NULL DEFAULT 0,
+  total_deposits_paise INTEGER NOT NULL DEFAULT 0,
+  total_withdrawals_paise INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS bank_statements_bank_account_id_idx ON bank_statements(bank_account_id);
+
+CREATE TABLE IF NOT EXISTS bank_statement_lines (
+  id TEXT PRIMARY KEY,
+  statement_id TEXT NOT NULL REFERENCES bank_statements(id) ON DELETE CASCADE,
+  bank_account_id TEXT NOT NULL REFERENCES bank_accounts(id),
+  date TEXT NOT NULL,
+  description TEXT NOT NULL,
+  reference_no TEXT,
+  amount_paise INTEGER NOT NULL,
+  type TEXT NOT NULL,
+  reconciliation_status TEXT NOT NULL DEFAULT 'UNRECONCILED',
+  matched_journal_line_id TEXT,
+  matched_at TEXT,
+  notes TEXT
+);
+CREATE INDEX IF NOT EXISTS bank_statement_lines_statement_id_idx ON bank_statement_lines(statement_id);
+CREATE INDEX IF NOT EXISTS bank_statement_lines_recon_status_idx ON bank_statement_lines(reconciliation_status);
+
+CREATE TABLE IF NOT EXISTS cheques (
+  id TEXT PRIMARY KEY,
+  bank_account_id TEXT NOT NULL REFERENCES bank_accounts(id),
+  party_id TEXT REFERENCES parties(id),
+  type TEXT NOT NULL,
+  cheque_no TEXT NOT NULL,
+  cheque_date TEXT NOT NULL,
+  amount_paise INTEGER NOT NULL,
+  payee_payer_name TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'PENDING',
+  clearing_date TEXT,
+  bounce_date TEXT,
+  bounce_charges_paise INTEGER NOT NULL DEFAULT 0,
+  notes TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS cheques_status_idx ON cheques(status);
+CREATE INDEX IF NOT EXISTS cheques_bank_account_id_idx ON cheques(bank_account_id);
+
+CREATE TABLE IF NOT EXISTS tds_entries (
+  id TEXT PRIMARY KEY,
+  voucher_type TEXT NOT NULL,
+  voucher_id TEXT NOT NULL,
+  party_id TEXT REFERENCES parties(id),
+  pan TEXT,
+  section TEXT NOT NULL,
+  rate_basis_points INTEGER NOT NULL,
+  taxable_amount_paise INTEGER NOT NULL,
+  tds_amount_paise INTEGER NOT NULL,
+  date TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'DEDUCTED',
+  challan_no TEXT,
+  challan_date TEXT,
+  bsr_code TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS tds_entries_section_idx ON tds_entries(section);
+CREATE INDEX IF NOT EXISTS tds_entries_date_idx ON tds_entries(date);
+
+CREATE TABLE IF NOT EXISTS tcs_entries (
+  id TEXT PRIMARY KEY,
+  invoice_id TEXT NOT NULL REFERENCES invoices(id),
+  party_id TEXT REFERENCES parties(id),
+  pan TEXT,
+  section TEXT NOT NULL DEFAULT '206C_1H',
+  rate_basis_points INTEGER NOT NULL DEFAULT 10,
+  taxable_amount_paise INTEGER NOT NULL,
+  tcs_amount_paise INTEGER NOT NULL,
+  date TEXT NOT NULL,
+  challan_no TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS advance_adjustments (
+  id TEXT PRIMARY KEY,
+  payment_id TEXT NOT NULL REFERENCES payments(id),
+  invoice_id TEXT REFERENCES invoices(id),
+  purchase_bill_id TEXT REFERENCES purchase_bills(id),
+  adjusted_amount_paise INTEGER NOT NULL,
+  adjusted_date TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS cost_centres (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  code TEXT NOT NULL UNIQUE,
+  category TEXT NOT NULL DEFAULT 'DEPARTMENT',
+  branch_id TEXT REFERENCES branches(id),
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS cost_centre_budgets (
+  id TEXT PRIMARY KEY,
+  cost_centre_id TEXT NOT NULL REFERENCES cost_centres(id) ON DELETE CASCADE,
+  financial_year TEXT NOT NULL,
+  budget_paise INTEGER NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS fixed_assets (
+  id TEXT PRIMARY KEY,
+  asset_name TEXT NOT NULL,
+  asset_code TEXT NOT NULL UNIQUE,
+  cost_centre_id TEXT REFERENCES cost_centres(id),
+  purchase_date TEXT NOT NULL,
+  purchase_cost_paise INTEGER NOT NULL,
+  depreciation_method TEXT NOT NULL DEFAULT 'WDV',
+  depreciation_rate_basis_points INTEGER NOT NULL,
+  salvage_value_paise INTEGER NOT NULL DEFAULT 0,
+  accumulated_depreciation_paise INTEGER NOT NULL DEFAULT 0,
+  net_book_value_paise INTEGER NOT NULL,
+  asset_account_id TEXT NOT NULL REFERENCES accounts(id),
+  depreciation_expense_account_id TEXT NOT NULL REFERENCES accounts(id),
+  status TEXT NOT NULL DEFAULT 'ACTIVE',
+  disposal_date TEXT,
+  disposal_proceeds_paise INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS fixed_asset_depreciations (
+  id TEXT PRIMARY KEY,
+  fixed_asset_id TEXT NOT NULL REFERENCES fixed_assets(id) ON DELETE CASCADE,
+  financial_year TEXT NOT NULL,
+  depreciation_amount_paise INTEGER NOT NULL,
+  date TEXT NOT NULL,
+  journal_entry_id TEXT REFERENCES journal_entries(id),
+  created_at TEXT NOT NULL
+);
+
 `;

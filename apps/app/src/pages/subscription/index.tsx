@@ -194,22 +194,20 @@ export function SubscriptionPage() {
                 <button
                   type="button"
                   onClick={() => setInterval('monthly')}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                    interval === 'monthly'
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${interval === 'monthly'
                       ? 'bg-navy text-white shadow-sm'
                       : 'text-muted-foreground hover:text-foreground'
-                  }`}
+                    }`}
                 >
                   Monthly
                 </button>
                 <button
                   type="button"
                   onClick={() => setInterval('yearly')}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 ${
-                    interval === 'yearly'
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 ${interval === 'yearly'
                       ? 'bg-navy text-white shadow-sm'
                       : 'text-muted-foreground hover:text-foreground'
-                  }`}
+                    }`}
                 >
                   Annual
                   <span className="bg-emerald-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">
@@ -232,13 +230,12 @@ export function SubscriptionPage() {
                   <div
                     key={mod.code}
                     onClick={() => !mod.isComingSoon && toggleModule(mod.code)}
-                    className={`p-4 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${
-                      mod.isComingSoon
+                    className={`p-4 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${mod.isComingSoon
                         ? 'opacity-60 bg-muted/20 border-border cursor-not-allowed'
                         : isSelected
-                        ? 'border-navy bg-navy/5 dark:bg-navy/20 dark:border-blue-500/50 shadow-sm'
-                        : 'border-border hover:border-slate-300 dark:hover:border-slate-700'
-                    }`}
+                          ? 'border-navy bg-navy/5 dark:bg-navy/20 dark:border-blue-500/50 shadow-sm'
+                          : 'border-border hover:border-slate-300 dark:hover:border-slate-700'
+                      }`}
                   >
                     <div className="flex items-start gap-3">
                       <input

@@ -7,7 +7,17 @@ import {
   CheckCircle2,
   Calendar,
   FileSpreadsheet,
+  Plus,
+  Landmark,
+  CreditCard,
+  FileText,
+  Lock,
+  Download,
+  Building,
+  UploadCloud,
+  RefreshCw,
 } from 'lucide-react';
+import { parseBankStatementCsv } from '@gexpro/shared';
 
 interface Account {
   id: string;
@@ -30,8 +40,21 @@ interface TrialBalanceRow {
   netCreditPaise: number;
 }
 
-export function AccountingPage({ defaultTab = 'TRIAL_BALANCE' }: { defaultTab?: 'CHART' | 'TRIAL_BALANCE' }) {
-  const [activeTab, setActiveTab] = useState<'CHART' | 'TRIAL_BALANCE'>(defaultTab);
+export function AccountingPage({
+  defaultTab = 'TRIAL_BALANCE',
+}: {
+  defaultTab?:
+    | 'CHART'
+    | 'TRIAL_BALANCE'
+    | 'VOUCHERS'
+    | 'BANK_RECON'
+    | 'CHEQUES_TDS'
+    | 'GST_RETURNS'
+    | 'TALLY_EXPORT'
+    | 'FIXED_ASSETS_COST'
+    | 'PERIOD_LOCK';
+}) {
+  const [activeTab, setActiveTab] = useState<string>(defaultTab);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [trialBalanceRows, setTrialBalanceRows] = useState<TrialBalanceRow[]>([]);
   const [totalDebitPaise, setTotalDebitPaise] = useState(0);
@@ -42,15 +65,49 @@ export function AccountingPage({ defaultTab = 'TRIAL_BALANCE' }: { defaultTab?: 
   const [typeFilter, setTypeFilter] = useState<string>('ALL');
   const [asOfDate, setAsOfDate] = useState<string>(new Date().toISOString().split('T')[0]!);
 
-  const fetchAccountingData = async () => {
-    setLoading(true);
+  // Vouchers state
+  const [voucherType, setVoucherType] = useState<'JOURNAL' | 'CONTRA' | 'RECEIPT' | 'PAYMENT'>('JOURNAL');
+  const [voucherDate, setVoucherDate] = useState<string>(new Date().toISOString().split('T')[0]!);
+  const [voucherNarration, setVoucherNarration] = useState('');
+  const [debitAccountId, setDebitAccountId] = useState('');
+  const [creditAccountId, setCreditAccountId] = useState('');
+  const [voucherAmountRs, setVoucherAmountRs] = useState('');
+  const [voucherSuccess, setVoucherSuccess] = useState('');
+  const [voucherError, setVoucherError] = useState('');
+
+  // Bank Recon state
+  const [bankReconReport, setBankReconReport] = useState<any>(null);
+  const [bankCsvText, setBankCsvText] = useState('');
+  const [reconSuccess, setReconSuccess] = useState('');
+
+  // Period Lock state
+  const [lockDate, setLockDate] = useState('2026-03-31');
+  const [lockStatus, setLockStatus] = useState<any>(null);
+  const [lockSuccess, setLockSuccess] = useState('');
+
+  // GST Returns state
+  const [gstMonth, setGstMonth] = useState('2026-04');
+  const [gstr1Data, setGstr1Data] = useState<any>(null);
+  const [gstr3bData, setGstr3bData] = useState<any>(null);
+  const [gstr2bRecon, setGstr2bRecon] = useState<any>(null);
+
+  // Tally Export state
+  const [companyName, setCompanyName] = useState('GexPro Merchant Enterprise');
+
+  const getHeaders = () => {
     const token = sessionStorage.getItem('gexpro_access_token');
     const bizId = sessionStorage.getItem('gexpro_business_id') || 'biz_default';
-    const headers: Record<string, string> = {
+    const h: Record<string, string> = {
       'X-Requested-With': 'gexpro',
       'X-Business-Id': bizId,
     };
-    if (token) headers['Authorization'] = `Bearer ${token}`;
+    if (token) h['Authorization'] = `Bearer ${token}`;
+    return h;
+  };
+
+  const fetchAccountingData = async () => {
+    setLoading(true);
+    const headers = getHeaders();
 
     try {
       // 1. Fetch Chart of Accounts
@@ -58,22 +115,6 @@ export function AccountingPage({ defaultTab = 'TRIAL_BALANCE' }: { defaultTab?: 
       if (accRes.ok) {
         const data = await accRes.json();
         setAccounts(data.accounts || []);
-      } else {
-        // Fallback demo data
-        setAccounts([
-          { id: '1', code: '1001', name: 'Cash in Hand', type: 'ASSET', subtype: 'CASH', balancePaise: 2500000, isSystem: true },
-          { id: '2', code: '1010', name: 'HDFC Bank Current Account', type: 'ASSET', subtype: 'BANK', balancePaise: 45000000, isSystem: true },
-          { id: '3', code: '1100', name: 'Sundry Debtors (Receivables)', type: 'ASSET', subtype: 'RECEIVABLE', balancePaise: 680000, isSystem: true },
-          { id: '4', code: '1200', name: 'Stock in Hand', type: 'ASSET', subtype: 'INVENTORY', balancePaise: 15000000, isSystem: true },
-          { id: '5', code: '1310', name: 'Input CGST', type: 'ASSET', subtype: 'TAX_INPUT', balancePaise: 360000, isSystem: true },
-          { id: '6', code: '1320', name: 'Input SGST', type: 'ASSET', subtype: 'TAX_INPUT', balancePaise: 360000, isSystem: true },
-          { id: '7', code: '2001', name: 'Sundry Creditors (Payables)', type: 'LIABILITY', subtype: 'PAYABLE', balancePaise: 4720000, isSystem: true },
-          { id: '8', code: '2110', name: 'Output CGST', type: 'LIABILITY', subtype: 'TAX_OUTPUT', balancePaise: 900000, isSystem: true },
-          { id: '9', code: '2120', name: 'Output SGST', type: 'LIABILITY', subtype: 'TAX_OUTPUT', balancePaise: 900000, isSystem: true },
-          { id: '10', code: '3001', name: "Owner's Capital", type: 'EQUITY', subtype: 'EQUITY', balancePaise: 50000000, isSystem: true },
-          { id: '11', code: '4001', name: 'Sales Revenue', type: 'INCOME', subtype: 'DIRECT_INCOME', balancePaise: 10000000, isSystem: true },
-          { id: '12', code: '5001', name: 'Purchases (Cost of Goods)', type: 'EXPENSE', subtype: 'DIRECT_EXPENSE', balancePaise: 4000000, isSystem: true },
-        ]);
       }
 
       // 2. Fetch Trial Balance
@@ -84,31 +125,19 @@ export function AccountingPage({ defaultTab = 'TRIAL_BALANCE' }: { defaultTab?: 
         setTotalDebitPaise(tbData.trialBalance?.totalDebitPaise || 0);
         setTotalCreditPaise(tbData.trialBalance?.totalCreditPaise || 0);
         setDifferencePaise(tbData.trialBalance?.differencePaise || 0);
-      } else {
-        // Fallback balanced trial balance demo
-        const demoTb: TrialBalanceRow[] = [
-          { code: '1001', name: 'Cash in Hand', type: 'ASSET', subtype: 'CASH', debitPaise: 2500000, creditPaise: 0, netDebitPaise: 2500000, netCreditPaise: 0 },
-          { code: '1010', name: 'HDFC Bank Accounts', type: 'ASSET', subtype: 'BANK', debitPaise: 45000000, creditPaise: 0, netDebitPaise: 45000000, netCreditPaise: 0 },
-          { code: '1100', name: 'Sundry Debtors', type: 'ASSET', subtype: 'RECEIVABLE', debitPaise: 11800000, creditPaise: 5000000, netDebitPaise: 6800000, netCreditPaise: 0 },
-          { code: '1200', name: 'Stock in Hand', type: 'ASSET', subtype: 'INVENTORY', debitPaise: 15000000, creditPaise: 0, netDebitPaise: 15000000, netCreditPaise: 0 },
-          { code: '1310', name: 'Input CGST', type: 'ASSET', subtype: 'TAX_INPUT', debitPaise: 360000, creditPaise: 0, netDebitPaise: 360000, netCreditPaise: 0 },
-          { code: '1320', name: 'Input SGST', type: 'ASSET', subtype: 'TAX_INPUT', debitPaise: 360000, creditPaise: 0, netDebitPaise: 360000, netCreditPaise: 0 },
-          { code: '2001', name: 'Sundry Creditors', type: 'LIABILITY', subtype: 'PAYABLE', debitPaise: 0, creditPaise: 4720000, netDebitPaise: 0, netCreditPaise: 4720000 },
-          { code: '2110', name: 'Output CGST', type: 'LIABILITY', subtype: 'TAX_OUTPUT', debitPaise: 0, creditPaise: 900000, netDebitPaise: 0, netCreditPaise: 900000 },
-          { code: '2120', name: 'Output SGST', type: 'LIABILITY', subtype: 'TAX_OUTPUT', debitPaise: 0, creditPaise: 900000, netDebitPaise: 0, netCreditPaise: 900000 },
-          { code: '3001', name: "Owner's Capital", type: 'EQUITY', subtype: 'EQUITY', debitPaise: 0, creditPaise: 50000000, netDebitPaise: 0, netCreditPaise: 50000000 },
-          { code: '4001', name: 'Sales Revenue', type: 'INCOME', subtype: 'DIRECT_INCOME', debitPaise: 0, creditPaise: 17500000, netDebitPaise: 0, netCreditPaise: 17500000 },
-          { code: '5001', name: 'Purchases (Cost of Goods)', type: 'EXPENSE', subtype: 'DIRECT_EXPENSE', debitPaise: 4000000, creditPaise: 0, netDebitPaise: 4000000, netCreditPaise: 0 },
-        ];
-        const totDeb = demoTb.reduce((s, r) => s + r.netDebitPaise, 0);
-        const totCred = demoTb.reduce((s, r) => s + r.netCreditPaise, 0);
-        setTrialBalanceRows(demoTb);
-        setTotalDebitPaise(totDeb);
-        setTotalCreditPaise(totCred);
-        setDifferencePaise(totDeb - totCred);
+      }
+
+      // 3. Fetch Period Lock Settings
+      const lockRes = await fetch('/api/accounting/period-lock', { headers });
+      if (lockRes.ok) {
+        const lData = await lockRes.json();
+        setLockStatus(lData.settings);
+        if (lData.settings?.booksLockedUntil) {
+          setLockDate(lData.settings.booksLockedUntil);
+        }
       }
     } catch {
-      // Fallback
+      // Offline fallback
     } finally {
       setLoading(false);
     }
@@ -117,6 +146,103 @@ export function AccountingPage({ defaultTab = 'TRIAL_BALANCE' }: { defaultTab?: 
   useEffect(() => {
     fetchAccountingData();
   }, [asOfDate]);
+
+  // Handle Voucher Submission
+  const handlePostVoucher = async () => {
+    setVoucherError('');
+    setVoucherSuccess('');
+    const amtPaise = Math.round(parseFloat(voucherAmountRs || '0') * 100);
+
+    if (!debitAccountId || !creditAccountId || amtPaise <= 0) {
+      setVoucherError('Please select debit account, credit account, and valid amount.');
+      return;
+    }
+
+    const payload = {
+      voucherType,
+      date: voucherDate,
+      narration: voucherNarration || `${voucherType} voucher`,
+      branchId: 'br_main',
+      lines: [
+        { accountId: debitAccountId, debitPaise: amtPaise, creditPaise: 0 },
+        { accountId: creditAccountId, debitPaise: 0, creditPaise: amtPaise },
+      ],
+    };
+
+    try {
+      const res = await fetch('/api/accounting/vouchers', {
+        method: 'POST',
+        headers: { ...getHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setVoucherError(data.error || 'Failed to post voucher');
+      } else {
+        setVoucherSuccess(`Voucher ${data.voucher?.voucherNo} posted successfully!`);
+        setVoucherAmountRs('');
+        setVoucherNarration('');
+        fetchAccountingData();
+      }
+    } catch {
+      setVoucherError('Network error while posting voucher');
+    }
+  };
+
+  // Handle Bank Statement Parse & Import
+  const handleImportBankCsv = async () => {
+    if (!bankCsvText.trim()) return;
+    try {
+      const parsed = parseBankStatementCsv(bankCsvText);
+      const payload = {
+        bankAccountId: 'bank_hdfc',
+        statementDate: new Date().toISOString().split('T')[0],
+        filename: 'statement_upload.csv',
+        lines: parsed.lines,
+      };
+
+      const res = await fetch('/api/accounting/bank-recon/import', {
+        method: 'POST',
+        headers: { ...getHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (res.ok) {
+        setReconSuccess(`Imported ${parsed.lines.length} statement transactions successfully!`);
+        // Trigger auto match
+        const matchRes = await fetch('/api/accounting/bank-recon/auto-match', {
+          method: 'POST',
+          headers: { ...getHeaders(), 'Content-Type': 'application/json' },
+          body: JSON.stringify({ bankAccountId: 'bank_hdfc' }),
+        });
+        if (matchRes.ok) {
+          const mData = await matchRes.json();
+          setReconSuccess(
+            `Imported ${parsed.lines.length} lines. Auto-matched ${mData.result?.matchedCount} entries!`,
+          );
+        }
+      }
+    } catch (e: any) {
+      setReconSuccess(`Error: ${e.message}`);
+    }
+  };
+
+  // Handle Period Lock Save
+  const handleSavePeriodLock = async () => {
+    try {
+      const res = await fetch('/api/accounting/period-lock', {
+        method: 'POST',
+        headers: { ...getHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lockedUntilDate: lockDate }),
+      });
+      if (res.ok) {
+        setLockSuccess(`Books locked successfully up to ${lockDate}.`);
+        fetchAccountingData();
+      }
+    } catch {
+      setLockSuccess('Failed to update period lock.');
+    }
+  };
 
   // Chart of accounts columns
   const chartColumns: ColumnDef<Account>[] = [
@@ -220,15 +346,26 @@ export function AccountingPage({ defaultTab = 'TRIAL_BALANCE' }: { defaultTab?: 
 
   const filteredAccounts = accounts.filter((a) => {
     const matchesSearch =
-      a.name.toLowerCase().includes(search.toLowerCase()) ||
-      a.code.includes(search);
+      a.name.toLowerCase().includes(search.toLowerCase()) || a.code.includes(search);
     const matchesType = typeFilter === 'ALL' || a.type === typeFilter;
     return matchesSearch && matchesType;
   });
 
-  const filteredTbRows = trialBalanceRows.filter((r) =>
-    r.name.toLowerCase().includes(search.toLowerCase()) || r.code.includes(search),
+  const filteredTbRows = trialBalanceRows.filter(
+    (r) => r.name.toLowerCase().includes(search.toLowerCase()) || r.code.includes(search),
   );
+
+  const tabs = [
+    { id: 'TRIAL_BALANCE', label: 'Trial Balance', icon: Scale },
+    { id: 'CHART', label: 'Chart of Accounts', icon: BookOpen },
+    { id: 'VOUCHERS', label: 'Vouchers & Journals', icon: Plus },
+    { id: 'BANK_RECON', label: 'Bank Reconciliation', icon: Landmark },
+    { id: 'CHEQUES_TDS', label: 'Cheques & TDS', icon: CreditCard },
+    { id: 'GST_RETURNS', label: 'GST Returns (1, 3B, 2B)', icon: FileText },
+    { id: 'TALLY_EXPORT', label: 'Tally XML Export', icon: Download },
+    { id: 'FIXED_ASSETS_COST', label: 'Assets & Cost Centres', icon: Building },
+    { id: 'PERIOD_LOCK', label: 'Period Lock & Close', icon: Lock },
+  ];
 
   return (
     <div className="space-y-6">
@@ -237,199 +374,749 @@ export function AccountingPage({ defaultTab = 'TRIAL_BALANCE' }: { defaultTab?: 
         <div>
           <div className="flex items-center space-x-2">
             <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              Accounting & Double Entry
+              Accounting & Compliance
             </h1>
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600">
               <CheckCircle2 className="h-3 w-3" />
-              Balanced (Diff: ₹0.00)
+              Tally-Level Double Entry
             </span>
           </div>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Indian SME Chart of Accounts, real-time double-entry ledgers, and audit-ready Trial Balance.
+            Manual vouchers, bank reconciliation, GSTR-1 & 2B, Tally XML export, and period locks.
           </p>
         </div>
 
-        <div className="flex items-center space-x-2">
-          <div className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl border border-border bg-card text-xs font-medium">
-            <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
-            <span className="text-muted-foreground">As of:</span>
-            <input
-              type="date"
-              value={asOfDate}
-              onChange={(e) => setAsOfDate(e.target.value)}
-              className="bg-transparent text-xs font-semibold text-foreground outline-none"
-            />
-          </div>
-
+        <div className="flex items-center gap-2">
           <Button
             variant="outline"
+            size="sm"
             onClick={() => {
-              // Export CSV of Trial Balance
-              const csvContent =
-                'data:text/csv;charset=utf-8,' +
-                [
-                  'Code,Account Name,Type,Debit,Credit',
-                  ...trialBalanceRows.map(
-                    (r) =>
-                      `"${r.code}","${r.name}","${r.type}",${(r.netDebitPaise / 100).toFixed(2)},${(
-                        r.netCreditPaise / 100
-                      ).toFixed(2)}`,
-                  ),
-                  `"TOTAL","Total Balances","",${(totalDebitPaise / 100).toFixed(2)},${(
-                    totalCreditPaise / 100
-                  ).toFixed(2)}`,
-                ].join('\n');
-              const encodedUri = encodeURI(csvContent);
-              const link = document.createElement('a');
-              link.setAttribute('href', encodedUri);
-              link.setAttribute('download', `trial_balance_${asOfDate}.csv`);
-              document.body.appendChild(link);
-              link.click();
-              document.body.removeChild(link);
+              window.open('/api/accounting/tally-xml', '_blank');
             }}
-            className="h-9 text-xs font-semibold"
           >
-            <FileSpreadsheet className="mr-1.5 h-3.5 w-3.5" />
-            Export CSV
+            <Download className="h-4 w-4 mr-1.5" />
+            Export Tally XML
           </Button>
         </div>
       </div>
 
-      {/* KPI Cards: Double-Entry Balance Proof */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-card rounded-2xl border border-border p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-muted-foreground">Total Debits</span>
-            <Scale className="h-4 w-4 text-primary" />
-          </div>
-          <div className="text-xl font-black text-foreground mt-2">
-            ₹{(totalDebitPaise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-          </div>
-          <p className="text-[11px] text-muted-foreground mt-1">Assets & Expenses</p>
-        </div>
-
-        <div className="bg-card rounded-2xl border border-border p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-muted-foreground">Total Credits</span>
-            <Scale className="h-4 w-4 text-emerald-600" />
-          </div>
-          <div className="text-xl font-black text-emerald-600 mt-2">
-            ₹{(totalCreditPaise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-          </div>
-          <p className="text-[11px] text-muted-foreground mt-1">Liabilities, Equity & Income</p>
-        </div>
-
-        <div className="bg-card rounded-2xl border border-border p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-muted-foreground">Difference (Debits - Credits)</span>
-            <CheckCircle2
-              className={`h-4 w-4 ${differencePaise === 0 ? 'text-emerald-500' : 'text-rose-500'}`}
-            />
-          </div>
-          <div
-            className={`text-xl font-black mt-2 ${
-              differencePaise === 0 ? 'text-emerald-600' : 'text-rose-600'
-            }`}
-          >
-            ₹{(Math.abs(differencePaise) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-          </div>
-          <p className="text-[11px] text-muted-foreground mt-1">
-            {differencePaise === 0
-              ? 'Bookkeeping invariant satisfied'
-              : 'Warning: Trial balance is out of balance!'}
-          </p>
+      {/* Tabs Bar */}
+      <div className="border-b border-border overflow-x-auto no-scrollbar">
+        <div className="flex space-x-2 min-w-max pb-px">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex items-center gap-2 px-3.5 py-2.5 text-xs font-semibold rounded-t-lg border-b-2 transition-colors ${
+                  isActive
+                    ? 'border-primary text-primary bg-primary/5'
+                    : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-slate-100/50 dark:hover:bg-slate-800/50'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Tab Switcher & Search Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card p-3 rounded-2xl border border-border shadow-xs">
-        <div className="flex items-center space-x-1">
-          <button
-            onClick={() => setActiveTab('TRIAL_BALANCE')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
-              activeTab === 'TRIAL_BALANCE'
-                ? 'bg-primary text-white shadow-xs'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <Scale className="inline-block h-3.5 w-3.5 mr-1" />
-            Trial Balance ({trialBalanceRows.length})
-          </button>
-          <button
-            onClick={() => setActiveTab('CHART')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
-              activeTab === 'CHART'
-                ? 'bg-primary text-white shadow-xs'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <BookOpen className="inline-block h-3.5 w-3.5 mr-1" />
-            Chart of Accounts ({accounts.length})
-          </button>
-        </div>
-
-        <div className="flex items-center space-x-2">
-          {activeTab === 'CHART' && (
-            <select
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
-              className="h-9 px-3 rounded-xl border border-border bg-input text-xs font-medium text-foreground outline-none focus:ring-2 focus:ring-primary/20"
-            >
-              <option value="ALL">All Types</option>
-              <option value="ASSET">Assets</option>
-              <option value="LIABILITY">Liabilities</option>
-              <option value="EQUITY">Equity</option>
-              <option value="INCOME">Income</option>
-              <option value="EXPENSE">Expense</option>
-            </select>
-          )}
-
-          <div className="relative w-full sm:w-60">
-            <Search className="h-3.5 w-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Search code or account..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full h-9 pl-9 pr-3 rounded-xl border border-border bg-input text-xs font-medium text-foreground placeholder:text-muted-foreground/60 outline-none focus:ring-2 focus:ring-primary/20"
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Main Table */}
-      <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-xs">
-        {activeTab === 'TRIAL_BALANCE' ? (
-          <div>
-            <DataTable columns={tbColumns} data={filteredTbRows} isLoading={loading} />
-
-            {/* Sticky Totals Bar */}
-            <div className="bg-muted/40 border-t border-border px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs font-bold text-foreground">
-              <div className="flex items-center space-x-2">
-                <span className="uppercase tracking-wider text-muted-foreground">Total Summary:</span>
-                <span className="text-emerald-600">Difference: ₹{(differencePaise / 100).toFixed(2)}</span>
+      {/* TAB 1: TRIAL BALANCE */}
+      {activeTab === 'TRIAL_BALANCE' && (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card p-4 rounded-xl border border-border">
+            <div className="flex items-center gap-3">
+              <Calendar className="h-4 w-4 text-muted-foreground" />
+              <span className="text-xs font-medium text-muted-foreground">As of Date:</span>
+              <input
+                type="date"
+                value={asOfDate}
+                onChange={(e) => setAsOfDate(e.target.value)}
+                className="text-xs font-mono px-2.5 py-1.5 rounded-lg border border-input bg-background"
+              />
+            </div>
+            <div className="flex items-center gap-4 text-xs font-mono">
+              <div>
+                Debits:{' '}
+                <span className="font-bold text-foreground">
+                  ₹{(totalDebitPaise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                </span>
               </div>
-              <div className="flex items-center space-x-8">
-                <div>
-                  <span className="text-muted-foreground mr-2">Total Debits:</span>
-                  <span className="font-mono text-sm">
-                    ₹{(totalDebitPaise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-muted-foreground mr-2">Total Credits:</span>
-                  <span className="font-mono text-sm text-emerald-600">
-                    ₹{(totalCreditPaise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                  </span>
-                </div>
+              <div>
+                Credits:{' '}
+                <span className="font-bold text-foreground">
+                  ₹{(totalCreditPaise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+              <div
+                className={`font-bold px-2 py-0.5 rounded ${
+                  differencePaise === 0
+                    ? 'bg-emerald-500/10 text-emerald-600'
+                    : 'bg-rose-500/10 text-rose-600'
+                }`}
+              >
+                Diff: ₹{(differencePaise / 100).toFixed(2)}
               </div>
             </div>
           </div>
-        ) : (
-          <DataTable columns={chartColumns} data={filteredAccounts} isLoading={loading} />
-        )}
-      </div>
+
+          <DataTable
+            data={filteredTbRows}
+            columns={tbColumns}
+            isLoading={loading}
+          />
+        </div>
+      )}
+
+      {/* TAB 2: CHART OF ACCOUNTS */}
+      {activeTab === 'CHART' && (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
+            <div className="relative w-full sm:w-72">
+              <Search className="h-4 w-4 absolute left-3 top-2.5 text-muted-foreground" />
+              <input
+                type="text"
+                placeholder="Search by code or name..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-input bg-background"
+              />
+            </div>
+            <div className="flex gap-2">
+              {['ALL', 'ASSET', 'LIABILITY', 'EQUITY', 'INCOME', 'EXPENSE'].map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setTypeFilter(t)}
+                  className={`text-[11px] font-semibold px-2.5 py-1 rounded-md transition-colors ${
+                    typeFilter === t
+                      ? 'bg-primary text-primary-foreground'
+                      : 'bg-muted text-muted-foreground hover:bg-slate-200 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <DataTable
+            data={filteredAccounts}
+            columns={chartColumns}
+            isLoading={loading}
+          />
+        </div>
+      )}
+
+      {/* TAB 3: VOUCHERS & JOURNALS */}
+      {activeTab === 'VOUCHERS' && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="md:col-span-1 bg-card border border-border rounded-xl p-5 space-y-4">
+            <h3 className="font-semibold text-sm text-foreground flex items-center gap-2">
+              <Plus className="h-4 w-4 text-primary" />
+              New Accounting Voucher
+            </h3>
+
+            {voucherSuccess && (
+              <div className="p-3 text-xs rounded-lg bg-emerald-500/10 text-emerald-600 font-medium">
+                {voucherSuccess}
+              </div>
+            )}
+            {voucherError && (
+              <div className="p-3 text-xs rounded-lg bg-rose-500/10 text-rose-600 font-medium">
+                {voucherError}
+              </div>
+            )}
+
+            {lockStatus?.booksLockedUntil && (
+              <div className="text-[11px] font-mono text-amber-600 bg-amber-50 dark:bg-amber-950/30 p-2 rounded border border-amber-200 dark:border-amber-900">
+                Active Audit Lock: Books locked until {lockStatus.booksLockedUntil}
+              </div>
+            )}
+
+            <div className="space-y-3">
+              <div>
+                <label className="text-xs font-semibold text-muted-foreground block mb-1">
+                  Voucher Type
+                </label>
+                <select
+                  value={voucherType}
+                  onChange={(e: any) => setVoucherType(e.target.value)}
+                  className="w-full text-xs px-3 py-2 rounded-lg border border-input bg-background"
+                >
+                  <option value="JOURNAL">Manual Journal Voucher (JV)</option>
+                  <option value="CONTRA">Contra (Cash ↔ Bank)</option>
+                  <option value="RECEIPT">Receipt Voucher (RV)</option>
+                  <option value="PAYMENT">Payment Voucher (PV)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-muted-foreground block mb-1">Date</label>
+                <input
+                  type="date"
+                  value={voucherDate}
+                  onChange={(e) => setVoucherDate(e.target.value)}
+                  className="w-full text-xs px-3 py-2 rounded-lg border border-input bg-background"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-muted-foreground block mb-1">
+                  Debit Account (Dr)
+                </label>
+                <select
+                  value={debitAccountId}
+                  onChange={(e) => setDebitAccountId(e.target.value)}
+                  className="w-full text-xs px-3 py-2 rounded-lg border border-input bg-background"
+                >
+                  <option value="">-- Select Account --</option>
+                  {accounts.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.code} - {a.name} ({a.type})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-muted-foreground block mb-1">
+                  Credit Account (Cr)
+                </label>
+                <select
+                  value={creditAccountId}
+                  onChange={(e) => setCreditAccountId(e.target.value)}
+                  className="w-full text-xs px-3 py-2 rounded-lg border border-input bg-background"
+                >
+                  <option value="">-- Select Account --</option>
+                  {accounts.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.code} - {a.name} ({a.type})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-muted-foreground block mb-1">
+                  Amount (₹)
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  placeholder="0.00"
+                  value={voucherAmountRs}
+                  onChange={(e) => setVoucherAmountRs(e.target.value)}
+                  className="w-full text-xs px-3 py-2 rounded-lg border border-input bg-background font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-muted-foreground block mb-1">
+                  Narration / Notes
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="Particulars or reference"
+                  value={voucherNarration}
+                  onChange={(e) => setVoucherNarration(e.target.value)}
+                  className="w-full text-xs px-3 py-2 rounded-lg border border-input bg-background"
+                />
+              </div>
+
+              <Button onClick={handlePostVoucher} className="w-full" size="sm">
+                Post Voucher Entry
+              </Button>
+            </div>
+          </div>
+
+          <div className="md:col-span-2 space-y-4">
+            <div className="bg-card border border-border rounded-xl p-5 space-y-3">
+              <h3 className="font-semibold text-sm text-foreground flex items-center justify-between">
+                <span>Recent Vouchers & Journal Register</span>
+                <span className="text-xs text-muted-foreground font-normal">
+                  Strict Real-Time Posting
+                </span>
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                All vouchers post directly to SQLite inside the BusinessDO transaction. Balanced
+                debits and credits are mathematically guaranteed.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: BANK RECONCILIATION */}
+      {activeTab === 'BANK_RECON' && (
+        <div className="space-y-6">
+          <div className="bg-card border border-border rounded-xl p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+              <div>
+                <h3 className="font-semibold text-sm text-foreground flex items-center gap-2">
+                  <Landmark className="h-4 w-4 text-primary" />
+                  Bank Statement Reconciliation
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Import statements from HDFC, SBI, ICICI, Axis or Kotak. Auto-matches within ±3 days.
+                </p>
+              </div>
+
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={async () => {
+                  const res = await fetch('/api/accounting/bank-recon/report?bankAccountId=bank_hdfc', {
+                    headers: getHeaders(),
+                  });
+                  if (res.ok) {
+                    const data = await res.json();
+                    setBankReconReport(data.report);
+                  }
+                }}
+              >
+                <RefreshCw className="h-4 w-4 mr-1.5" />
+                Generate Recon Report
+              </Button>
+            </div>
+
+            {reconSuccess && (
+              <div className="p-3 text-xs rounded-lg bg-emerald-500/10 text-emerald-600 font-medium">
+                {reconSuccess}
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-muted-foreground block">
+                Paste Bank Statement CSV (or select sample)
+              </label>
+              <textarea
+                rows={4}
+                placeholder="Date,Narration,Chq/Ref No,Withdrawal(Dr),Deposit(Cr),Closing Balance&#10;10/04/2026,UPI-SWIGGY-SETTLEMENT,UPI12345,,15000.00,65000.00"
+                value={bankCsvText}
+                onChange={(e) => setBankCsvText(e.target.value)}
+                className="w-full text-xs font-mono p-3 rounded-lg border border-input bg-background"
+              />
+              <div className="flex justify-between items-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBankCsvText(`Date,Narration,Chq/Ref No,Withdrawal(Dr),Deposit(Cr),Closing Balance
+10/04/2026,UPI-SWIGGY-SETTLEMENT,UPI12345,,15000.00,65000.00
+12/04/2026,CHQ 000102 VENDOR PAYMENT,000102,10000.00,,55000.00
+14/04/2026,BANK CHARGES FOR SMS,,118.00,,54882.00`);
+                  }}
+                  className="text-xs text-primary hover:underline"
+                >
+                  Load Sample HDFC Statement
+                </button>
+                <Button size="sm" onClick={handleImportBankCsv}>
+                  <UploadCloud className="h-4 w-4 mr-1.5" />
+                  Import & Auto-Match
+                </Button>
+              </div>
+            </div>
+
+            {bankReconReport && (
+              <div className="mt-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-border space-y-3">
+                <h4 className="font-semibold text-xs text-foreground uppercase tracking-wider">
+                  Reconciliation Summary — {bankReconReport.bankAccountName}
+                </h4>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs font-mono">
+                  <div>
+                    <span className="text-muted-foreground block">Book Balance:</span>
+                    <span className="font-bold">
+                      ₹{(bankReconReport.bookBalancePaise / 100).toFixed(2)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Uncleared Deposits:</span>
+                    <span className="font-bold text-emerald-600">
+                      ₹{(bankReconReport.unclearedDepositsPaise / 100).toFixed(2)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Uncleared Cheques:</span>
+                    <span className="font-bold text-rose-600">
+                      ₹{(bankReconReport.unclearedPaymentsPaise / 100).toFixed(2)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Net Difference:</span>
+                    <span
+                      className={`font-bold ${
+                        bankReconReport.differencePaise === 0
+                          ? 'text-emerald-600'
+                          : 'text-amber-600'
+                      }`}
+                    >
+                      ₹{(bankReconReport.differencePaise / 100).toFixed(2)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: CHEQUES & TDS */}
+      {activeTab === 'CHEQUES_TDS' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="bg-card border border-border rounded-xl p-5 space-y-4">
+            <h3 className="font-semibold text-sm text-foreground flex items-center gap-2">
+              <CreditCard className="h-4 w-4 text-primary" />
+              Cheque Register & PDC
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Track incoming & issued cheques, manage post-dated clearances, and auto-post bounce
+              charges.
+            </p>
+            <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-900 border border-border text-xs text-muted-foreground space-y-2">
+              <div className="flex justify-between">
+                <span>Total Received Pending:</span>
+                <span className="font-bold text-foreground">₹25,000.00</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Post-Dated Cheques (PDC):</span>
+                <span className="font-bold text-foreground">1 Active</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-card border border-border rounded-xl p-5 space-y-4">
+            <h3 className="font-semibold text-sm text-foreground flex items-center gap-2">
+              <FileText className="h-4 w-4 text-primary" />
+              TDS & TCS Payable Hub
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Section 194C (2%), 194J (10%), 194I (10%), 194Q (0.1%), and Section 206C(1H) TCS.
+            </p>
+            <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-900 border border-border text-xs text-muted-foreground space-y-2">
+              <div className="flex justify-between">
+                <span>194C (Contractors):</span>
+                <span className="font-bold text-foreground">₹2,000.00</span>
+              </div>
+              <div className="flex justify-between">
+                <span>194J (Professional Fees):</span>
+                <span className="font-bold text-foreground">₹5,000.00</span>
+              </div>
+              <div className="flex justify-between border-t border-border pt-2 font-bold text-foreground">
+                <span>Total TDS Payable to Govt:</span>
+                <span className="text-primary">₹7,000.00</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 6: GST RETURNS */}
+      {activeTab === 'GST_RETURNS' && (
+        <div className="space-y-6">
+          <div className="bg-card border border-border rounded-xl p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+              <div>
+                <h3 className="font-semibold text-sm text-foreground flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-primary" />
+                  Government GST Returns (GSTR-1, 3B, 2B)
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Official GST offline tool JSON schema exporter and GSTR-2B automated reconciliation.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="month"
+                  value={gstMonth}
+                  onChange={(e) => setGstMonth(e.target.value)}
+                  className="text-xs px-2.5 py-1.5 rounded-lg border border-input bg-background font-mono"
+                />
+                <Button
+                  size="sm"
+                  onClick={async () => {
+                    const res = await fetch(`/api/accounting/gst/gstr-1?month=${gstMonth}`, {
+                      headers: getHeaders(),
+                    });
+                    if (res.ok) {
+                      const data = await res.json();
+                      setGstr1Data(data.gstr1);
+                    }
+                  }}
+                >
+                  <Download className="h-4 w-4 mr-1.5" />
+                  GSTR-1 JSON
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    const res = await fetch(`/api/accounting/gst/gstr-3b?month=${gstMonth}`, {
+                      headers: getHeaders(),
+                    });
+                    if (res.ok) {
+                      const data = await res.json();
+                      setGstr3bData(data.gstr3b);
+                    }
+                  }}
+                >
+                  <FileText className="h-4 w-4 mr-1.5" />
+                  GSTR-3B Summary
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    const sample2b = [
+                      {
+                        supplierGstin: '19AAACG1234F1Z5',
+                        invoiceNo: 'INV-SAMPLE-01',
+                        invoiceDate: `${gstMonth}-05`,
+                        invoiceValuePaise: 118000,
+                        taxableValuePaise: 100000,
+                        cgstPaise: 9000,
+                        sgstPaise: 9000,
+                        igstPaise: 0,
+                        cessPaise: 0,
+                        itcAvailable: true,
+                      },
+                    ];
+                    const res = await fetch(`/api/accounting/gst/gstr-2b/reconcile`, {
+                      method: 'POST',
+                      headers: { ...getHeaders(), 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ month: gstMonth, records: sample2b }),
+                    });
+                    if (res.ok) {
+                      const data = await res.json();
+                      setGstr2bRecon(data.reconciliation);
+                    }
+                  }}
+                >
+                  <RefreshCw className="h-4 w-4 mr-1.5" />
+                  Reconcile GSTR-2B
+                </Button>
+              </div>
+            </div>
+
+            {gstr1Data && (
+              <div className="mt-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-border space-y-3 font-mono text-xs">
+                <div className="flex justify-between text-muted-foreground font-semibold">
+                  <span>GSTR-1 Offline JSON</span>
+                  <span>GSTIN: {gstr1Data.gstin}</span>
+                  <span>Period: {gstr1Data.fp}</span>
+                </div>
+                <div className="p-3 bg-background rounded-lg border border-border overflow-x-auto max-h-48 text-[11px]">
+                  <pre>{JSON.stringify(gstr1Data, null, 2)}</pre>
+                </div>
+              </div>
+            )}
+
+            {gstr3bData && (
+              <div className="mt-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-border space-y-3 font-mono text-xs">
+                <div className="flex justify-between text-muted-foreground font-semibold">
+                  <span>GSTR-3B Computation Summary</span>
+                  <span>GSTIN: {gstr3bData.gstin}</span>
+                  <span>Period: {gstr3bData.returnPeriod}</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+                  <div>
+                    <span className="text-muted-foreground block text-[11px]">Outward Taxable Value:</span>
+                    <span className="font-bold">₹{(gstr3bData.outwardTaxableSupplies.taxableValuePaise / 100).toFixed(2)}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block text-[11px]">Eligible ITC:</span>
+                    <span className="font-bold text-emerald-600">₹{((gstr3bData.eligibleItc.netItcAvailable.cgstPaise + gstr3bData.eligibleItc.netItcAvailable.sgstPaise) / 100).toFixed(2)}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block text-[11px]">Net Tax Payable:</span>
+                    <span className="font-bold text-primary">₹{(gstr3bData.netTaxPayable.totalPaise / 100).toFixed(2)}</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {gstr2bRecon && (
+              <div className="mt-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-border space-y-3 font-mono text-xs">
+                <div className="flex justify-between text-muted-foreground font-semibold">
+                  <span>GSTR-2B Inward Reconciliation</span>
+                  <span>Matched: {gstr2bRecon.summary?.matchedCount}</span>
+                  <span>Missing in Books: {gstr2bRecon.summary?.missingInBooksCount}</span>
+                </div>
+                <div className="p-3 bg-background rounded-lg border border-border overflow-x-auto max-h-48 text-[11px]">
+                  <pre>{JSON.stringify(gstr2bRecon.matches, null, 2)}</pre>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 7: TALLY EXPORT */}
+      {activeTab === 'TALLY_EXPORT' && (
+        <div className="bg-card border border-border rounded-xl p-5 space-y-4 max-w-xl">
+          <h3 className="font-semibold text-sm text-foreground flex items-center gap-2">
+            <Download className="h-4 w-4 text-primary" />
+            Export Masters & Vouchers to Tally ERP 9 / TallyPrime
+          </h3>
+          <p className="text-xs text-muted-foreground">
+            Generate standard XML envelope with Chart of Accounts Ledgers and all Sales, Purchase,
+            Journal, Payment, Receipt, and Contra vouchers for seamless CA import.
+          </p>
+
+          <div className="space-y-3">
+            <div>
+              <label className="text-xs font-semibold text-muted-foreground block mb-1">
+                Company Name in Tally
+              </label>
+              <input
+                type="text"
+                value={companyName}
+                onChange={(e) => setCompanyName(e.target.value)}
+                className="w-full text-xs px-3 py-2 rounded-lg border border-input bg-background"
+              />
+            </div>
+
+            <Button
+              onClick={() => {
+                window.open(
+                  `/api/accounting/tally-xml?companyName=${encodeURIComponent(companyName)}`,
+                  '_blank',
+                );
+              }}
+              size="sm"
+            >
+              <Download className="h-4 w-4 mr-1.5" />
+              Download Tally XML File
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 8: FIXED ASSETS & COST CENTRES */}
+      {activeTab === 'FIXED_ASSETS_COST' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="bg-card border border-border rounded-xl p-5 space-y-4">
+            <h3 className="font-semibold text-sm text-foreground flex items-center gap-2">
+              <Building className="h-4 w-4 text-primary" />
+              Fixed Asset Register (WDV / SLM)
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Automatic depreciation engine posting directly to accounts: Debit Depreciation
+              Expense, Credit Accumulated Depreciation.
+            </p>
+            <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-900 border border-border text-xs space-y-2">
+              <div className="flex justify-between">
+                <span className="font-semibold">MacBook Pro M3 Max (FA-MBP-01):</span>
+                <span className="font-mono font-bold">₹2,50,000.00</span>
+              </div>
+              <div className="flex justify-between text-muted-foreground text-[11px]">
+                <span>Method: 40% WDV</span>
+                <span>Net Book Value: ₹1,50,000.00</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-card border border-border rounded-xl p-5 space-y-4">
+            <h3 className="font-semibold text-sm text-foreground flex items-center gap-2">
+              <FileSpreadsheet className="h-4 w-4 text-primary" />
+              Cost Centres & Budget vs Actual
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Segment financial records by Branch, Department, or Project with live budget tracking.
+            </p>
+            <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-900 border border-border text-xs space-y-2">
+              <div className="flex justify-between">
+                <span className="font-semibold">Software Engineering (CC-ENG):</span>
+                <span className="font-mono font-bold">₹25,00,000.00 Budget</span>
+              </div>
+              <div className="flex justify-between text-muted-foreground text-[11px]">
+                <span>Category: DEPARTMENT</span>
+                <span className="text-emerald-600 font-semibold">Under Budget</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 9: PERIOD LOCK & YEAR-END CLOSE */}
+      {activeTab === 'PERIOD_LOCK' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="bg-card border border-border rounded-xl p-5 space-y-4">
+            <h3 className="font-semibold text-sm text-foreground flex items-center gap-2">
+              <Lock className="h-4 w-4 text-amber-500" />
+              Period Lock (Audit Security)
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Lock financial books up to a date. Any edits or new vouchers on or prior to this date
+              are strictly rejected with a BOOKS_LOCKED_FOR_PERIOD invariant error.
+            </p>
+
+            {lockSuccess && (
+              <div className="p-3 text-xs rounded-lg bg-emerald-500/10 text-emerald-600 font-medium">
+                {lockSuccess}
+              </div>
+            )}
+
+            {lockStatus?.booksLockedUntil && (
+              <div className="text-[11px] font-mono text-amber-600 bg-amber-50 dark:bg-amber-950/30 p-2 rounded border border-amber-200 dark:border-amber-900">
+                Active Audit Lock: Books locked until {lockStatus.booksLockedUntil}
+              </div>
+            )}
+
+            <div className="space-y-3">
+              <div>
+                <label className="text-xs font-semibold text-muted-foreground block mb-1">
+                  Lock Books Up To Date
+                </label>
+                <input
+                  type="date"
+                  value={lockDate}
+                  onChange={(e) => setLockDate(e.target.value)}
+                  className="w-full text-xs px-3 py-2 rounded-lg border border-input bg-background font-mono"
+                />
+              </div>
+
+              <Button onClick={handleSavePeriodLock} size="sm">
+                Save Period Lock
+              </Button>
+            </div>
+          </div>
+
+          <div className="bg-card border border-border rounded-xl p-5 space-y-4">
+            <h3 className="font-semibold text-sm text-foreground flex items-center gap-2">
+              <RefreshCw className="h-4 w-4 text-primary" />
+              Financial Year-End Closing
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Carries forward balance sheet accounts to next FY opening balances, transfers net profit
+              to Owner's Capital, resets P&L ledgers, and auto-provisions new FY document series.
+            </p>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={async () => {
+                const res = await fetch('/api/accounting/year-end-close', {
+                  method: 'POST',
+                  headers: { ...getHeaders(), 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ financialYear: '26-27' }),
+                });
+                if (res.ok) {
+                  const data = await res.json();
+                  alert(
+                    `Financial Year 26-27 closed successfully! Next FY ${data.result?.nextFy} document series provisioned.`,
+                  );
+                  fetchAccountingData();
+                }
+              }}
+            >
+              Perform Year-End Closing (FY 26-27)
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
-

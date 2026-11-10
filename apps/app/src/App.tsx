@@ -123,6 +123,14 @@ export function App() {
                   <Route path="/accounting" element={<AccountingPage />} />
                   <Route path="/accounting/trial-balance" element={<AccountingPage defaultTab="TRIAL_BALANCE" />} />
                   <Route path="/accounting/chart-of-accounts" element={<AccountingPage defaultTab="CHART" />} />
+                  <Route path="/accounting/vouchers" element={<AccountingPage defaultTab="VOUCHERS" />} />
+                  <Route path="/accounting/journals" element={<AccountingPage defaultTab="VOUCHERS" />} />
+                  <Route path="/accounting/bank-recon" element={<AccountingPage defaultTab="BANK_RECON" />} />
+                  <Route path="/accounting/cheques" element={<AccountingPage defaultTab="CHEQUES_TDS" />} />
+                  <Route path="/accounting/gst-returns" element={<AccountingPage defaultTab="GST_RETURNS" />} />
+                  <Route path="/accounting/tally-export" element={<AccountingPage defaultTab="TALLY_EXPORT" />} />
+                  <Route path="/accounting/fixed-assets" element={<AccountingPage defaultTab="FIXED_ASSETS_COST" />} />
+                  <Route path="/accounting/period-lock" element={<AccountingPage defaultTab="PERIOD_LOCK" />} />
                   <Route path="/accounting/*" element={<AccountingPage />} />
                   <Route path="/reports" element={<ReportsHubPage />} />
                   <Route path="/reports/financial" element={<FinancialReportsPage />} />

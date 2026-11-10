@@ -54,6 +54,15 @@ import {
 import { ReportService } from './services/reports';
 import { SettingsService, BranchInput, RoleInput, TeamMemberInput } from './services/settings';
 import { NotificationService } from './services/notification';
+import {
+  AccountingService,
+  ManualVoucherInput,
+  ImportBankStatementInput,
+  ChequeInput,
+  CostCentreInput,
+  FixedAssetInput,
+} from './services/accounting';
+import type { Gstr2bRecord } from '@gexpro/shared';
 import type { Env } from './types';
 
 export class BusinessDO extends DurableObject {
@@ -284,6 +293,10 @@ export class BusinessDO extends DurableObject {
     return new NotificationService((this.ctx.storage as any).sql);
   }
 
+  private get accountingService(): AccountingService {
+    return new AccountingService((this.ctx.storage as any).sql);
+  }
+
   async createParty(data: PartyInput): Promise<PartyRecord> {
     return (this.ctx.storage as any).transactionSync(() => {
       return this.partyService.create(data);
@@ -460,6 +473,170 @@ export class BusinessDO extends DurableObject {
       row = cursor.next();
     }
     return results;
+  }
+
+  // --- Advanced Accounting (Tally-Level) RPC Methods ---
+
+  async createVoucher(input: ManualVoucherInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.accountingService.createVoucher(input);
+    });
+  }
+
+  async setOpeningBalances(branchId: string, balances: any[], openingDate?: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.accountingService.setOpeningBalances(branchId, balances, openingDate);
+    });
+  }
+
+  async getPeriodLockSettings(): Promise<any> {
+    return this.accountingService.getSettings();
+  }
+
+  async setPeriodLock(lockedUntilDate: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      this.accountingService.setPeriodLock(lockedUntilDate);
+      return { success: true, booksLockedUntil: lockedUntilDate };
+    });
+  }
+
+  async lockGstMonth(month: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      this.accountingService.lockGstMonth(month);
+      return { success: true, lockedMonth: month };
+    });
+  }
+
+  async importBankStatement(input: ImportBankStatementInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.accountingService.importBankStatement(input);
+    });
+  }
+
+  async autoMatchBankStatement(bankAccountId: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.accountingService.autoMatchBankStatement(bankAccountId);
+    });
+  }
+
+  async manualMatchStatementLine(statementLineId: string, journalLineId: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      this.accountingService.manualMatchStatementLine(statementLineId, journalLineId);
+      return { success: true };
+    });
+  }
+
+  async createEntryFromUnmatchedLine(statementLineId: string, categoryAccountId: string, branchId: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.accountingService.createEntryFromUnmatchedLine(statementLineId, categoryAccountId, branchId);
+    });
+  }
+
+  async getBankReconciliationReport(bankAccountId: string, asOfDate?: string): Promise<any> {
+    return this.accountingService.getBankReconciliationReport(bankAccountId, asOfDate);
+  }
+
+  async recordCheque(input: ChequeInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.accountingService.recordCheque(input);
+    });
+  }
+
+  async updateChequeStatus(chequeId: string, status: 'CLEARED' | 'BOUNCED', options?: any): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      this.accountingService.updateChequeStatus(chequeId, status, options);
+      return { success: true };
+    });
+  }
+
+  async listCheques(filter?: any): Promise<any[]> {
+    return this.accountingService.listCheques(filter);
+  }
+
+  async recordTdsEntry(params: any): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.accountingService.recordTdsEntry(params);
+    });
+  }
+
+  async getTdsPayableReport(financialYear?: string): Promise<any> {
+    return this.accountingService.getTdsPayableReport(financialYear);
+  }
+
+  async adjustAdvancePayment(params: any): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.accountingService.adjustAdvancePayment(params);
+    });
+  }
+
+  async closeFinancialYear(fy: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.accountingService.closeFinancialYear(fy);
+    });
+  }
+
+  async generateGstr1(periodMonth: string): Promise<any> {
+    return this.accountingService.generateGstr1(periodMonth);
+  }
+
+  async generateGstr3b(periodMonth: string): Promise<any> {
+    return this.accountingService.generateGstr3b(periodMonth);
+  }
+
+  async reconcileGstr2b(gstr2bRecords: Gstr2bRecord[], periodMonth: string): Promise<any> {
+    return this.accountingService.reconcileGstr2b(gstr2bRecords, periodMonth);
+  }
+
+  async exportTallyXml(companyName: string, startDate?: string, endDate?: string): Promise<string> {
+    return this.accountingService.exportTallyXml(companyName, startDate, endDate);
+  }
+
+  async createCostCentre(input: CostCentreInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.accountingService.createCostCentre(input);
+    });
+  }
+
+  async listCostCentres(): Promise<any[]> {
+    return this.accountingService.listCostCentres();
+  }
+
+  async setCostCentreBudget(costCentreId: string, financialYear: string, budgetPaise: number): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      this.accountingService.setCostCentreBudget(costCentreId, financialYear, budgetPaise);
+      return { success: true };
+    });
+  }
+
+  async getCostCentreBudgetReport(financialYear: string): Promise<any[]> {
+    return this.accountingService.getCostCentreBudgetReport(financialYear);
+  }
+
+  async createFixedAsset(input: FixedAssetInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.accountingService.createFixedAsset(input);
+    });
+  }
+
+  async listFixedAssets(): Promise<any[]> {
+    return this.accountingService.listFixedAssets();
+  }
+
+  async postAssetDepreciationRun(assetId: string, financialYear: string, branchId: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.accountingService.postAssetDepreciationRun(assetId, financialYear, branchId);
+    });
+  }
+
+  async getInventoryValuationMethod(): Promise<'WEIGHTED_AVERAGE' | 'FIFO'> {
+    return this.accountingService.getInventoryValuationMethod();
+  }
+
+  async setInventoryValuationMethod(method: 'WEIGHTED_AVERAGE' | 'FIFO'): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      this.accountingService.setInventoryValuationMethod(method);
+      return { success: true, method };
+    });
   }
 
   // --- Sales & Invoicing RPC Methods ---

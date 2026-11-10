@@ -941,4 +941,149 @@ export const posHeldBills = sqliteTable('pos_held_bills', {
   createdAt: text('created_at').notNull(),
 });
 
+// 49. Bank Statements
+export const bankStatements = sqliteTable('bank_statements', {
+  id: text('id').primaryKey(),
+  bankAccountId: text('bank_account_id').notNull().references(() => bankAccounts.id),
+  statementDate: text('statement_date').notNull(),
+  filename: text('filename').notNull(),
+  openingBalancePaise: integer('opening_balance_paise').notNull().default(0),
+  closingBalancePaise: integer('closing_balance_paise').notNull().default(0),
+  totalDepositsPaise: integer('total_deposits_paise').notNull().default(0),
+  totalWithdrawalsPaise: integer('total_withdrawals_paise').notNull().default(0),
+  createdAt: text('created_at').notNull(),
+});
+
+// 50. Bank Statement Lines
+export const bankStatementLines = sqliteTable('bank_statement_lines', {
+  id: text('id').primaryKey(),
+  statementId: text('statement_id').notNull().references(() => bankStatements.id, { onDelete: 'cascade' }),
+  bankAccountId: text('bank_account_id').notNull().references(() => bankAccounts.id),
+  date: text('date').notNull(),
+  description: text('description').notNull(),
+  referenceNo: text('reference_no'),
+  amountPaise: integer('amount_paise').notNull(),
+  type: text('type').notNull(), // 'CREDIT' | 'DEBIT'
+  reconciliationStatus: text('reconciliation_status').notNull().default('UNRECONCILED'), // 'UNRECONCILED' | 'MATCHED' | 'MANUAL'
+  matchedJournalLineId: text('matched_journal_line_id'),
+  matchedAt: text('matched_at'),
+  notes: text('notes'),
+});
+
+// 51. Cheque Register
+export const cheques = sqliteTable('cheques', {
+  id: text('id').primaryKey(),
+  bankAccountId: text('bank_account_id').notNull().references(() => bankAccounts.id),
+  partyId: text('party_id').references(() => parties.id),
+  type: text('type').notNull(), // 'RECEIVED' | 'ISSUED'
+  chequeNo: text('cheque_no').notNull(),
+  chequeDate: text('cheque_date').notNull(),
+  amountPaise: integer('amount_paise').notNull(),
+  payeePayerName: text('payee_payer_name').notNull(),
+  status: text('status').notNull().default('PENDING'), // 'PENDING' | 'CLEARED' | 'PDC' | 'BOUNCED'
+  clearingDate: text('clearing_date'),
+  bounceDate: text('bounce_date'),
+  bounceChargesPaise: integer('bounce_charges_paise').notNull().default(0),
+  notes: text('notes'),
+  createdAt: text('created_at').notNull(),
+});
+
+// 52. TDS Entries
+export const tdsEntries = sqliteTable('tds_entries', {
+  id: text('id').primaryKey(),
+  voucherType: text('voucher_type').notNull(), // 'PURCHASE_BILL' | 'PAYMENT' | 'JOURNAL'
+  voucherId: text('voucher_id').notNull(),
+  partyId: text('party_id').references(() => parties.id),
+  pan: text('pan'),
+  section: text('section').notNull(), // '194C' | '194J' | '194I' | '194Q' | '194H'
+  rateBasisPoints: integer('rate_basis_points').notNull(),
+  taxableAmountPaise: integer('taxable_amount_paise').notNull(),
+  tdsAmountPaise: integer('tds_amount_paise').notNull(),
+  date: text('date').notNull(),
+  status: text('status').notNull().default('DEDUCTED'), // 'DEDUCTED' | 'PAID_TO_GOV' | 'ADJUSTED'
+  challanNo: text('challan_no'),
+  challanDate: text('challan_date'),
+  bsrCode: text('bsr_code'),
+  createdAt: text('created_at').notNull(),
+});
+
+// 53. TCS Entries
+export const tcsEntries = sqliteTable('tcs_entries', {
+  id: text('id').primaryKey(),
+  invoiceId: text('invoice_id').notNull().references(() => invoices.id),
+  partyId: text('party_id').references(() => parties.id),
+  pan: text('pan'),
+  section: text('section').notNull().default('206C_1H'),
+  rateBasisPoints: integer('rate_basis_points').notNull().default(10), // 0.1% = 10 bps
+  taxableAmountPaise: integer('taxable_amount_paise').notNull(),
+  tcsAmountPaise: integer('tcs_amount_paise').notNull(),
+  date: text('date').notNull(),
+  challanNo: text('challan_no'),
+  createdAt: text('created_at').notNull(),
+});
+
+// 54. Advance Adjustments
+export const advanceAdjustments = sqliteTable('advance_adjustments', {
+  id: text('id').primaryKey(),
+  paymentId: text('payment_id').notNull().references(() => payments.id),
+  invoiceId: text('invoice_id').references(() => invoices.id),
+  purchaseBillId: text('purchase_bill_id').references(() => purchaseBills.id),
+  adjustedAmountPaise: integer('adjusted_amount_paise').notNull(),
+  adjustedDate: text('adjusted_date').notNull(),
+  createdAt: text('created_at').notNull(),
+});
+
+// 55. Cost Centres
+export const costCentres = sqliteTable('cost_centres', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  code: text('code').notNull().unique(),
+  category: text('category').notNull().default('DEPARTMENT'), // 'BRANCH' | 'DEPARTMENT' | 'PROJECT'
+  branchId: text('branch_id').references(() => branches.id),
+  isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+  createdAt: text('created_at').notNull(),
+});
+
+// 56. Cost Centre Budgets
+export const costCentreBudgets = sqliteTable('cost_centre_budgets', {
+  id: text('id').primaryKey(),
+  costCentreId: text('cost_centre_id').notNull().references(() => costCentres.id, { onDelete: 'cascade' }),
+  financialYear: text('financial_year').notNull(), // e.g. "26-27"
+  budgetPaise: integer('budget_paise').notNull(),
+  createdAt: text('created_at').notNull(),
+});
+
+// 57. Fixed Assets Register
+export const fixedAssets = sqliteTable('fixed_assets', {
+  id: text('id').primaryKey(),
+  assetName: text('asset_name').notNull(),
+  assetCode: text('asset_code').notNull().unique(),
+  costCentreId: text('cost_centre_id').references(() => costCentres.id),
+  purchaseDate: text('purchase_date').notNull(),
+  purchaseCostPaise: integer('purchase_cost_paise').notNull(),
+  depreciationMethod: text('depreciation_method').notNull().default('WDV'), // 'WDV' | 'SLM'
+  depreciationRateBasisPoints: integer('depreciation_rate_basis_points').notNull(), // e.g. 1500 = 15%
+  salvageValuePaise: integer('salvage_value_paise').notNull().default(0),
+  accumulatedDepreciationPaise: integer('accumulated_depreciation_paise').notNull().default(0),
+  netBookValuePaise: integer('net_book_value_paise').notNull(),
+  assetAccountId: text('asset_account_id').notNull().references(() => accounts.id),
+  depreciationExpenseAccountId: text('depreciation_expense_account_id').notNull().references(() => accounts.id),
+  status: text('status').notNull().default('ACTIVE'), // 'ACTIVE' | 'DISPOSED'
+  disposalDate: text('disposal_date'),
+  disposalProceedsPaise: integer('disposal_proceeds_paise').notNull().default(0),
+  createdAt: text('created_at').notNull(),
+});
+
+// 58. Fixed Asset Depreciations
+export const fixedAssetDepreciations = sqliteTable('fixed_asset_depreciations', {
+  id: text('id').primaryKey(),
+  fixedAssetId: text('fixed_asset_id').notNull().references(() => fixedAssets.id, { onDelete: 'cascade' }),
+  financialYear: text('financial_year').notNull(),
+  depreciationAmountPaise: integer('depreciation_amount_paise').notNull(),
+  date: text('date').notNull(),
+  journalEntryId: text('journal_entry_id').references(() => journalEntries.id),
+  createdAt: text('created_at').notNull(),
+});
+
+
 
