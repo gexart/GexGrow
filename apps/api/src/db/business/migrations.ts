@@ -1353,6 +1353,103 @@ CREATE TABLE IF NOT EXISTS table_qr_sessions (
 CREATE INDEX IF NOT EXISTS table_qr_token_idx ON table_qr_sessions(session_token);
 CREATE INDEX IF NOT EXISTS table_qr_table_status_idx ON table_qr_sessions(table_id, status);
 
+CREATE TABLE IF NOT EXISTS ecommerce_settings (
+  id TEXT PRIMARY KEY,
+  business_slug TEXT NOT NULL UNIQUE,
+  store_name TEXT NOT NULL,
+  tagline TEXT,
+  logo_url TEXT,
+  banner_url TEXT,
+  primary_color TEXT NOT NULL DEFAULT '#111C2E',
+  custom_domain TEXT,
+  merchant_razorpay_key_id TEXT,
+  merchant_razorpay_key_secret_enc TEXT,
+  cod_enabled INTEGER NOT NULL DEFAULT 1,
+  min_order_paise INTEGER NOT NULL DEFAULT 0,
+  free_shipping_threshold_paise INTEGER NOT NULL DEFAULT 50000,
+  shipping_fee_paise INTEGER NOT NULL DEFAULT 6000,
+  service_pincodes_json TEXT,
+  shiprocket_api_key_enc TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ecom_settings_slug_idx ON ecommerce_settings(business_slug);
+
+CREATE TABLE IF NOT EXISTS ecommerce_published_items (
+  id TEXT PRIMARY KEY,
+  item_id TEXT NOT NULL UNIQUE REFERENCES items(id),
+  is_published INTEGER NOT NULL DEFAULT 1,
+  slug TEXT NOT NULL UNIQUE,
+  description TEXT,
+  images_json TEXT,
+  display_order INTEGER NOT NULL DEFAULT 0,
+  is_featured INTEGER NOT NULL DEFAULT 0,
+  compare_at_price_paise INTEGER,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ecom_items_slug_idx ON ecommerce_published_items(slug);
+CREATE INDEX IF NOT EXISTS ecom_items_published_idx ON ecommerce_published_items(is_published);
+
+CREATE TABLE IF NOT EXISTS ecommerce_orders (
+  id TEXT PRIMARY KEY,
+  order_number TEXT NOT NULL UNIQUE,
+  customer_name TEXT NOT NULL,
+  customer_email TEXT,
+  customer_phone TEXT NOT NULL,
+  shipping_address_json TEXT NOT NULL,
+  billing_address_json TEXT,
+  items_json TEXT NOT NULL,
+  subtotal_paise INTEGER NOT NULL,
+  discount_paise INTEGER NOT NULL DEFAULT 0,
+  coupon_code TEXT,
+  shipping_fee_paise INTEGER NOT NULL DEFAULT 0,
+  tax_paise INTEGER NOT NULL DEFAULT 0,
+  total_paise INTEGER NOT NULL,
+  payment_method TEXT NOT NULL DEFAULT 'COD',
+  payment_status TEXT NOT NULL DEFAULT 'PENDING',
+  razorpay_order_id TEXT,
+  razorpay_payment_id TEXT,
+  status TEXT NOT NULL DEFAULT 'NEW',
+  carrier TEXT DEFAULT 'SHIPROCKET',
+  waybill_no TEXT,
+  tracking_url TEXT,
+  invoice_id TEXT,
+  placed_at TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ecom_orders_status_idx ON ecommerce_orders(status);
+CREATE INDEX IF NOT EXISTS ecom_orders_phone_idx ON ecommerce_orders(customer_phone);
+
+CREATE TABLE IF NOT EXISTS ecommerce_coupons (
+  id TEXT PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  discount_type TEXT NOT NULL,
+  discount_value INTEGER NOT NULL,
+  min_order_paise INTEGER NOT NULL DEFAULT 0,
+  max_discount_paise INTEGER,
+  valid_until TEXT,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  usage_count INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ecom_coupons_code_idx ON ecommerce_coupons(code);
+
+CREATE TABLE IF NOT EXISTS abandoned_carts (
+  id TEXT PRIMARY KEY,
+  customer_phone TEXT,
+  customer_email TEXT,
+  items_json TEXT NOT NULL,
+  cart_total_paise INTEGER NOT NULL,
+  last_active_at TEXT NOT NULL,
+  reminder_sent_at TEXT,
+  recovered_at TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS abandoned_carts_active_idx ON abandoned_carts(last_active_at);
+
+
 
 
 

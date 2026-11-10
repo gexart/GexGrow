@@ -1709,6 +1709,132 @@ export const tableQrSessions = sqliteTable(
   }),
 );
 
+// 87. E-Commerce Storefront Settings
+export const ecommerceSettings = sqliteTable(
+  'ecommerce_settings',
+  {
+    id: text('id').primaryKey(),
+    businessSlug: text('business_slug').notNull().unique(),
+    storeName: text('store_name').notNull(),
+    tagline: text('tagline'),
+    logoUrl: text('logo_url'),
+    bannerUrl: text('banner_url'),
+    primaryColor: text('primary_color').notNull().default('#111C2E'),
+    customDomain: text('custom_domain'),
+    merchantRazorpayKeyId: text('merchant_razorpay_key_id'),
+    merchantRazorpayKeySecretEnc: text('merchant_razorpay_key_secret_enc'),
+    codEnabled: integer('cod_enabled').notNull().default(1),
+    minOrderPaise: integer('min_order_paise').notNull().default(0),
+    freeShippingThresholdPaise: integer('free_shipping_threshold_paise').notNull().default(50000), // ₹500
+    shippingFeePaise: integer('shipping_fee_paise').notNull().default(6000), // ₹60
+    servicePincodesJson: text('service_pincodes_json'), // array of serviceable pincodes or '*'
+    shiprocketApiKeyEnc: text('shiprocket_api_key_enc'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => ({
+    slugIdx: index('ecom_settings_slug_idx').on(table.businessSlug),
+  }),
+);
+
+// 88. Published E-Commerce Catalog Items
+export const ecommercePublishedItems = sqliteTable(
+  'ecommerce_published_items',
+  {
+    id: text('id').primaryKey(),
+    itemId: text('item_id').notNull().references(() => items.id).unique(),
+    isPublished: integer('is_published').notNull().default(1),
+    slug: text('slug').notNull().unique(),
+    description: text('description'),
+    imagesJson: text('images_json'), // JSON array of image URLs
+    displayOrder: integer('display_order').notNull().default(0),
+    isFeatured: integer('is_featured').notNull().default(0),
+    compareAtPricePaise: integer('compare_at_price_paise'), // strike-through MRP
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => ({
+    slugIdx: index('ecom_items_slug_idx').on(table.slug),
+    publishedIdx: index('ecom_items_published_idx').on(table.isPublished),
+  }),
+);
+
+// 89. E-Commerce Orders
+export const ecommerceOrders = sqliteTable(
+  'ecommerce_orders',
+  {
+    id: text('id').primaryKey(),
+    orderNumber: text('order_number').notNull().unique(),
+    customerName: text('customer_name').notNull(),
+    customerEmail: text('customer_email'),
+    customerPhone: text('customer_phone').notNull(),
+    shippingAddressJson: text('shipping_address_json').notNull(),
+    billingAddressJson: text('billing_address_json'),
+    itemsJson: text('items_json').notNull(),
+    subtotalPaise: integer('subtotal_paise').notNull(),
+    discountPaise: integer('discount_paise').notNull().default(0),
+    couponCode: text('coupon_code'),
+    shippingFeePaise: integer('shipping_fee_paise').notNull().default(0),
+    taxPaise: integer('tax_paise').notNull().default(0),
+    totalPaise: integer('total_paise').notNull(),
+    paymentMethod: text('payment_method').notNull().default('COD'), // 'RAZORPAY' | 'COD'
+    paymentStatus: text('payment_status').notNull().default('PENDING'), // 'PENDING' | 'PAID' | 'FAILED'
+    razorpayOrderId: text('razorpay_order_id'),
+    razorpayPaymentId: text('razorpay_payment_id'),
+    status: text('status').notNull().default('NEW'), // 'NEW' | 'CONFIRMED' | 'PACKED' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED' | 'RETURNED'
+    carrier: text('carrier').default('SHIPROCKET'),
+    waybillNo: text('waybill_no'),
+    trackingUrl: text('tracking_url'),
+    invoiceId: text('invoice_id'),
+    placedAt: text('placed_at').notNull(),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => ({
+    statusIdx: index('ecom_orders_status_idx').on(table.status),
+    phoneIdx: index('ecom_orders_phone_idx').on(table.customerPhone),
+  }),
+);
+
+// 90. E-Commerce Coupons
+export const ecommerceCoupons = sqliteTable(
+  'ecommerce_coupons',
+  {
+    id: text('id').primaryKey(),
+    code: text('code').notNull().unique(),
+    discountType: text('discount_type').notNull(), // 'PERCENT' | 'FLAT_PAISE'
+    discountValue: integer('discount_value').notNull(), // % basis points or paise
+    minOrderPaise: integer('min_order_paise').notNull().default(0),
+    maxDiscountPaise: integer('max_discount_paise'),
+    validUntil: text('valid_until'),
+    isActive: integer('is_active').notNull().default(1),
+    usageCount: integer('usage_count').notNull().default(0),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    codeIdx: index('ecom_coupons_code_idx').on(table.code),
+  }),
+);
+
+// 91. Abandoned Carts
+export const abandonedCarts = sqliteTable(
+  'abandoned_carts',
+  {
+    id: text('id').primaryKey(),
+    customerPhone: text('customer_phone'),
+    customerEmail: text('customer_email'),
+    itemsJson: text('items_json').notNull(),
+    cartTotalPaise: integer('cart_total_paise').notNull(),
+    lastActiveAt: text('last_active_at').notNull(),
+    reminderSentAt: text('reminder_sent_at'),
+    recoveredAt: text('recovered_at'),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    activeIdx: index('abandoned_carts_active_idx').on(table.lastActiveAt),
+  }),
+);
+
 
 
 

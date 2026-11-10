@@ -23,6 +23,7 @@ import { crmRouter } from './routes/crm';
 import { hrRouter } from './routes/hr';
 import { mfgRouter } from './routes/mfg';
 import { onlineOrdersRouter } from './routes/online-orders';
+import { ecommerceRouter } from './routes/ecommerce';
 import type { Env } from './types';
 
 export { BusinessDO };
@@ -265,6 +266,8 @@ mfgApp.route('/', mfgRouter);
 app.route('/api/mfg', mfgApp);
 
 app.route('/api/online-orders', onlineOrdersRouter);
+app.route('/api/ecommerce', ecommerceRouter);
+app.route('/shop', ecommerceRouter);
 
 // Public Invoice Share Link: connect.gexpro.com/i/:token
 app.get('/i/:token', async (c) => {
