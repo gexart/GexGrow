@@ -70,6 +70,7 @@ import {
   CreateActivityInput,
   CreateCampaignInput,
 } from './services/crm';
+import { HrService, CreateEmployeeInput, RecordAttendanceInput } from './services/hr';
 import type { Gstr2bRecord } from '@gexpro/shared';
 import type { Env } from './types';
 
@@ -311,6 +312,10 @@ export class BusinessDO extends DurableObject {
 
   private get crmService(): CrmService {
     return new CrmService((this.ctx.storage as any).sql);
+  }
+
+  private get hrService(): HrService {
+    return new HrService((this.ctx.storage as any).sql);
   }
 
   async createParty(data: PartyInput): Promise<PartyRecord> {
@@ -1145,5 +1150,80 @@ export class BusinessDO extends DurableObject {
 
   async listFeedbacks(): Promise<any[]> {
     return this.crmService.listFeedbacks();
+  }
+
+  // --- HR, Attendance & Payroll RPC Methods ---
+  async createEmployee(input: CreateEmployeeInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.hrService.createEmployee(input);
+    });
+  }
+
+  async listEmployees(branchId?: string): Promise<any[]> {
+    return this.hrService.listEmployees(branchId);
+  }
+
+  async recordAttendance(input: RecordAttendanceInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.hrService.recordAttendance(input);
+    });
+  }
+
+  async listAttendance(params?: any): Promise<any[]> {
+    return this.hrService.listAttendance(params);
+  }
+
+  async submitRegularization(attendanceId: string, reason: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.hrService.submitRegularization(attendanceId, reason);
+    });
+  }
+
+  async approveRegularization(attendanceId: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.hrService.approveRegularization(attendanceId);
+    });
+  }
+
+  async getLeaveTypes(): Promise<any[]> {
+    return this.hrService.getOrCreateLeaveTypes();
+  }
+
+  async requestLeave(employeeId: string, leaveTypeId: string, startDate: string, endDate: string, totalDays: number, reason: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.hrService.requestLeave(employeeId, leaveTypeId, startDate, endDate, totalDays, reason);
+    });
+  }
+
+  async approveLeave(requestId: string, approvedById: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.hrService.approveLeave(requestId, approvedById);
+    });
+  }
+
+  async createSalaryAdvance(employeeId: string, amountPaise: number, monthlyEmiPaise: number): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.hrService.createSalaryAdvance(employeeId, amountPaise, monthlyEmiPaise);
+    });
+  }
+
+  async executePayrollRun(financialYear: string, month: number, year: number): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.hrService.executePayrollRun(financialYear, month, year);
+    });
+  }
+
+  async finalizePayrollRun(runId: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.hrService.finalizePayrollRun(runId);
+    });
+  }
+
+  async listPayrollRuns(): Promise<any[]> {
+    return this.hrService.listPayrollRuns();
+  }
+
+  async generateBankTransferCsv(runId: string): Promise<string> {
+    return this.hrService.generateBankTransferCsv(runId);
   }
 }

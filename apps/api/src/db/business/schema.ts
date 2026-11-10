@@ -1328,6 +1328,169 @@ export const customerFeedbacks = sqliteTable(
   }),
 );
 
+// 70. HR Employees
+export const hrEmployees = sqliteTable(
+  'hr_employees',
+  {
+    id: text('id').primaryKey(),
+    employeeCode: text('employee_code').notNull().unique(), // e.g. EMP-001
+    name: text('name').notNull(),
+    phone: text('phone').notNull().unique(),
+    email: text('email'),
+    pan: text('pan'),
+    aadhaarMasked: text('aadhaar_masked'),
+    gender: text('gender'), // 'MALE' | 'FEMALE' | 'OTHER'
+    dateOfBirth: text('date_of_birth'),
+    joiningDate: text('joining_date').notNull(),
+    department: text('department').notNull().default('Operations'),
+    designation: text('designation').notNull().default('Staff'),
+    branchId: text('branch_id').notNull().references(() => branches.id),
+    userId: text('user_id'),
+    bankAccountNumberEncrypted: text('bank_account_number_encrypted'),
+    bankIfsc: text('bank_ifsc'),
+    bankName: text('bank_name'),
+    status: text('status').notNull().default('ACTIVE'), // 'ACTIVE' | 'ON_LEAVE' | 'PROBATION' | 'TERMINATED'
+    basicPaise: integer('basic_paise').notNull().default(1500000), // Default ₹15,000 basic
+    hraPaise: integer('hra_paise').notNull().default(600000), // Default ₹6,000 HRA
+    allowancesPaise: integer('allowances_paise').notNull().default(400000), // Default ₹4,000 other allowances
+    pfOpted: integer('pf_opted', { mode: 'boolean' }).notNull().default(true),
+    esiOpted: integer('esi_opted', { mode: 'boolean' }).notNull().default(true),
+    ptStateCode: text('pt_state_code').notNull().default('19'), // '19' West Bengal
+    taxRegime: text('tax_regime').notNull().default('NEW'), // 'NEW' | 'OLD'
+    emergencyContactName: text('emergency_contact_name'),
+    emergencyContactPhone: text('emergency_contact_phone'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => ({
+    empCodeIdx: uniqueIndex('hr_employees_code_idx').on(table.employeeCode),
+    branchIdx: index('hr_employees_branch_idx').on(table.branchId),
+  }),
+);
+
+// 71. HR Attendance (Daily punches, selfies, geofence, and overtime)
+export const hrAttendance = sqliteTable(
+  'hr_attendance',
+  {
+    id: text('id').primaryKey(),
+    employeeId: text('employee_id').notNull().references(() => hrEmployees.id, { onDelete: 'cascade' }),
+    date: text('date').notNull(), // YYYY-MM-DD
+    checkInTime: text('check_in_time'),
+    checkOutTime: text('check_out_time'),
+    checkInSelfieR2Key: text('check_in_selfie_r2_key'),
+    checkInLatitude: text('check_in_latitude'),
+    checkInLongitude: text('check_in_longitude'),
+    status: text('status').notNull().default('PRESENT'), // 'PRESENT' | 'ABSENT' | 'HALF_DAY' | 'ON_LEAVE' | 'HOLIDAY'
+    overtimeMinutes: integer('overtime_minutes').notNull().default(0),
+    isRegularized: integer('is_regularized', { mode: 'boolean' }).notNull().default(false),
+    regularizationReason: text('regularization_reason'),
+    approvalStatus: text('approval_status').notNull().default('APPROVED'), // 'PENDING' | 'APPROVED' | 'REJECTED'
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    empDateIdx: uniqueIndex('hr_attendance_emp_date_idx').on(table.employeeId, table.date),
+  }),
+);
+
+// 72. HR Leave Types
+export const hrLeaveTypes = sqliteTable('hr_leave_types', {
+  id: text('id').primaryKey(),
+  code: text('code').notNull().unique(), // 'CL' | 'SL' | 'EL'
+  name: text('name').notNull(),
+  annualQuotaDays: integer('annual_quota_days').notNull().default(12),
+  requiresApproval: integer('requires_approval', { mode: 'boolean' }).notNull().default(true),
+  isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+  createdAt: text('created_at').notNull(),
+});
+
+// 73. HR Leave Requests
+export const hrLeaveRequests = sqliteTable(
+  'hr_leave_requests',
+  {
+    id: text('id').primaryKey(),
+    employeeId: text('employee_id').notNull().references(() => hrEmployees.id, { onDelete: 'cascade' }),
+    leaveTypeId: text('leave_type_id').notNull().references(() => hrLeaveTypes.id),
+    startDate: text('start_date').notNull(),
+    endDate: text('end_date').notNull(),
+    totalDays: integer('total_days').notNull().default(1),
+    reason: text('reason').notNull(),
+    status: text('status').notNull().default('PENDING'), // 'PENDING' | 'APPROVED' | 'REJECTED'
+    approvedById: text('approved_by_id'),
+    approvedAt: text('approved_at'),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    empLeaveIdx: index('hr_leave_requests_emp_idx').on(table.employeeId),
+  }),
+);
+
+// 74. HR Payroll Runs (Monthly salary calculations and accounting postings)
+export const hrPayrollRuns = sqliteTable('hr_payroll_runs', {
+  id: text('id').primaryKey(),
+  financialYear: text('financial_year').notNull(), // '26-27'
+  month: integer('month').notNull(), // 1 to 12
+  year: integer('year').notNull(), // 2026
+  status: text('status').notNull().default('DRAFT'), // 'DRAFT' | 'FINALIZED' | 'PAID'
+  totalGrossPaise: integer('total_gross_paise').notNull().default(0),
+  totalDeductionsPaise: integer('total_deductions_paise').notNull().default(0),
+  totalNetPaise: integer('total_net_paise').notNull().default(0),
+  totalPfPaise: integer('total_pf_paise').notNull().default(0),
+  totalEsiPaise: integer('total_esi_paise').notNull().default(0),
+  totalPtPaise: integer('total_pt_paise').notNull().default(0),
+  journalEntryId: text('journal_entry_id').references(() => journalEntries.id),
+  finalizedAt: text('finalized_at'),
+  createdAt: text('created_at').notNull(),
+});
+
+// 75. HR Payslips (Individual employee breakdown per payroll run)
+export const hrPayslips = sqliteTable(
+  'hr_payslips',
+  {
+    id: text('id').primaryKey(),
+    payrollRunId: text('payroll_run_id').notNull().references(() => hrPayrollRuns.id, { onDelete: 'cascade' }),
+    employeeId: text('employee_id').notNull().references(() => hrEmployees.id),
+    daysPresent: integer('days_present').notNull().default(30),
+    daysAbsent: integer('days_absent').notNull().default(0),
+    daysLeave: integer('days_leave').notNull().default(0),
+    basicPaise: integer('basic_paise').notNull(),
+    hraPaise: integer('hra_paise').notNull(),
+    allowancesPaise: integer('allowances_paise').notNull(),
+    incentivesPaise: integer('incentives_paise').notNull().default(0),
+    grossSalaryPaise: integer('gross_salary_paise').notNull(),
+    pfPaise: integer('pf_paise').notNull().default(0),
+    esiPaise: integer('esi_paise').notNull().default(0),
+    ptPaise: integer('pt_paise').notNull().default(0),
+    tdsPaise: integer('tds_paise').notNull().default(0),
+    advanceDeductionPaise: integer('advance_deduction_paise').notNull().default(0),
+    netSalaryPaise: integer('net_salary_paise').notNull(),
+    status: text('status').notNull().default('DRAFT'), // 'DRAFT' | 'GENERATED' | 'PAID'
+    paymentMode: text('payment_mode').notNull().default('BANK_TRANSFER'), // 'BANK_TRANSFER' | 'CASH' | 'CHEQUE'
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    runEmpIdx: uniqueIndex('hr_payslips_run_emp_idx').on(table.payrollRunId, table.employeeId),
+  }),
+);
+
+// 76. HR Salary Advances & Loans
+export const hrSalaryAdvances = sqliteTable(
+  'hr_salary_advances',
+  {
+    id: text('id').primaryKey(),
+    employeeId: text('employee_id').notNull().references(() => hrEmployees.id, { onDelete: 'cascade' }),
+    amountPaise: integer('amount_paise').notNull(),
+    disbursedDate: text('disbursed_date').notNull(),
+    monthlyEmiPaise: integer('monthly_emi_paise').notNull(),
+    balancePaise: integer('balance_paise').notNull(),
+    status: text('status').notNull().default('ACTIVE'), // 'ACTIVE' | 'CLOSED'
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    empIdx: index('hr_advances_emp_idx').on(table.employeeId),
+  }),
+);
+
+
 
 
 

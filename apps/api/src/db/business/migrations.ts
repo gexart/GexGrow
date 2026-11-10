@@ -1064,6 +1064,137 @@ CREATE TABLE IF NOT EXISTS customer_feedbacks (
 );
 CREATE INDEX IF NOT EXISTS customer_feedbacks_rating_idx ON customer_feedbacks(rating);
 
+CREATE TABLE IF NOT EXISTS hr_employees (
+  id TEXT PRIMARY KEY,
+  employee_code TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  phone TEXT NOT NULL UNIQUE,
+  email TEXT,
+  pan TEXT,
+  aadhaar_masked TEXT,
+  gender TEXT,
+  date_of_birth TEXT,
+  joining_date TEXT NOT NULL,
+  department TEXT NOT NULL DEFAULT 'Operations',
+  designation TEXT NOT NULL DEFAULT 'Staff',
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  user_id TEXT,
+  bank_account_number_encrypted TEXT,
+  bank_ifsc TEXT,
+  bank_name TEXT,
+  status TEXT NOT NULL DEFAULT 'ACTIVE',
+  basic_paise INTEGER NOT NULL DEFAULT 1500000,
+  hra_paise INTEGER NOT NULL DEFAULT 600000,
+  allowances_paise INTEGER NOT NULL DEFAULT 400000,
+  pf_opted INTEGER NOT NULL DEFAULT 1,
+  esi_opted INTEGER NOT NULL DEFAULT 1,
+  pt_state_code TEXT NOT NULL DEFAULT '19',
+  tax_regime TEXT NOT NULL DEFAULT 'NEW',
+  emergency_contact_name TEXT,
+  emergency_contact_phone TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS hr_employees_code_idx ON hr_employees(employee_code);
+CREATE INDEX IF NOT EXISTS hr_employees_branch_idx ON hr_employees(branch_id);
+
+CREATE TABLE IF NOT EXISTS hr_attendance (
+  id TEXT PRIMARY KEY,
+  employee_id TEXT NOT NULL REFERENCES hr_employees(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  check_in_time TEXT,
+  check_out_time TEXT,
+  check_in_selfie_r2_key TEXT,
+  check_in_latitude TEXT,
+  check_in_longitude TEXT,
+  status TEXT NOT NULL DEFAULT 'PRESENT',
+  overtime_minutes INTEGER NOT NULL DEFAULT 0,
+  is_regularized INTEGER NOT NULL DEFAULT 0,
+  regularization_reason TEXT,
+  approval_status TEXT NOT NULL DEFAULT 'APPROVED',
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS hr_attendance_emp_date_idx ON hr_attendance(employee_id, date);
+
+CREATE TABLE IF NOT EXISTS hr_leave_types (
+  id TEXT PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  annual_quota_days INTEGER NOT NULL DEFAULT 12,
+  requires_approval INTEGER NOT NULL DEFAULT 1,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS hr_leave_requests (
+  id TEXT PRIMARY KEY,
+  employee_id TEXT NOT NULL REFERENCES hr_employees(id) ON DELETE CASCADE,
+  leave_type_id TEXT NOT NULL REFERENCES hr_leave_types(id),
+  start_date TEXT NOT NULL,
+  end_date TEXT NOT NULL,
+  total_days INTEGER NOT NULL DEFAULT 1,
+  reason TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'PENDING',
+  approved_by_id TEXT,
+  approved_at TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS hr_leave_requests_emp_idx ON hr_leave_requests(employee_id);
+
+CREATE TABLE IF NOT EXISTS hr_payroll_runs (
+  id TEXT PRIMARY KEY,
+  financial_year TEXT NOT NULL,
+  month INTEGER NOT NULL,
+  year INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'DRAFT',
+  total_gross_paise INTEGER NOT NULL DEFAULT 0,
+  total_deductions_paise INTEGER NOT NULL DEFAULT 0,
+  total_net_paise INTEGER NOT NULL DEFAULT 0,
+  total_pf_paise INTEGER NOT NULL DEFAULT 0,
+  total_esi_paise INTEGER NOT NULL DEFAULT 0,
+  total_pt_paise INTEGER NOT NULL DEFAULT 0,
+  journal_entry_id TEXT REFERENCES journal_entries(id),
+  finalized_at TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS hr_payslips (
+  id TEXT PRIMARY KEY,
+  payroll_run_id TEXT NOT NULL REFERENCES hr_payroll_runs(id) ON DELETE CASCADE,
+  employee_id TEXT NOT NULL REFERENCES hr_employees(id),
+  days_present INTEGER NOT NULL DEFAULT 30,
+  days_absent INTEGER NOT NULL DEFAULT 0,
+  days_leave INTEGER NOT NULL DEFAULT 0,
+  basic_paise INTEGER NOT NULL,
+  hra_paise INTEGER NOT NULL,
+  allowances_paise INTEGER NOT NULL,
+  incentives_paise INTEGER NOT NULL DEFAULT 0,
+  gross_salary_paise INTEGER NOT NULL,
+  pf_paise INTEGER NOT NULL DEFAULT 0,
+  esi_paise INTEGER NOT NULL DEFAULT 0,
+  pt_paise INTEGER NOT NULL DEFAULT 0,
+  tds_paise INTEGER NOT NULL DEFAULT 0,
+  advance_deduction_paise INTEGER NOT NULL DEFAULT 0,
+  net_salary_paise INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'DRAFT',
+  payment_mode TEXT NOT NULL DEFAULT 'BANK_TRANSFER',
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS hr_payslips_run_emp_idx ON hr_payslips(payroll_run_id, employee_id);
+
+CREATE TABLE IF NOT EXISTS hr_salary_advances (
+  id TEXT PRIMARY KEY,
+  employee_id TEXT NOT NULL REFERENCES hr_employees(id) ON DELETE CASCADE,
+  amount_paise INTEGER NOT NULL,
+  disbursed_date TEXT NOT NULL,
+  monthly_emi_paise INTEGER NOT NULL,
+  balance_paise INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'ACTIVE',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS hr_advances_emp_idx ON hr_salary_advances(employee_id);
+
+
 
 
 `;
