@@ -33,6 +33,7 @@ import { SettingsPage } from './pages/settings';
 import { SubscriptionPage } from './pages/subscription';
 import { CrmPage } from './pages/crm';
 import { HrPage } from './pages/hr';
+import { MfgPage } from './pages/mfg';
 import { EmptyState } from '@gexpro/ui';
 
 function ModulePlaceholder({ title, description }: { title: string; description: string }) {
@@ -113,6 +114,14 @@ export function App() {
                   />
                   <Route path="/inventory" element={<InventoryPage />} />
                   <Route path="/inventory/*" element={<InventoryPage />} />
+                  <Route path="/mfg" element={<MfgPage />} />
+                  <Route path="/mfg/boms" element={<MfgPage defaultTab="BOMS" />} />
+                  <Route path="/mfg/orders" element={<MfgPage defaultTab="ORDERS" />} />
+                  <Route path="/mfg/job-work" element={<MfgPage defaultTab="JOB_WORK" />} />
+                  <Route path="/mfg/mrp-lite" element={<MfgPage defaultTab="MRP_LITE" />} />
+                  <Route path="/mfg/costing" element={<MfgPage defaultTab="COSTING" />} />
+                  <Route path="/mfg/menu-matrix" element={<MfgPage defaultTab="MENU_MATRIX" />} />
+                  <Route path="/mfg/*" element={<MfgPage />} />
                   <Route
                     path="/parties/*"
                     element={

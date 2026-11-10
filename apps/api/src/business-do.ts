@@ -71,6 +71,7 @@ import {
   CreateCampaignInput,
 } from './services/crm';
 import { HrService, CreateEmployeeInput, RecordAttendanceInput } from './services/hr';
+import { MfgService, CreateBomInput, IssueMaterialInput } from './services/mfg';
 import type { Gstr2bRecord } from '@gexpro/shared';
 import type { Env } from './types';
 
@@ -316,6 +317,10 @@ export class BusinessDO extends DurableObject {
 
   private get hrService(): HrService {
     return new HrService((this.ctx.storage as any).sql);
+  }
+
+  private get mfgService(): MfgService {
+    return new MfgService((this.ctx.storage as any).sql, this.postingService);
   }
 
   async createParty(data: PartyInput): Promise<PartyRecord> {
@@ -1225,5 +1230,116 @@ export class BusinessDO extends DurableObject {
 
   async generateBankTransferCsv(runId: string): Promise<string> {
     return this.hrService.generateBankTransferCsv(runId);
+  }
+
+  // ==========================================
+  // MANUFACTURING & COSTING RPC METHODS (Step 2.5)
+  // ==========================================
+
+  async createBom(input: CreateBomInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.mfgService.createBom(input);
+    });
+  }
+
+  async listBoms(): Promise<any[]> {
+    return this.mfgService.listBoms();
+  }
+
+  async getBom(id: string): Promise<any> {
+    return this.mfgService.getBom(id);
+  }
+
+  async createProductionOrder(params: {
+    bomId: string;
+    plannedQuantityThousandths: number;
+    branchId: string;
+    warehouseId?: string;
+  }): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.mfgService.createProductionOrder(params);
+    });
+  }
+
+  async listProductionOrders(branchId?: string): Promise<any[]> {
+    return this.mfgService.listProductionOrders(branchId);
+  }
+
+  async issueMaterialsForProduction(
+    productionOrderId: string,
+    materials?: IssueMaterialInput[],
+  ): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.mfgService.issueMaterials(productionOrderId, materials);
+    });
+  }
+
+  async completeProductionOrder(
+    productionOrderId: string,
+    completedQuantityThousandths?: number,
+  ): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.mfgService.completeProductionOrder(productionOrderId, completedQuantityThousandths);
+    });
+  }
+
+  async cancelProductionOrder(productionOrderId: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.mfgService.cancelProductionOrder(productionOrderId);
+    });
+  }
+
+  async createJobWork(params: {
+    orderNumber?: string;
+    jobWorkerPartyId: string;
+    sentItemId: string;
+    sentQuantityThousandths: number;
+    expectedReceiveItemId: string;
+    expectedQuantityThousandths: number;
+    serviceChargePaise?: number;
+    branchId?: string;
+  }): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.mfgService.createJobWork(params);
+    });
+  }
+
+  async listJobWork(): Promise<any[]> {
+    return this.mfgService.listJobWork();
+  }
+
+  async receiveJobWork(
+    jobWorkId: string,
+    receivedQuantityThousandths: number,
+    scrapQuantityThousandths?: number,
+  ): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.mfgService.receiveJobWork(jobWorkId, receivedQuantityThousandths, scrapQuantityThousandths);
+    });
+  }
+
+  async getMrpLiteSuggestions(branchId?: string): Promise<any[]> {
+    return this.mfgService.getMrpLiteSuggestions(branchId);
+  }
+
+  async getFoodCostingVariance(branchId?: string): Promise<any> {
+    return this.mfgService.getFoodCostingVariance(branchId);
+  }
+
+  async getMenuEngineeringMatrix(): Promise<any> {
+    return this.mfgService.getMenuEngineeringMatrix();
+  }
+
+  async logWastage(params: {
+    branchId: string;
+    itemId: string;
+    quantityThousandths: number;
+    costPaise: number;
+    reason: 'SPOILAGE' | 'BURNT' | 'EXPIRY' | 'TRIMMING' | 'SPILLAGE';
+    notes?: string;
+  }): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.mfgService.logWastage(params);
+    });
   }
 }

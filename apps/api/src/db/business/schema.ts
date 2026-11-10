@@ -1490,6 +1490,133 @@ export const hrSalaryAdvances = sqliteTable(
   }),
 );
 
+// 77. Manufacturing BOMs (Bill of Materials)
+export const mfgBoms = sqliteTable(
+  'mfg_boms',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    code: text('code').notNull().unique(), // e.g. BOM-001
+    finishedItemId: text('finished_item_id').notNull().references(() => items.id),
+    finishedVariantId: text('finished_variant_id'),
+    outputQuantityThousandths: integer('output_quantity_thousandths').notNull().default(1000), // Default 1.000 unit
+    scrapPercentBasisPoints: integer('scrap_percent_basis_points').notNull().default(0), // e.g. 500 = 5.00%
+    labourCostPaise: integer('labour_cost_paise').notNull().default(0),
+    overheadCostPaise: integer('overhead_cost_paise').notNull().default(0),
+    isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => ({
+    finishedItemIdx: index('mfg_boms_finished_item_idx').on(table.finishedItemId),
+  }),
+);
+
+// 78. Manufacturing BOM Lines (Raw materials & sub-assemblies)
+export const mfgBomLines = sqliteTable(
+  'mfg_bom_lines',
+  {
+    id: text('id').primaryKey(),
+    bomId: text('bom_id').notNull().references(() => mfgBoms.id, { onDelete: 'cascade' }),
+    rawItemId: text('raw_item_id').notNull().references(() => items.id),
+    rawVariantId: text('raw_variant_id'),
+    quantityThousandths: integer('quantity_thousandths').notNull(),
+    scrapPercentBasisPoints: integer('scrap_percent_basis_points').notNull().default(0),
+    costSharePercent: integer('cost_share_percent').notNull().default(100),
+    lineType: text('line_type').notNull().default('RAW_MATERIAL'), // 'RAW_MATERIAL' | 'SUB_ASSEMBLY' | 'BY_PRODUCT'
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    bomIdx: index('mfg_bom_lines_bom_idx').on(table.bomId),
+  }),
+);
+
+// 79. Manufacturing Production Orders
+export const mfgProductionOrders = sqliteTable(
+  'mfg_production_orders',
+  {
+    id: text('id').primaryKey(),
+    orderNo: text('order_no').notNull().unique(), // e.g. PO-MFG-001
+    bomId: text('bom_id').notNull().references(() => mfgBoms.id),
+    finishedItemId: text('finished_item_id').notNull().references(() => items.id),
+    targetQuantityThousandths: integer('target_quantity_thousandths').notNull(),
+    producedQuantityThousandths: integer('produced_quantity_thousandths').notNull().default(0),
+    status: text('status').notNull().default('PLANNED'), // 'PLANNED' | 'MATERIALS_ISSUED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'
+    branchId: text('branch_id').notNull().references(() => branches.id),
+    warehouseId: text('warehouse_id').notNull().references(() => warehouses.id),
+    standardCostPaise: integer('standard_cost_paise').notNull().default(0),
+    actualCostPaise: integer('actual_cost_paise').notNull().default(0),
+    variancePaise: integer('variance_paise').notNull().default(0),
+    startDate: text('start_date'),
+    completedDate: text('completed_date'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => ({
+    statusIdx: index('mfg_prod_orders_status_idx').on(table.status),
+  }),
+);
+
+// 80. Manufacturing Production Materials Issued
+export const mfgProductionMaterialsIssued = sqliteTable(
+  'mfg_production_materials_issued',
+  {
+    id: text('id').primaryKey(),
+    productionOrderId: text('production_order_id').notNull().references(() => mfgProductionOrders.id, { onDelete: 'cascade' }),
+    itemId: text('item_id').notNull().references(() => items.id),
+    plannedQuantityThousandths: integer('planned_quantity_thousandths').notNull(),
+    actualIssuedQuantityThousandths: integer('actual_issued_quantity_thousandths').notNull(),
+    ratePaise: integer('rate_paise').notNull(),
+    totalPaise: integer('total_paise').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    orderIdx: index('mfg_mat_issued_order_idx').on(table.productionOrderId),
+  }),
+);
+
+// 81. Manufacturing Job Work (Send out / Receive in)
+export const mfgJobWork = sqliteTable(
+  'mfg_job_work',
+  {
+    id: text('id').primaryKey(),
+    challanNo: text('challan_no').notNull().unique(), // e.g. JW-CHL-001
+    vendorPartyId: text('vendor_party_id').notNull().references(() => parties.id),
+    type: text('type').notNull(), // 'SEND_OUT' | 'RECEIVE_IN'
+    date: text('date').notNull(),
+    expectedReturnDate: text('expected_return_date'),
+    status: text('status').notNull().default('OPEN'), // 'OPEN' | 'PARTIAL' | 'COMPLETED'
+    rawMaterialsJson: text('raw_materials_json'), // JSON
+    finishedExpectedJson: text('finished_expected_json'), // JSON
+    jobWorkChargesPaise: integer('job_work_charges_paise').notNull().default(0),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    vendorIdx: index('mfg_job_work_vendor_idx').on(table.vendorPartyId),
+  }),
+);
+
+// 82. Wastage Logs (Restaurant & Bakery Kitchen Spoilage / Trimming)
+export const mfgWastageLogs = sqliteTable(
+  'mfg_wastage_logs',
+  {
+    id: text('id').primaryKey(),
+    date: text('date').notNull(),
+    branchId: text('branch_id').notNull().references(() => branches.id),
+    itemId: text('item_id').notNull().references(() => items.id),
+    quantityThousandths: integer('quantity_thousandths').notNull(),
+    costPaise: integer('cost_paise').notNull(),
+    reason: text('reason').notNull(), // 'SPOILAGE' | 'BURNT' | 'EXPIRY' | 'TRIMMING' | 'SPILLAGE'
+    notes: text('notes'),
+    createdById: text('created_by_id'),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    branchDateIdx: index('mfg_wastage_branch_date_idx').on(table.branchId, table.date),
+  }),
+);
+
+
 
 
 

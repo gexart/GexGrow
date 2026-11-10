@@ -1194,6 +1194,97 @@ CREATE TABLE IF NOT EXISTS hr_salary_advances (
 );
 CREATE INDEX IF NOT EXISTS hr_advances_emp_idx ON hr_salary_advances(employee_id);
 
+CREATE TABLE IF NOT EXISTS mfg_boms (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  code TEXT NOT NULL UNIQUE,
+  finished_item_id TEXT NOT NULL REFERENCES items(id),
+  finished_variant_id TEXT,
+  output_quantity_thousandths INTEGER NOT NULL DEFAULT 1000,
+  scrap_percent_basis_points INTEGER NOT NULL DEFAULT 0,
+  labour_cost_paise INTEGER NOT NULL DEFAULT 0,
+  overhead_cost_paise INTEGER NOT NULL DEFAULT 0,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS mfg_boms_finished_item_idx ON mfg_boms(finished_item_id);
+
+CREATE TABLE IF NOT EXISTS mfg_bom_lines (
+  id TEXT PRIMARY KEY,
+  bom_id TEXT NOT NULL REFERENCES mfg_boms(id) ON DELETE CASCADE,
+  raw_item_id TEXT NOT NULL REFERENCES items(id),
+  raw_variant_id TEXT,
+  quantity_thousandths INTEGER NOT NULL,
+  scrap_percent_basis_points INTEGER NOT NULL DEFAULT 0,
+  cost_share_percent INTEGER NOT NULL DEFAULT 100,
+  line_type TEXT NOT NULL DEFAULT 'RAW_MATERIAL',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS mfg_bom_lines_bom_idx ON mfg_bom_lines(bom_id);
+
+CREATE TABLE IF NOT EXISTS mfg_production_orders (
+  id TEXT PRIMARY KEY,
+  order_no TEXT NOT NULL UNIQUE,
+  bom_id TEXT NOT NULL REFERENCES mfg_boms(id),
+  finished_item_id TEXT NOT NULL REFERENCES items(id),
+  target_quantity_thousandths INTEGER NOT NULL,
+  produced_quantity_thousandths INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'PLANNED',
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  warehouse_id TEXT NOT NULL REFERENCES warehouses(id),
+  standard_cost_paise INTEGER NOT NULL DEFAULT 0,
+  actual_cost_paise INTEGER NOT NULL DEFAULT 0,
+  variance_paise INTEGER NOT NULL DEFAULT 0,
+  start_date TEXT,
+  completed_date TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS mfg_prod_orders_status_idx ON mfg_production_orders(status);
+
+CREATE TABLE IF NOT EXISTS mfg_production_materials_issued (
+  id TEXT PRIMARY KEY,
+  production_order_id TEXT NOT NULL REFERENCES mfg_production_orders(id) ON DELETE CASCADE,
+  item_id TEXT NOT NULL REFERENCES items(id),
+  planned_quantity_thousandths INTEGER NOT NULL,
+  actual_issued_quantity_thousandths INTEGER NOT NULL,
+  rate_paise INTEGER NOT NULL,
+  total_paise INTEGER NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS mfg_mat_issued_order_idx ON mfg_production_materials_issued(production_order_id);
+
+CREATE TABLE IF NOT EXISTS mfg_job_work (
+  id TEXT PRIMARY KEY,
+  challan_no TEXT NOT NULL UNIQUE,
+  vendor_party_id TEXT NOT NULL REFERENCES parties(id),
+  type TEXT NOT NULL,
+  date TEXT NOT NULL,
+  expected_return_date TEXT,
+  status TEXT NOT NULL DEFAULT 'OPEN',
+  raw_materials_json TEXT,
+  finished_expected_json TEXT,
+  job_work_charges_paise INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS mfg_job_work_vendor_idx ON mfg_job_work(vendor_party_id);
+
+CREATE TABLE IF NOT EXISTS mfg_wastage_logs (
+  id TEXT PRIMARY KEY,
+  date TEXT NOT NULL,
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  item_id TEXT NOT NULL REFERENCES items(id),
+  quantity_thousandths INTEGER NOT NULL,
+  cost_paise INTEGER NOT NULL,
+  reason TEXT NOT NULL,
+  notes TEXT,
+  created_by_id TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS mfg_wastage_branch_date_idx ON mfg_wastage_logs(branch_id, date);
+
+
 
 
 
