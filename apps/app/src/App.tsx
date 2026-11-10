@@ -23,6 +23,7 @@ import { ViewPurchaseBillPage } from './pages/purchases/view';
 import { ExpensesPage } from './pages/expenses';
 import { InventoryPage } from './pages/inventory';
 import { PosRegisterPage } from './pages/pos';
+import { CustomerDisplayPage } from './pages/pos/display';
 import { RestaurantTablesPage } from './pages/restaurant/tables';
 import { KitchenDisplayPage } from './pages/restaurant/kds';
 import { RestaurantMenuPage } from './pages/restaurant/menu';
@@ -63,6 +64,7 @@ export function App() {
           <Route path="/signup" element={<SignupPage />} />
           <Route path="/onboarding" element={<OnboardingWizardPage />} />
           <Route path="/i/:token" element={<PublicInvoiceViewPage />} />
+          <Route path="/pos/display" element={<CustomerDisplayPage />} />
           <Route path="/pos" element={<PosRegisterPage />} />
           <Route path="/pos/*" element={<PosRegisterPage />} />
           <Route path="/kds" element={<KitchenDisplayPage />} />

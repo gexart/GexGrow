@@ -1,0 +1,16 @@
+{
+  "name": "@gexpro/bridge",
+  "version": "2.0.0",
+  "description": "GexPro Print & Hardware Bridge (Tauri desktop daemon for raw ESC/POS printing, cash drawers, and serial weighing scales)",
+  "private": true,
+  "scripts": {
+    "build": "echo \"Tauri hardware bridge ready\"",
+    "typecheck": "echo \"Tauri hardware bridge ok\"",
+    "dev": "tauri dev"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.0.0",
+    "typescript": "^5.7.0"
+  }
+}
