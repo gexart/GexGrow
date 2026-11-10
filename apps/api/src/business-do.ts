@@ -63,6 +63,13 @@ import {
   FixedAssetInput,
 } from './services/accounting';
 import { EInvoiceService, TransportDetails } from './services/einvoice';
+import {
+  CrmService,
+  CreateLeadInput,
+  CreateDealInput,
+  CreateActivityInput,
+  CreateCampaignInput,
+} from './services/crm';
 import type { Gstr2bRecord } from '@gexpro/shared';
 import type { Env } from './types';
 
@@ -300,6 +307,10 @@ export class BusinessDO extends DurableObject {
 
   private get eInvoiceService(): EInvoiceService {
     return new EInvoiceService((this.ctx.storage as any).sql);
+  }
+
+  private get crmService(): CrmService {
+    return new CrmService((this.ctx.storage as any).sql);
   }
 
   async createParty(data: PartyInput): Promise<PartyRecord> {
@@ -1031,5 +1042,108 @@ export class BusinessDO extends DurableObject {
 
   async getInvoiceGstStatus(invoiceId: string): Promise<any> {
     return this.eInvoiceService.getInvoiceGstStatus(invoiceId);
+  }
+
+  // --- CRM, Loyalty & Campaigns RPC Methods ---
+  async createLead(input: CreateLeadInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.crmService.createLead(input);
+    });
+  }
+
+  async listLeads(filter?: any): Promise<any[]> {
+    return this.crmService.listLeads(filter);
+  }
+
+  async convertLeadToParty(leadId: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.crmService.convertLeadToParty(leadId);
+    });
+  }
+
+  async createDeal(input: CreateDealInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.crmService.createDeal(input);
+    });
+  }
+
+  async updateDealStage(dealId: string, newStage: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.crmService.updateDealStage(dealId, newStage);
+    });
+  }
+
+  async listDeals(): Promise<any[]> {
+    return this.crmService.listDeals();
+  }
+
+  async createActivity(input: CreateActivityInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.crmService.createActivity(input);
+    });
+  }
+
+  async completeActivity(id: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.crmService.completeActivity(id);
+    });
+  }
+
+  async listActivities(filter?: any): Promise<any[]> {
+    return this.crmService.listActivities(filter);
+  }
+
+  async getCrmDashboard(): Promise<any> {
+    return this.crmService.getCrmDashboard();
+  }
+
+  async earnLoyaltyPoints(partyId: string, invoiceId: string, totalPaise: number): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.crmService.earnLoyaltyPoints(partyId, invoiceId, totalPaise);
+    });
+  }
+
+  async redeemLoyaltyPoints(partyId: string, invoiceId: string, pointsToRedeem: number, totalPaise: number): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.crmService.redeemLoyaltyPoints(partyId, invoiceId, pointsToRedeem, totalPaise);
+    });
+  }
+
+  async createGiftCard(initialBalancePaise: number, partyId?: string, expiryDate?: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.crmService.createGiftCard(initialBalancePaise, partyId, expiryDate);
+    });
+  }
+
+  async redeemGiftCard(code: string, amountPaise: number): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.crmService.redeemGiftCard(code, amountPaise);
+    });
+  }
+
+  async createCampaign(input: CreateCampaignInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.crmService.createCampaign(input);
+    });
+  }
+
+  async triggerCampaign(campaignId: string): Promise<any> {
+    return this.crmService.triggerCampaign(campaignId);
+  }
+
+  async handleIncomingOptOut(phone: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.crmService.handleIncomingOptOut(phone);
+    });
+  }
+
+  async submitFeedback(params: any): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.crmService.submitFeedback(params);
+    });
+  }
+
+  async listFeedbacks(): Promise<any[]> {
+    return this.crmService.listFeedbacks();
   }
 }

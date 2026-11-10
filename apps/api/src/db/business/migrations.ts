@@ -923,5 +923,147 @@ CREATE TABLE IF NOT EXISTS e_way_bills (
 );
 CREATE INDEX IF NOT EXISTS e_way_bills_doc_idx ON e_way_bills(document_type, document_id);
 
+CREATE TABLE IF NOT EXISTS crm_leads (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  company TEXT,
+  phone TEXT NOT NULL,
+  email TEXT,
+  source TEXT NOT NULL DEFAULT 'MANUAL',
+  score INTEGER NOT NULL DEFAULT 50,
+  status TEXT NOT NULL DEFAULT 'NEW',
+  stage TEXT NOT NULL DEFAULT 'PROSPECT',
+  assigned_to_id TEXT,
+  branch_id TEXT REFERENCES branches(id),
+  estimated_value_paise INTEGER NOT NULL DEFAULT 0,
+  probability_percent INTEGER NOT NULL DEFAULT 20,
+  expected_close_date TEXT,
+  converted_party_id TEXT REFERENCES parties(id),
+  tags TEXT,
+  notes TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS crm_leads_phone_idx ON crm_leads(phone);
+CREATE INDEX IF NOT EXISTS crm_leads_stage_idx ON crm_leads(stage);
+
+CREATE TABLE IF NOT EXISTS crm_deals (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  lead_id TEXT REFERENCES crm_leads(id) ON DELETE SET NULL,
+  party_id TEXT REFERENCES parties(id),
+  stage TEXT NOT NULL DEFAULT 'LEAD_IN',
+  value_paise INTEGER NOT NULL DEFAULT 0,
+  probability_percent INTEGER NOT NULL DEFAULT 20,
+  expected_close_date TEXT,
+  closed_at TEXT,
+  quotation_id TEXT,
+  invoice_id TEXT REFERENCES invoices(id),
+  assigned_to_id TEXT,
+  branch_id TEXT REFERENCES branches(id),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS crm_deals_stage_idx ON crm_deals(stage);
+
+CREATE TABLE IF NOT EXISTS crm_activities (
+  id TEXT PRIMARY KEY,
+  lead_id TEXT REFERENCES crm_leads(id) ON DELETE CASCADE,
+  party_id TEXT REFERENCES parties(id),
+  deal_id TEXT REFERENCES crm_deals(id) ON DELETE CASCADE,
+  type TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  description TEXT,
+  due_date TEXT,
+  completed_at TEXT,
+  status TEXT NOT NULL DEFAULT 'PENDING',
+  created_by_id TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS crm_activities_type_idx ON crm_activities(type);
+CREATE INDEX IF NOT EXISTS crm_activities_due_idx ON crm_activities(due_date, status);
+
+CREATE TABLE IF NOT EXISTS loyalty_programs (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL DEFAULT 'Standard Rewards',
+  points_per_hundred_rupees INTEGER NOT NULL DEFAULT 5,
+  paise_per_point_redemption INTEGER NOT NULL DEFAULT 50,
+  min_redeem_points INTEGER NOT NULL DEFAULT 100,
+  max_redeem_percentage INTEGER NOT NULL DEFAULT 50,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS loyalty_transactions (
+  id TEXT PRIMARY KEY,
+  party_id TEXT NOT NULL REFERENCES parties(id) ON DELETE CASCADE,
+  invoice_id TEXT REFERENCES invoices(id),
+  type TEXT NOT NULL,
+  points INTEGER NOT NULL,
+  balance_points INTEGER NOT NULL,
+  notes TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS loyalty_tx_party_idx ON loyalty_transactions(party_id);
+
+CREATE TABLE IF NOT EXISTS gift_cards (
+  id TEXT PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  initial_balance_paise INTEGER NOT NULL,
+  current_balance_paise INTEGER NOT NULL,
+  party_id TEXT REFERENCES parties(id),
+  expiry_date TEXT,
+  status TEXT NOT NULL DEFAULT 'ACTIVE',
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS gift_cards_code_idx ON gift_cards(code);
+
+CREATE TABLE IF NOT EXISTS campaigns (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  channel TEXT NOT NULL DEFAULT 'WHATSAPP',
+  template_id TEXT,
+  message_content TEXT NOT NULL,
+  segment_criteria TEXT,
+  status TEXT NOT NULL DEFAULT 'DRAFT',
+  scheduled_at TEXT,
+  total_recipients INTEGER NOT NULL DEFAULT 0,
+  sent_count INTEGER NOT NULL DEFAULT 0,
+  delivered_count INTEGER NOT NULL DEFAULT 0,
+  read_count INTEGER NOT NULL DEFAULT 0,
+  failed_count INTEGER NOT NULL DEFAULT 0,
+  opt_out_count INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS campaign_messages (
+  id TEXT PRIMARY KEY,
+  campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  recipient_phone TEXT NOT NULL,
+  recipient_email TEXT,
+  recipient_name TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'PENDING',
+  external_msg_id TEXT,
+  error TEXT,
+  sent_at TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS campaign_messages_campaign_idx ON campaign_messages(campaign_id);
+CREATE INDEX IF NOT EXISTS campaign_messages_phone_idx ON campaign_messages(recipient_phone);
+
+CREATE TABLE IF NOT EXISTS customer_feedbacks (
+  id TEXT PRIMARY KEY,
+  party_id TEXT REFERENCES parties(id),
+  invoice_id TEXT REFERENCES invoices(id),
+  customer_name TEXT NOT NULL,
+  customer_phone TEXT,
+  rating INTEGER NOT NULL,
+  comment TEXT,
+  google_review_clicked INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS customer_feedbacks_rating_idx ON customer_feedbacks(rating);
+
+
 
 `;

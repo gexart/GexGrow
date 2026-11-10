@@ -1143,6 +1143,192 @@ export const eWayBills = sqliteTable(
   }),
 );
 
+// 61. CRM Leads
+export const crmLeads = sqliteTable(
+  'crm_leads',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    company: text('company'),
+    phone: text('phone').notNull(),
+    email: text('email'),
+    source: text('source').notNull().default('MANUAL'), // 'WALK_IN' | 'WEBSITE' | 'WHATSAPP' | 'META_ADS' | 'INDIAMART' | 'JUSTDIAL' | 'MANUAL' | 'IMPORT'
+    score: integer('score').notNull().default(50), // 0 to 100
+    status: text('status').notNull().default('NEW'), // 'NEW' | 'CONTACTED' | 'QUALIFIED' | 'LOST'
+    stage: text('stage').notNull().default('PROSPECT'), // 'PROSPECT' | 'QUALIFIED' | 'PROPOSAL' | 'NEGOTIATION' | 'CLOSED_WON' | 'CLOSED_LOST'
+    assignedToId: text('assigned_to_id'),
+    branchId: text('branch_id').references(() => branches.id),
+    estimatedValuePaise: integer('estimated_value_paise').notNull().default(0),
+    probabilityPercent: integer('probability_percent').notNull().default(20),
+    expectedCloseDate: text('expected_close_date'),
+    convertedPartyId: text('converted_party_id').references(() => parties.id),
+    tags: text('tags'), // JSON array
+    notes: text('notes'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => ({
+    phoneIdx: index('crm_leads_phone_idx').on(table.phone),
+    stageIdx: index('crm_leads_stage_idx').on(table.stage),
+  }),
+);
+
+// 62. CRM Deals
+export const crmDeals = sqliteTable(
+  'crm_deals',
+  {
+    id: text('id').primaryKey(),
+    title: text('title').notNull(),
+    leadId: text('lead_id').references(() => crmLeads.id, { onDelete: 'set null' }),
+    partyId: text('party_id').references(() => parties.id),
+    stage: text('stage').notNull().default('LEAD_IN'), // 'LEAD_IN' | 'CONTACT_MADE' | 'DEMO_SCHEDULED' | 'PROPOSAL_SENT' | 'NEGOTIATION' | 'WON' | 'LOST'
+    valuePaise: integer('value_paise').notNull().default(0),
+    probabilityPercent: integer('probability_percent').notNull().default(20),
+    expectedCloseDate: text('expected_close_date'),
+    closedAt: text('closed_at'),
+    quotationId: text('quotation_id'),
+    invoiceId: text('invoice_id').references(() => invoices.id),
+    assignedToId: text('assigned_to_id'),
+    branchId: text('branch_id').references(() => branches.id),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => ({
+    stageIdx: index('crm_deals_stage_idx').on(table.stage),
+  }),
+);
+
+// 63. CRM Activities (Outreach, meetings, calls, tasks)
+export const crmActivities = sqliteTable(
+  'crm_activities',
+  {
+    id: text('id').primaryKey(),
+    leadId: text('lead_id').references(() => crmLeads.id, { onDelete: 'cascade' }),
+    partyId: text('party_id').references(() => parties.id),
+    dealId: text('deal_id').references(() => crmDeals.id, { onDelete: 'cascade' }),
+    type: text('type').notNull(), // 'CALL' | 'MEETING' | 'NOTE' | 'TASK' | 'WHATSAPP' | 'EMAIL'
+    subject: text('subject').notNull(),
+    description: text('description'),
+    dueDate: text('due_date'),
+    completedAt: text('completed_at'),
+    status: text('status').notNull().default('PENDING'), // 'PENDING' | 'COMPLETED' | 'CANCELLED'
+    createdById: text('created_by_id'),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    typeIdx: index('crm_activities_type_idx').on(table.type),
+    dueIdx: index('crm_activities_due_idx').on(table.dueDate, table.status),
+  }),
+);
+
+// 64. Loyalty Program Settings
+export const loyaltyPrograms = sqliteTable('loyalty_programs', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull().default('Standard Rewards'),
+  pointsPerHundredRupees: integer('points_per_hundred_rupees').notNull().default(5), // 5 points per ₹100
+  paisePerPointRedemption: integer('paise_per_point_redemption').notNull().default(50), // 1 point = 50 paise (₹0.50)
+  minRedeemPoints: integer('min_redeem_points').notNull().default(100),
+  maxRedeemPercentage: integer('max_redeem_percentage').notNull().default(50), // max 50% bill paid with points
+  isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+  createdAt: text('created_at').notNull(),
+});
+
+// 65. Loyalty Ledger Transactions
+export const loyaltyTransactions = sqliteTable(
+  'loyalty_transactions',
+  {
+    id: text('id').primaryKey(),
+    partyId: text('party_id').notNull().references(() => parties.id, { onDelete: 'cascade' }),
+    invoiceId: text('invoice_id').references(() => invoices.id),
+    type: text('type').notNull(), // 'EARN' | 'REDEEM' | 'BONUS' | 'ADJUSTMENT'
+    points: integer('points').notNull(),
+    balancePoints: integer('balance_points').notNull(),
+    notes: text('notes'),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    partyIdx: index('loyalty_tx_party_idx').on(table.partyId),
+  }),
+);
+
+// 66. Gift Cards / Vouchers
+export const giftCards = sqliteTable(
+  'gift_cards',
+  {
+    id: text('id').primaryKey(),
+    code: text('code').notNull().unique(), // e.g. GC-8839-1122
+    initialBalancePaise: integer('initial_balance_paise').notNull(),
+    currentBalancePaise: integer('current_balance_paise').notNull(),
+    partyId: text('party_id').references(() => parties.id),
+    expiryDate: text('expiry_date'),
+    status: text('status').notNull().default('ACTIVE'), // 'ACTIVE' | 'REDEEMED' | 'EXPIRED'
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    codeIdx: uniqueIndex('gift_cards_code_idx').on(table.code),
+  }),
+);
+
+// 67. Marketing Campaigns (WhatsApp / SMS / Email batches)
+export const campaigns = sqliteTable('campaigns', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  channel: text('channel').notNull().default('WHATSAPP'), // 'WHATSAPP' | 'SMS' | 'EMAIL'
+  templateId: text('template_id'),
+  messageContent: text('message_content').notNull(),
+  segmentCriteria: text('segment_criteria'), // JSON
+  status: text('status').notNull().default('DRAFT'), // 'DRAFT' | 'SCHEDULED' | 'PROCESSING' | 'COMPLETED' | 'CANCELLED'
+  scheduledAt: text('scheduled_at'),
+  totalRecipients: integer('total_recipients').notNull().default(0),
+  sentCount: integer('sent_count').notNull().default(0),
+  deliveredCount: integer('delivered_count').notNull().default(0),
+  readCount: integer('read_count').notNull().default(0),
+  failedCount: integer('failed_count').notNull().default(0),
+  optOutCount: integer('opt_out_count').notNull().default(0),
+  createdAt: text('created_at').notNull(),
+});
+
+// 68. Campaign Messages (Per recipient tracking)
+export const campaignMessages = sqliteTable(
+  'campaign_messages',
+  {
+    id: text('id').primaryKey(),
+    campaignId: text('campaign_id').notNull().references(() => campaigns.id, { onDelete: 'cascade' }),
+    recipientPhone: text('recipient_phone').notNull(),
+    recipientEmail: text('recipient_email'),
+    recipientName: text('recipient_name').notNull(),
+    status: text('status').notNull().default('PENDING'), // 'PENDING' | 'SENT' | 'DELIVERED' | 'READ' | 'FAILED' | 'OPT_OUT'
+    externalMsgId: text('external_msg_id'),
+    error: text('error'),
+    sentAt: text('sent_at'),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    campaignIdx: index('campaign_messages_campaign_idx').on(table.campaignId),
+    phoneIdx: index('campaign_messages_phone_idx').on(table.recipientPhone),
+  }),
+);
+
+// 69. Customer Feedbacks (1 to 5 stars + Google Review redirect)
+export const customerFeedbacks = sqliteTable(
+  'customer_feedbacks',
+  {
+    id: text('id').primaryKey(),
+    partyId: text('party_id').references(() => parties.id),
+    invoiceId: text('invoice_id').references(() => invoices.id),
+    customerName: text('customer_name').notNull(),
+    customerPhone: text('customer_phone'),
+    rating: integer('rating').notNull(), // 1 to 5
+    comment: text('comment'),
+    googleReviewClicked: integer('google_review_clicked', { mode: 'boolean' }).notNull().default(false),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => ({
+    ratingIdx: index('customer_feedbacks_rating_idx').on(table.rating),
+  }),
+);
+
+
 
 
 

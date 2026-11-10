@@ -19,6 +19,7 @@ import { saasRoutes } from './routes/saas';
 import { adminRoutes } from './routes/admin';
 import { notificationRoutes } from './routes/notifications';
 import { einvoiceRouter } from './routes/einvoice';
+import { crmRouter } from './routes/crm';
 import type { Env } from './types';
 
 export { BusinessDO };
@@ -244,6 +245,11 @@ const einvoiceApp = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
 einvoiceApp.use('*', requireBusinessMembership);
 einvoiceApp.route('/', einvoiceRouter);
 app.route('/api/einvoice', einvoiceApp);
+
+const crmApp = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
+crmApp.use('*', requireBusinessMembership);
+crmApp.route('/', crmRouter);
+app.route('/api/crm', crmApp);
 
 // Public Invoice Share Link: connect.gexpro.com/i/:token
 app.get('/i/:token', async (c) => {

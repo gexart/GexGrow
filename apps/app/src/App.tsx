@@ -31,6 +31,7 @@ import { FinancialReportsPage } from './pages/reports/financial';
 import { Gstr1ReportPage } from './pages/reports/gstr1';
 import { SettingsPage } from './pages/settings';
 import { SubscriptionPage } from './pages/subscription';
+import { CrmPage } from './pages/crm';
 import { EmptyState } from '@gexpro/ui';
 
 function ModulePlaceholder({ title, description }: { title: string; description: string }) {
@@ -120,6 +121,13 @@ export function App() {
                       />
                     }
                   />
+                  <Route path="/crm" element={<CrmPage />} />
+                  <Route path="/crm/pipeline" element={<CrmPage defaultTab="PIPELINE" />} />
+                  <Route path="/crm/leads" element={<CrmPage defaultTab="LEADS" />} />
+                  <Route path="/crm/loyalty" element={<CrmPage defaultTab="LOYALTY" />} />
+                  <Route path="/crm/campaigns" element={<CrmPage defaultTab="CAMPAIGNS" />} />
+                  <Route path="/crm/feedback" element={<CrmPage defaultTab="FEEDBACK" />} />
+                  <Route path="/crm/*" element={<CrmPage />} />
                   <Route path="/accounting" element={<AccountingPage />} />
                   <Route path="/accounting/trial-balance" element={<AccountingPage defaultTab="TRIAL_BALANCE" />} />
                   <Route path="/accounting/chart-of-accounts" element={<AccountingPage defaultTab="CHART" />} />
