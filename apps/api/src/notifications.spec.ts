@@ -12,8 +12,8 @@ describe('Step 18 — PWA Manifest, Mobile Polish & In-App Notification Center (
       const raw = fs.readFileSync(manifestPath, 'utf-8');
       const manifest = JSON.parse(raw);
 
-      expect(manifest.name).toContain('GexPro');
-      expect(manifest.short_name).toBe('GexPro');
+      expect(manifest.name).toContain('GexGrow');
+      expect(manifest.short_name).toBe('GexGrow');
       expect(manifest.display).toBe('standalone');
       expect(manifest.theme_color).toBe('#111C2E');
       expect(manifest.background_color).toBe('#111C2E');

@@ -335,7 +335,7 @@ export function CreatePurchaseBillPage() {
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-muted-foreground uppercase">GexPro Bill Date</label>
+            <label className="text-xs font-semibold text-muted-foreground uppercase">GexGrow Bill Date</label>
             <Input
               type="date"
               value={billDate}

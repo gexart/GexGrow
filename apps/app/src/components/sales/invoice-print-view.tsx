@@ -25,12 +25,12 @@ export function InvoicePrintView({
   invoice,
   businessDetails = {
     name: 'Gexart Technologies Pvt Ltd',
-    tradeName: 'GexPro Cloud POS',
+    tradeName: 'GexGrow Cloud POS',
     gstin: '19AABCU9603R1ZK',
     stateCode: '19 (West Bengal)',
     address: 'Park Street, Kolkata, West Bengal - 700016',
     phone: '+91 98300 00000',
-    email: 'billing@gexpro.com',
+    email: 'billing@gexgrow.com',
   },
   bankDetails = {
     bankName: 'HDFC Bank Current Account',
@@ -152,7 +152,7 @@ export function InvoicePrintView({
 
         <div className="text-center pt-2 text-[9px] text-gray-700">
           Thank you for your business!
-          <div className="text-[8px] text-gray-500 mt-0.5">Powered by GexPro Cloud POS</div>
+          <div className="text-[8px] text-gray-500 mt-0.5">Powered by GexGrow</div>
         </div>
       </div>
     );

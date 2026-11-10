@@ -160,7 +160,7 @@ describe('Step 4: Authentication & Authorisation (AGENTS.md §4)', () => {
                     role_key: 'owner',
                     business_id: 'biz_gexpro',
                     legal_name: 'Gexart Ventures',
-                    trade_name: 'GexPro',
+                    trade_name: 'GexGrow',
                     gstin: '19AABCU9603R1ZM',
                     state_code: '19',
                     business_status: 'ACTIVE',
@@ -367,7 +367,7 @@ describe('Step 4: Authentication & Authorisation (AGENTS.md §4)', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        target: 'rate-limit-test@gexpro.com',
+        target: 'rate-limit-test@gexgrow.com',
         channel: 'EMAIL',
       }),
     }, mockEnv);

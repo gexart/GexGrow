@@ -13,3 +13,4 @@ export * from './components/status-pill';
 export * from './components/sticky-totals-bar';
 export * from './components/tabs-with-counts';
 export * from './utils';
+export * from './components/logo';

@@ -1,5 +1,5 @@
 /**
- * WebCrypto Cryptographic Helpers for GexPro
+ * WebCrypto Cryptographic Helpers for GexGrow
  * Conforming strictly to AGENTS.md §4:
  * - PBKDF2-SHA256, 210,000 iterations, random 16-byte salt (Workers-compatible WebCrypto).
  * - SHA-256 + server pepper for OTPs.

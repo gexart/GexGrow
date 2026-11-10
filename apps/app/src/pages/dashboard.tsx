@@ -102,7 +102,7 @@ export const DashboardPage: React.FC = () => {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
             <div>
               <div className="flex items-center space-x-2">
-                <span className="text-base font-bold text-foreground">Getting started with GexPro</span>
+                <span className="text-base font-bold text-foreground">Getting started with GexGrow</span>
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary/10 text-primary">
                   {completedCount} of {checklistTasks.length} completed
                 </span>

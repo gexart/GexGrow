@@ -25,3 +25,12 @@ This document records all architectural choices, assumptions, and trade-offs mad
 - **Reference Code & Clean-Room Architecture**:
   - Reference materials in `docs/reference/` and patterns from `D:\SOFTWARE DEVELOPMENT\RESTURANT POS` (as well as Petpooja / Swipe / Vyapar benchmarks) are used strictly as conceptual patterns.
   - All GexPro code is written custom to adhere strictly to GexPro's Cloudflare Durable Object architecture, design system, Indian GST rules, and decimal math requirements.
+
+## 2026-11-11 — GexGrow rebrand (CLAUDE_CODE_TASK §1)
+- User-visible product name is **GexGrow**; domains are built only from `APP_BASE_DOMAIN` (default `gexgrow.com`) via
+  `packages/shared/src/constants/brand.ts` (`brandUrl`, `brandEmail`, `isBrandOrigin`). Workers read `APP_BASE_DOMAIN`/`PRODUCT_NAME`
+  vars; the app reads `VITE_APP_BASE_DOMAIN`; the website reads `PUBLIC_APP_BASE_DOMAIN` (+ `PUBLIC_CONNECT_URL`/`PUBLIC_API_URL` for local dev).
+- Internal identifiers are **not** renamed (npm scope `@gexpro/*`, D1 name `gexpro_control`, R2 bucket names, `X-Requested-With: gexpro`,
+  `gexpro://` deep-link scheme, storage keys). They are invisible to users and renaming them would break deployed resources.
+- Logo set lives in `packages/ui/assets/logo/` (generated: G icon traced from the reference PNG as clean vector paths; wordmark is
+  Poppins Bold converted to outlines so the SVG needs no font). Copied to every app's `public/logo/`; `<Logo>` in `@gexpro/ui` renders it.

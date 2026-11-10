@@ -396,7 +396,7 @@ accountingRoutes.post('/gst/gstr-2b/reconcile', async (c) => {
 // Tally XML Export
 accountingRoutes.get('/tally-xml', async (c) => {
   const stub = getStub(c);
-  const companyName = c.req.query('companyName') || 'GexPro Merchant';
+  const companyName = c.req.query('companyName') || 'GexGrow Merchant';
   const startDate = c.req.query('startDate');
   const endDate = c.req.query('endDate');
   const xml = await (stub as any).exportTallyXml(companyName, startDate, endDate);

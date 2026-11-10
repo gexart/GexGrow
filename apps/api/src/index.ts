@@ -31,6 +31,7 @@ import { platformRouter } from './routes/platform';
 import { adminGrowthRouter } from './routes/admin-growth';
 import { scaleHardeningRouter } from './routes/scale-hardening';
 import type { Env } from './types';
+import { isBrandOrigin, resolveBrand } from '@gexpro/shared';
 
 export { BusinessDO };
 
@@ -40,13 +41,12 @@ const app = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
 app.use(
   '*',
   cors({
-    origin: (origin) => {
+    origin: (origin, c) => {
       // Allow localhost ports during development
       if (!origin) return '*';
       if (
-        origin.includes('localhost') ||
-        origin.endsWith('.gexpro.com') ||
-        origin === 'https://gexpro.com'
+        /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) ||
+        isBrandOrigin(origin, resolveBrand({ baseDomain: c.env?.APP_BASE_DOMAIN }).baseDomain)
       ) {
         return origin;
       }
@@ -281,7 +281,7 @@ app.route('/api/platform', platformRouter);
 app.route('/api/admin/growth', adminGrowthRouter);
 app.route('/api/hardening', scaleHardeningRouter);
 
-// Public Invoice Share Link: connect.gexpro.com/i/:token
+// Public Invoice Share Link: connect.gexgrow.com/i/:token
 app.get('/i/:token', async (c) => {
   const token = c.req.param('token');
   const businessId = c.req.header('X-Business-Id') || 'biz_default';

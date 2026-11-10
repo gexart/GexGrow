@@ -109,7 +109,7 @@ export interface ModuleDefinition {
 export const MODULE_CATALOG: ModuleDefinition[] = [
   {
     code: 'core_billing',
-    name: 'GexPro Billing & Invoicing',
+    name: 'GexGrow Billing & Invoicing',
     description: 'GST-compliant A4/A5 billing, proformas, quotations, credit notes & WhatsApp sharing',
     priceMonthlyPaise: 49900, // ₹499.00
     priceYearlyPaise: 499000, // ₹4,990.00

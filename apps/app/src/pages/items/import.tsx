@@ -274,7 +274,7 @@ export function ItemsImportPage() {
             <div>
               <h2 className="text-base font-bold text-foreground">Step 2: Map Columns</h2>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Match your spreadsheet columns with GexPro fields. We auto-detected matches below.
+                Match your spreadsheet columns with GexGrow fields. We auto-detected matches below.
               </p>
             </div>
             <div className="flex items-center space-x-2">

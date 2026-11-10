@@ -2,17 +2,17 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.gexpro.app',
-  appName: 'GexPro',
+  appName: 'GexGrow',
   webDir: '../app/dist',
   server: {
     androidScheme: 'https',
-    hostname: 'connect.gexpro.com',
+    hostname: 'connect.gexgrow.com',
   },
   plugins: {
     SplashScreen: {
       launchShowDuration: 2000,
       launchAutoHide: true,
-      backgroundColor: '#111C2E', // GexPro Midnight
+      backgroundColor: '#111C2E', // GexGrow Midnight
       androidSplashResourceName: 'splash',
       androidScaleType: 'CENTER_CROP',
       showSpinner: false,

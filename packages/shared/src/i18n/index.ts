@@ -1,5 +1,5 @@
 /**
- * GexPro Multi-Language (i18n) Catalog
+ * GexGrow Multi-Language (i18n) Catalog
  * Supports English (en), Hindi (hi), and Bengali (bn)
  */
 
@@ -49,7 +49,7 @@ export const translations: Record<SupportedLanguage, TranslationDictionary> = {
     print: 'Print Receipt',
     search: 'Search...',
     createNew: '+ Create New',
-    askAi: 'Ask GexPro AI',
+    askAi: 'Ask GexGrow AI',
   },
   hi: {
     dashboard: 'डैशबोर्ड',

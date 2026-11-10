@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import * as React from 'react';
 import { Button, Input, PanelCard } from '@gexpro/ui';
+import { brandUrl } from '../lib/brand';
 
 interface DeviceSession {
   id: string;
@@ -42,7 +43,7 @@ export const ProfilePage: React.FC = () => {
     },
     {
       id: 'sess-2',
-      deviceName: 'GexPro Mobile App (Android 14)',
+      deviceName: 'GexGrow Mobile App (Android 14)',
       ip: '49.36.12.89 (Kolkata, WB)',
       lastUsedAt: '2 hours ago',
       isCurrent: false,
@@ -188,7 +189,7 @@ export const ProfilePage: React.FC = () => {
       {/* Active Device Sessions */}
       <PanelCard
         title="Active Devices & Sessions"
-        subtitle="Manage devices currently logged into your GexPro account"
+        subtitle="Manage devices currently logged into your GexGrow account"
         icon={<Laptop className="h-4 w-4 text-flux-orange" />}
       >
         <div className="divide-y divide-border -mx-5 -mb-5">
@@ -252,13 +253,13 @@ export const ProfilePage: React.FC = () => {
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
             <div className="flex-1 bg-muted/60 px-4 py-2.5 rounded-lg border border-border flex items-center justify-between">
               <span className="font-mono text-xs sm:text-sm font-bold text-foreground">
-                https://gexpro.com/signup?ref=SAKCHHAM500
+                {brandUrl('www', '/signup')}
               </span>
             </div>
             <Button
               variant="outline"
               onClick={() => {
-                navigator.clipboard.writeText('https://gexpro.com/signup?ref=SAKCHHAM500');
+                navigator.clipboard.writeText(brandUrl('www', '/signup'));
                 alert('Referral link copied to clipboard!');
               }}
               className="gap-2 shrink-0"
@@ -276,7 +277,7 @@ export const ProfilePage: React.FC = () => {
       {/* Danger Zone: Account Deletion (Apple App Store Guideline 5.1.1(v)) */}
       <PanelCard
         title="Danger Zone & Account Deletion"
-        subtitle="Permanently delete your account and personal data across GexPro services."
+        subtitle="Permanently delete your account and personal data across GexGrow services."
         action={
           <div className="flex items-center gap-1 text-xs text-rose-600 font-medium">
             <Trash2 className="h-3.5 w-3.5" />

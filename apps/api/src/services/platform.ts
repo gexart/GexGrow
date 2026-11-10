@@ -1,4 +1,5 @@
 import { newId, hashToken } from '@gexpro/shared';
+import { brandUrl } from '@gexpro/shared';
 
 // ==========================================
 // 1. APPROVALS ENGINE (11.1)
@@ -228,11 +229,11 @@ export class PublicApiService {
     return {
       openapi: '3.0.3',
       info: {
-        title: 'GexPro Public REST API',
+        title: 'GexGrow Public REST API',
         version: '2.0.0',
         description: 'Comprehensive REST API for Indian SME Commerce, Invoicing, Inventory, and Accounting.',
       },
-      servers: [{ url: 'https://api.gexpro.com/api/v1' }],
+      servers: [{ url: brandUrl('api', '/api/v1') }],
       paths: {
         '/invoices': {
           get: { summary: 'List Sales Invoices', responses: { '200': { description: 'Success' } } },
@@ -247,10 +248,10 @@ export class PublicApiService {
 }
 
 // ==========================================
-// 4. "ASK GEXPRO" AI ASSISTANT (11.5)
+// 4. "ASK GEXGROW" AI ASSISTANT (11.5)
 // ==========================================
 
-export class AskGexProAiService {
+export class AskGexGrowAiService {
   constructor(private sql: any) { }
 
   async askQuestion(question: string, userId = 'user_owner'): Promise<{

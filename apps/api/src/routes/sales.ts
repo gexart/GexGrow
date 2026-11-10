@@ -205,7 +205,7 @@ salesRoutes.post('/invoices/:id/cancel', async (c) => {
   }
 });
 
-// 7. PUBLIC SHARE LINK RESOLVER: connect.gexpro.com/i/:token
+// 7. PUBLIC SHARE LINK RESOLVER: connect.gexgrow.com/i/:token
 salesRoutes.get('/public/:token', async (c) => {
   const stub =
     c.get('businessStub') ||

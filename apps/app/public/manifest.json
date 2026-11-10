@@ -1,6 +1,6 @@
 {
-  "name": "GexPro — Indian Business Operating System",
-  "short_name": "GexPro",
+  "name": "GexGrow — Indian Business Operating System",
+  "short_name": "GexGrow",
   "description": "GST Billing, Retail POS, Restaurant, Inventory & Accounting for Indian Businesses",
   "start_url": "/",
   "display": "standalone",
@@ -19,7 +19,7 @@
     },
     {
       "src": "/icon-maskable.png",
-      "sizes": "192x192",
+      "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     }

@@ -575,7 +575,7 @@ export function OnlineOrdersPage({ defaultTab = 'LIVE_FEED' }: OnlineOrdersPageP
         <div className="max-w-xl rounded-xl border border-border bg-card p-6 space-y-4">
           <h3 className="font-semibold text-foreground">UrbanPiper Aggregator Credentials</h3>
           <p className="text-xs text-muted-foreground">
-            Connects your GexPro POS to Swiggy and Zomato via UrbanPiper Atlas API.
+            Connects your GexGrow POS to Swiggy and Zomato via UrbanPiper Atlas API.
           </p>
 
           <div className="space-y-3 pt-2 text-sm">

@@ -116,7 +116,7 @@ export function CustomerDisplayPage() {
                   {cart.totalPaise > 0 ? (
                     <img
                       src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
-                        cart.upiQrPayload || `upi://pay?pa=gexpro@icici&pn=GexPro&am=${(cart.totalPaise / 100).toFixed(2)}&cu=INR`
+                        cart.upiQrPayload || `upi://pay?pa=gexpro@icici&pn=GexGrow&am=${(cart.totalPaise / 100).toFixed(2)}&cu=INR`
                       )}`}
                       alt="UPI QR Code"
                       className="h-full w-full object-contain"

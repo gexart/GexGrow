@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Button, Input, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, StatusPill } from '@gexpro/ui';
+import { Button, Logo, Input, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, StatusPill } from '@gexpro/ui';
 import {
   Barcode,
   ShoppingCart,
@@ -337,10 +337,8 @@ export function PosRegisterPage() {
       <header className="flex h-16 items-center justify-between border-b border-border bg-card px-4 shrink-0">
         <div className="flex items-center gap-3">
           <Link to="/" className="flex items-center gap-2 font-bold text-lg text-foreground hover:opacity-80">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground font-black">
-              G
-            </span>
-            <span>GexPro POS</span>
+            <Logo variant="icon" height={32} />
+            <span>POS</span>
           </Link>
           <span className="rounded bg-muted px-2 py-0.5 text-xs font-mono font-medium text-muted-foreground">
             REG-01 • MAIN BRANCH
@@ -711,7 +709,7 @@ export function PosRegisterPage() {
 
           {lastReceipt && (
             <div className="rounded-lg border border-dashed border-border p-4 font-mono text-xs bg-muted/10 space-y-2">
-              <div className="text-center font-bold text-sm">GEXPRO MART</div>
+              <div className="text-center font-bold text-sm">GEXGROW MART</div>
               <div className="text-center text-[10px] text-muted-foreground">
                 Park Street, Kolkata - 700016
                 <br />
@@ -745,7 +743,7 @@ export function PosRegisterPage() {
               <div className="border-t border-dashed border-border pt-2 text-center text-[10px] text-muted-foreground">
                 Thank you for shopping with us!
                 <br />
-                Powered by GexPro
+                Powered by GexGrow
               </div>
             </div>
           )}

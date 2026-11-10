@@ -34,7 +34,7 @@ export function AdminGrowthPage() {
   ];
 
   const featureFlags = [
-    { key: 'ai_assistant', name: 'Ask GexPro AI Assistant', rollout: 100, status: 'Active', target: 'All plans' },
+    { key: 'ai_assistant', name: 'Ask GexGrow AI Assistant', rollout: 100, status: 'Active', target: 'All plans' },
     { key: 'swiggy_zomato_auto_accept', name: 'Direct Aggregator Auto-KOT', rollout: 50, status: 'Beta', target: 'Restaurant PRO' },
     { key: 'gstr2b_auto_recon', name: 'Automated GSTR-2B OCR Parser', rollout: 100, status: 'Active', target: 'Accounting PRO' },
     { key: 'offline_sync_v2', name: 'IndexedDB Indexed Sync Engine', rollout: 100, status: 'Active', target: 'POS' },

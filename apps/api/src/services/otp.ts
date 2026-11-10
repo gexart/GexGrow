@@ -1,4 +1,5 @@
 import type { Env } from '../types';
+import { brandEmail, resolveBrand } from '@gexpro/shared';
 
 export interface OtpSender {
   sendOtp(target: string, code: string, purpose: string): Promise<{ success: boolean; messageId?: string }>;
@@ -55,12 +56,12 @@ export class ResendEmailSender implements OtpSender {
           Authorization: `Bearer ${this.env.RESEND_API_KEY}`,
         },
         body: JSON.stringify({
-          from: 'GexPro Verification <auth@gexpro.com>',
+          from: `${resolveBrand({ productName: this.env.PRODUCT_NAME }).productName} Verification <${brandEmail('auth', resolveBrand({ baseDomain: this.env.APP_BASE_DOMAIN }).baseDomain)}>`,
           to: target,
-          subject: `Your GexPro ${purpose} verification code is ${code}`,
+          subject: `Your ${resolveBrand({ productName: this.env.PRODUCT_NAME }).productName} ${purpose} verification code is ${code}`,
           html: `
             <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; padding: 24px;">
-              <h2>GexPro Verification Code</h2>
+              <h2>GexGrow Verification Code</h2>
               <p>Your one-time verification code for ${purpose} is:</p>
               <div style="font-size: 32px; font-weight: bold; letter-spacing: 6px; padding: 16px 0; color: #FF7A1A;">
                 ${code}

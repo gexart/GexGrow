@@ -550,7 +550,7 @@ export class PosService {
     // Generate compact 80mm thermal receipt plain text
     const receipt80mm = [
       '================================',
-      '          GEXPRO MART           ',
+      '          GEXGROW MART           ',
       '   Park Street, Kolkata - 700016',
       '       GSTIN: 19AABCU9603R1ZK   ',
       '--------------------------------',

@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>GexPro</string>
+	<string>GexGrow</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -25,13 +25,13 @@
 
 	<!-- Hardware Usage Descriptions (Mandatory Apple App Store requirements) -->
 	<key>NSCameraUsageDescription</key>
-	<string>GexPro uses the camera to scan product barcodes for instant billing and inventory management.</string>
+	<string>GexGrow uses the camera to scan product barcodes for instant billing and inventory management.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>GexPro connects via Bluetooth to thermal ESC/POS receipt printers for printing invoices and KOTs.</string>
+	<string>GexGrow connects via Bluetooth to thermal ESC/POS receipt printers for printing invoices and KOTs.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
-	<string>GexPro connects to wireless thermal printers to print billing receipts.</string>
+	<string>GexGrow connects to wireless thermal printers to print billing receipts.</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>GexPro uses Face ID to allow you to unlock your business account securely without typing passwords.</string>
+	<string>GexGrow uses Face ID to allow you to unlock your business account securely without typing passwords.</string>
 
 	<!-- Deep Linking: gexpro:// -->
 	<key>CFBundleURLTypes</key>

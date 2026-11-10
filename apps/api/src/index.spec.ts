@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import worker from './index';
 
-describe('GexPro API Worker Health', () => {
+describe('GexGrow API Worker Health', () => {
   it('GET /api/health returns ok status with all binding checks', async () => {
     const mockEnv: any = {
       DB: {

@@ -2,7 +2,7 @@ import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqli
 
 /**
  * -----------------------------------------------------------------------------
- * GexPro Control Database (Cloudflare D1) — Schema
+ * GexGrow Control Database (Cloudflare D1) — Schema
  * Global multi-tenant control plane: users, sessions, businesses directory,
  * memberships, subscriptions, modules, coupons, and global admin audit logs.
  * -----------------------------------------------------------------------------

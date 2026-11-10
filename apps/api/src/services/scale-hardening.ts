@@ -1,3 +1,4 @@
+import { brandUrl } from '@gexpro/shared';
 export interface StorageStatus {
   businessId: string;
   sizeBytes: number;
@@ -109,7 +110,7 @@ export class HeavyReportJobManager {
     reportType: 'FULL_YEAR_GSTR1' | 'GENERAL_LEDGER_100K' | 'STOCK_AGEING_ALL_BRANCHES',
   ): Promise<HeavyReportResult> {
     const jobId = `job_${crypto.randomUUID().slice(0, 10)}`;
-    const r2DownloadUrl = `https://r2.gexpro.com/reports/${businessId}/${reportType}_${jobId}.xlsx`;
+    const r2DownloadUrl = `${brandUrl('files', '/reports')}/${businessId}/${reportType}_${jobId}.xlsx`;
 
     return {
       jobId,

@@ -109,7 +109,7 @@ export class EInvoiceService {
       },
       sellerDtls: {
         gstin: String(branch.gstin || '19AAACG1234A1Z5'),
-        lglNm: String(branch.name || 'GexPro Merchant'),
+        lglNm: String(branch.name || 'GexGrow Merchant'),
         addr1: String(branch.address || 'Kolkata Central'),
         loc: String(branch.city || 'Kolkata'),
         pin: branch.pincode ? Number(branch.pincode) : 700001,
@@ -259,7 +259,7 @@ export class EInvoiceService {
       docNo: String(inv.invoice_no || inv.invoiceNo),
       docDate: this.formatDateToGstn(String(inv.date)),
       fromGstin,
-      fromTrdName: String(branch.name || 'GexPro Merchant'),
+      fromTrdName: String(branch.name || 'GexGrow Merchant'),
       fromAddr1: String(branch.address || 'Branch Address'),
       fromPlace: String(branch.city || 'Kolkata'),
       fromPincode: branch.pincode ? Number(branch.pincode) : 700001,

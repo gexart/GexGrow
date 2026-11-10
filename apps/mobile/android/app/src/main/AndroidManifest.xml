@@ -54,18 +54,18 @@
                 <data android:scheme="gexpro" />
             </intent-filter>
 
-            <!-- Universal Links / App Links: https://connect.gexpro.com/* -->
+            <!-- Universal Links / App Links: https://connect.gexgrow.com/* -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:scheme="https"
-                    android:host="connect.gexpro.com"
+                    android:host="connect.gexgrow.com"
                     android:pathPrefix="/i" />
                 <data
                     android:scheme="https"
-                    android:host="connect.gexpro.com"
+                    android:host="connect.gexgrow.com"
                     android:pathPrefix="/sales" />
             </intent-filter>
 

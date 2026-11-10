@@ -1,9 +1,10 @@
 ---
+import { connectUrl } from '../lib/brand';
 import MarketingLayout from '../layouts/MarketingLayout.astro';
 import { PricingCalculator } from '../components/PricingCalculator';
 ---
 
-<MarketingLayout title="GexPro — Run your entire business from one place. Bill. Stock. Serve. Grow.">
+<MarketingLayout title="GexGrow — Run your entire business from one place. Bill. Stock. Serve. Grow.">
   <!-- Hero Section -->
   <section class="relative pt-16 pb-24 px-6 overflow-hidden">
     <div class="max-w-5xl mx-auto text-center">
@@ -26,7 +27,7 @@ import { PricingCalculator } from '../components/PricingCalculator';
 
       <div class="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
         <a
-          href="https://connect.gexpro.com/signup"
+          href={connectUrl('/signup')}
           class="w-full sm:w-auto px-8 py-4 bg-flux-orange hover:bg-orange-600 text-white font-bold rounded-xl shadow-lg transition text-base"
         >
           Start 14-Day Free Trial
@@ -149,15 +150,15 @@ import { PricingCalculator } from '../components/PricingCalculator';
     </div>
   </section>
 
-  <!-- Comparison Section: GexPro vs Disconnected Apps -->
+  <!-- Comparison Section: GexGrow vs Disconnected Apps -->
   <section class="py-20 bg-midnight text-white px-6">
     <div class="max-w-5xl mx-auto space-y-12">
       <div class="text-center max-w-2xl mx-auto">
         <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight">
-          Why switch to GexPro?
+          Why switch to GexGrow?
         </h2>
         <p class="text-sm text-slate-300 mt-2">
-          Compare running your business on GexPro versus stitching together 5-6 separate apps.
+          Compare running your business on GexGrow versus stitching together 5-6 separate apps.
         </p>
       </div>
 
@@ -166,7 +167,7 @@ import { PricingCalculator } from '../components/PricingCalculator';
           <thead class="bg-white/10 uppercase text-slate-300 text-xs border-b border-white/10">
             <tr>
               <th class="p-4 sm:p-5 font-bold">Feature</th>
-              <th class="p-4 sm:p-5 font-bold text-flux-orange">GexPro All-in-One</th>
+              <th class="p-4 sm:p-5 font-bold text-flux-orange">GexGrow All-in-One</th>
               <th class="p-4 sm:p-5 font-bold text-slate-400">Multiple Separate Apps</th>
             </tr>
           </thead>
@@ -227,7 +228,7 @@ import { PricingCalculator } from '../components/PricingCalculator';
           Frequently Asked Questions
         </h2>
         <p class="text-sm text-slate-600 mt-1">
-          Everything you need to know about GexPro and billing in India.
+          Everything you need to know about GexGrow and billing in India.
         </p>
       </div>
 
@@ -247,9 +248,9 @@ import { PricingCalculator } from '../components/PricingCalculator';
         </div>
 
         <div class="p-6 rounded-xl border border-mist bg-paper space-y-2">
-          <h3 class="font-bold text-base text-midnight">Can I use thermal printers with GexPro?</h3>
+          <h3 class="font-bold text-base text-midnight">Can I use thermal printers with GexGrow?</h3>
           <p class="text-xs text-slate-600 leading-relaxed">
-            Yes, GexPro natively supports 2-inch (58mm) and 3-inch (80mm) thermal printers for receipts and KOTs, as well as standard A4 and A5 laser/inkjet printers.
+            Yes, GexGrow natively supports 2-inch (58mm) and 3-inch (80mm) thermal printers for receipts and KOTs, as well as standard A4 and A5 laser/inkjet printers.
           </p>
         </div>
 

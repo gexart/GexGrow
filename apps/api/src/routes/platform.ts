@@ -6,7 +6,7 @@ import {
   ApprovalsService,
   CustomFieldsService,
   PublicApiService,
-  AskGexProAiService,
+  AskGexGrowAiService,
   MigrationService,
 } from '../services/platform';
 
@@ -122,7 +122,7 @@ platformRouter.get('/docs/openapi.json', (c) => {
   return c.json(svc.getOpenApiSpec());
 });
 
-// 4. "Ask GexPro" AI Assistant (11.5)
+// 4. "Ask GexGrow" AI Assistant (11.5)
 platformRouter.post('/ai/ask', async (c) => {
   const schema = z.object({
     question: z.string().min(2),
@@ -131,7 +131,7 @@ platformRouter.post('/ai/ask', async (c) => {
   const parsed = schema.safeParse(await c.req.json().catch(() => ({})));
   if (!parsed.success) return c.json({ error: 'Question is required', issues: parsed.error.issues }, 400);
 
-  const svc = new AskGexProAiService(c.get('sql' as any) || (c.env as any)?.sql);
+  const svc = new AskGexGrowAiService(c.get('sql' as any) || (c.env as any)?.sql);
   const result = await svc.askQuestion(parsed.data.question, parsed.data.userId);
   return c.json({ ok: true, data: result });
 });
@@ -154,7 +154,7 @@ platformRouter.post('/migrate/preview', async (c) => {
     data: {
       source,
       summary,
-      message: 'Migration data validated and ready for one-click import into GexPro masters and books.',
+      message: 'Migration data validated and ready for one-click import into GexGrow masters and books.',
     },
   });
 });

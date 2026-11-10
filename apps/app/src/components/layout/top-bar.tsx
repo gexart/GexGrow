@@ -28,7 +28,7 @@ import * as React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { NotificationPopover } from './notification-popover';
 import { syncEngine, type SyncEngineStatus } from '../../offline/sync-engine';
-import { AskGexProDrawer } from '../ai/ask-gexpro';
+import { AskGexGrowDrawer } from '../ai/ask-gexpro';
 import {
   Button,
   DropdownMenu,
@@ -40,6 +40,7 @@ import {
   DropdownMenuTrigger,
 } from '@gexpro/ui';
 import { useTheme } from '../../context/theme-context';
+import { brandUrl } from '../../lib/brand';
 
 export interface TopBarProps {
   onToggleSidebar?: () => void;
@@ -136,7 +137,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           </span>
         </button>
 
-        {/* Ask GexPro AI Assistant (Step 2.11) */}
+        {/* Ask GexGrow AI Assistant (Step 2.11) */}
         <button
           type="button"
           onClick={() => setIsAiDrawerOpen(true)}
@@ -346,7 +347,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               <span>Keyboard Shortcuts</span>
             </DropdownMenuItem>
             <DropdownMenuItem
-              onClick={() => window.open('https://gexpro.com/help', '_blank')}
+              onClick={() => window.open(brandUrl('www', '/help'), '_blank', 'noopener')}
               className="cursor-pointer gap-2 text-xs py-2"
             >
               <HelpCircle className="h-3.5 w-3.5 text-muted-foreground" />
@@ -364,8 +365,8 @@ export const TopBar: React.FC<TopBarProps> = ({
         </DropdownMenu>
       </div>
 
-      {/* Ask GexPro AI Drawer */}
-      <AskGexProDrawer
+      {/* Ask GexGrow AI Drawer */}
+      <AskGexGrowDrawer
         isOpen={isAiDrawerOpen}
         onClose={() => setIsAiDrawerOpen(false)}
       />

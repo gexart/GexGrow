@@ -2,7 +2,7 @@ import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqli
 
 /**
  * -----------------------------------------------------------------------------
- * GexPro Business Database (Cloudflare Durable Object SQLite) — Schema
+ * GexGrow Business Database (Cloudflare Durable Object SQLite) — Schema
  * Dedicated tenant SQLite database per business. Full ACID transactions via
  * ctx.storage.transactionSync(). Zero businessId foreign keys needed.
  * Money: INTEGER paise | Quantity: INTEGER thousandths | Rates: INTEGER basis points
@@ -837,7 +837,7 @@ export const attachments = sqliteTable(
   }),
 );
 
-// 41. Public Share Tokens (e.g. connect.gexpro.com/i/{randomToken})
+// 41. Public Share Tokens (e.g. connect.gexgrow.com/i/{randomToken})
 export const invoiceShareTokens = sqliteTable(
   'invoice_share_tokens',
   {
@@ -1978,7 +1978,7 @@ export const outgoingWebhooks = sqliteTable('outgoing_webhooks', {
   updatedAt: text('updated_at').notNull(),
 });
 
-// 101. AI Conversations ("Ask GexPro") (11.5)
+// 101. AI Conversations ("Ask GexGrow") (11.5)
 export const aiConversations = sqliteTable('ai_conversations', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull(),

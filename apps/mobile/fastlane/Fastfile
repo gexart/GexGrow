@@ -1,4 +1,4 @@
-# GexPro Mobile Release Fastfile
+# GexGrow Mobile Release Fastfile
 # Automates iOS TestFlight & Android Play Store deployment via Fastlane
 
 default_platform(:android)

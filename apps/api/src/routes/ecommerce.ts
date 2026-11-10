@@ -204,7 +204,7 @@ ecommerceRouter.post('/abandoned-cart/remind', async (c) => {
 });
 
 // ==========================================
-// 5. SERVER-RENDERED STOREFRONT (7.1: shop.gexpro.com/{slug})
+// 5. SERVER-RENDERED STOREFRONT (7.1: shop.gexgrow.com/{slug})
 // ==========================================
 
 ecommerceRouter.get('/storefront/:slug', async (c) => {
@@ -279,7 +279,7 @@ ecommerceRouter.get('/storefront/:slug', async (c) => {
   </main>
 
   <footer class="border-t border-slate-200 bg-white p-6 mt-12 text-center text-xs text-slate-500">
-    <p>Powered by <strong>GexPro Commerce</strong> · Kolkata, India</p>
+    <p>Powered by <strong>GexGrow</strong> · Kolkata, India</p>
   </footer>
 </body>
 </html>`;

@@ -7,7 +7,7 @@ import {
 
 describe('Mobile Client Bridges & Utilities (Phase 2 Step 9)', () => {
   it('9.2: builds valid raw ESC/POS binary sequences for thermal receipt printer and cash drawer kick', () => {
-    const sampleText = 'GEXPRO TEST RECEIPT\nTotal: Rs 450.00\n';
+    const sampleText = 'GEXGROW TEST RECEIPT\nTotal: Rs 450.00\n';
     const bytes = BluetoothPrinterBridge.buildEscPosCommands(sampleText, {
       width: '80mm',
       cut: true,
@@ -42,7 +42,7 @@ describe('Mobile Client Bridges & Utilities (Phase 2 Step 9)', () => {
     expect(link1?.route).toBe('/sales/invoices/inv_123');
     expect(link1?.params.action).toBe('print');
 
-    const link2 = DeepLinkHandler.parseUrl('https://connect.gexpro.com/restaurant/tables');
+    const link2 = DeepLinkHandler.parseUrl('https://connect.gexgrow.com/restaurant/tables');
     expect(link2).not.toBeNull();
     expect(link2?.route).toBe('/restaurant/tables');
   });

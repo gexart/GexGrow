@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { connectUrl } from '../lib/brand';
 
 interface ModuleItem {
   id: string;
@@ -13,7 +14,7 @@ interface ModuleItem {
 const MODULES: ModuleItem[] = [
   {
     id: 'billing',
-    name: 'GexPro Core Invoicing & Billing',
+    name: 'GexGrow Core Invoicing & Billing',
     desc: 'GST compliant A4/A5 billing, proformas, quotations, credit notes & WhatsApp delivery',
     monthly: 499,
     yearly: 4990,
@@ -95,7 +96,7 @@ export function PricingCalculator() {
   const totalTax = cgst + sgst + igst;
   const grandTotal = subtotal + totalTax;
 
-  const signupUrl = `https://connect.gexpro.com/signup?modules=${selected.join(',')}&interval=${interval}`;
+  const signupUrl = connectUrl(`/signup?modules=${selected.join(',')}&interval=${interval}`);
 
   return (
     <div className="bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">

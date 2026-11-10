@@ -417,7 +417,7 @@ export function OnboardingWizardPage() {
             G
           </div>
           <span className="text-xl font-bold tracking-tight text-[#111C2E] dark:text-white">
-            GexPro
+            GexGrow
           </span>
           <span className="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-muted text-muted-foreground ml-2">
             Setup Wizard
@@ -968,7 +968,7 @@ export function OnboardingWizardPage() {
 
       {/* Footer */}
       <footer className="h-12 border-t border-border bg-card px-6 flex items-center justify-between text-xs text-muted-foreground">
-        <span>GexPro Indian SME Business Suite</span>
+        <span>GexGrow Indian SME Business Suite</span>
         <span>Hosted 100% on Cloudflare</span>
       </footer>
     </div>

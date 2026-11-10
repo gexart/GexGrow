@@ -21,6 +21,7 @@ import {
   DialogTitle,
 } from '@gexpro/ui';
 import { formatIndianCurrency } from '@gexpro/shared';
+import { brandUrl } from '../../lib/brand';
 
 export interface EcommercePageProps {
   defaultTab?: 'ORDERS' | 'CATALOG' | 'SETTINGS' | 'COUPONS' | 'ABANDONED_CARTS';
@@ -172,7 +173,7 @@ export function EcommercePage({ defaultTab = 'ORDERS' }: EcommercePageProps) {
             <h1 className="text-2xl font-bold tracking-tight text-foreground">
               E-Commerce Storefront
             </h1>
-            <StatusPill variant="info" label="shop.gexpro.com" />
+            <StatusPill variant="info" label={brandUrl('shop').replace('https://', '')} />
           </div>
           <p className="text-sm text-muted-foreground mt-1">
             Publish your item catalog online, accept Razorpay & COD orders, Shiprocket logistics & automated invoice generation.
@@ -390,7 +391,7 @@ export function EcommercePage({ defaultTab = 'ORDERS' }: EcommercePageProps) {
             <Input label="Store Name" value={storeName} onChange={(e) => setStoreName(e.target.value)} required />
             <Input label="Store Subdomain Slug" value={storeSlug} onChange={(e) => setStoreSlug(e.target.value)} placeholder="e.g. kolkata-bakers" required />
             <p className="text-xs text-muted-foreground font-mono">
-              Store URL: https://shop.gexpro.com/{storeSlug || 'your-slug'}
+              Store URL: {brandUrl('shop', `/${storeSlug || 'your-slug'}`)}
             </p>
             <div className="grid grid-cols-2 gap-4">
               <Input label="Primary Brand Color" value={primaryColor} onChange={(e) => setPrimaryColor(e.target.value)} />

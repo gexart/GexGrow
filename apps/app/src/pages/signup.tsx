@@ -168,7 +168,7 @@ export function SignupPage() {
           <div className="h-10 w-10 rounded-xl bg-primary flex items-center justify-center font-bold text-white text-xl shadow-lg shadow-primary/30">
             G
           </div>
-          <span className="text-2xl font-bold tracking-tight">GexPro</span>
+          <span className="text-2xl font-bold tracking-tight">GexGrow</span>
         </div>
 
         <div className="max-w-md my-auto space-y-6">
@@ -211,7 +211,7 @@ export function SignupPage() {
               G
             </div>
             <span className="text-xl font-bold tracking-tight text-[#111C2E] dark:text-white">
-              GexPro
+              GexGrow
             </span>
           </div>
 
@@ -221,7 +221,7 @@ export function SignupPage() {
             </h2>
             <p className="text-sm text-muted-foreground mt-1">
               {step === 'DETAILS'
-                ? 'Join thousands of businesses managing billing and inventory with GexPro'
+                ? 'Join thousands of businesses managing billing and inventory with GexGrow'
                 : `Enter the 6-digit verification code sent to +91 ${mobile}`}
             </p>
           </div>

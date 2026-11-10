@@ -38,7 +38,7 @@ class MockEInvoiceSql {
   private seed() {
     this.branches.push({
       id: 'br_main',
-      name: 'GexPro Supermarket Kolkata',
+      name: 'GexGrow Supermarket Kolkata',
       gstin: '19AAACG1234A1Z5',
       address: '10 Park Street',
       city: 'Kolkata',

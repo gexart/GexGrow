@@ -3,7 +3,7 @@ import {
   ApprovalsService,
   CustomFieldsService,
   PublicApiService,
-  AskGexProAiService,
+  AskGexGrowAiService,
   MigrationService,
 } from './services/platform';
 import { getTranslation } from '@gexpro/shared';
@@ -337,8 +337,8 @@ describe('Platform Features & Integrations (Phase 2 Step 11)', () => {
     expect(bn.total).toBe('মোট টাকা');
   });
 
-  it('11.5: executes safe natural-language analytics via curated report tools in "Ask GexPro"', async () => {
-    const ai = new AskGexProAiService(sql);
+  it('11.5: executes safe natural-language analytics via curated report tools in "Ask GexGrow"', async () => {
+    const ai = new AskGexGrowAiService(sql);
 
     const response = await ai.askQuestion('What were my top selling items?');
     expect(response.toolCalled).toBe('getTopSellingItems');

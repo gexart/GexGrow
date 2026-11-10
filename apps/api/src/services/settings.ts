@@ -1,4 +1,5 @@
 import { hashPassword } from '@gexpro/shared';
+import { brandEmail } from '@gexpro/shared';
 
 export interface BranchInput {
   name: string;
@@ -227,7 +228,7 @@ export class SettingsService {
           id: 'user_owner',
           name: 'Primary Owner',
           phone: '+91 8274872626',
-          email: 'owner@gexpro.com',
+          email: brandEmail('owner'),
           roleKey: 'owner',
           roleName: 'Business Owner',
           branchIds: ['*'],

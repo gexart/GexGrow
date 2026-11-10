@@ -319,7 +319,7 @@ describe('Super Admin Growth Tools (Phase 2 Step 12)', () => {
     expect(ticket.ticketId).toBeDefined();
     expect(ticket.status).toBe('OPEN');
 
-    const reply = support.addMessage(ticket.ticketId, 'ADMIN', 'GexPro Support Specialist', 'You can configure feed lines in Settings -> Printers.');
+    const reply = support.addMessage(ticket.ticketId, 'ADMIN', 'GexGrow Support Specialist', 'You can configure feed lines in Settings -> Printers.');
     expect(reply.msgId).toBeDefined();
 
     const list = support.listTickets();

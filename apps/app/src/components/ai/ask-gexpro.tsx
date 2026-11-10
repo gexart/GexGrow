@@ -10,12 +10,12 @@ interface AiMessage {
   timestamp: string;
 }
 
-export function AskGexProDrawer({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+export function AskGexGrowDrawer({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const [messages, setMessages] = React.useState<AiMessage[]>([
     {
       id: 'm1',
       sender: 'AI',
-      text: 'Namaste! I am your GexPro AI Business Assistant. Ask me anything about your sales, stock, top items, or financial reports.',
+      text: 'Namaste! I am your GexGrow AI Business Assistant. Ask me anything about your sales, stock, top items, or financial reports.',
       timestamp: 'Just now',
     },
   ]);
@@ -96,7 +96,7 @@ export function AskGexProDrawer({ isOpen, onClose }: { isOpen: boolean; onClose:
             </div>
             <div>
               <h3 className="text-sm font-bold text-foreground flex items-center gap-1.5">
-                <span>Ask GexPro AI</span>
+                <span>Ask GexGrow AI</span>
                 <span className="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-primary text-primary-foreground">
                   Workers AI
                 </span>

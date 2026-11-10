@@ -1,4 +1,5 @@
 import { newId } from '@gexpro/shared';
+import { brandUrl } from '@gexpro/shared';
 
 export interface OnlineOrderProvider {
   pushMenu(branchId: string, items: any[]): Promise<{ success: boolean; pushedCount: number }>;
@@ -493,7 +494,7 @@ export class OnlineOrderService {
       VALUES ('${id}', '${branchId}', '${tableId}', '${token}', 'ACTIVE', '${now}', '${now}')
     `);
 
-    const orderUrl = `https://connect.gexpro.com/order/table/${token}`;
+    const orderUrl = brandUrl('connect', `/order/table/${token}`);
     return { id, branchId, tableId, sessionToken: token, orderUrl };
   }
 

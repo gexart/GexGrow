@@ -50,6 +50,6 @@ describe('Mobile App API Routes (Phase 2 Step 9)', () => {
     expect(res.status).toBe(200);
     const data: any = await res.json();
     expect(data.challenge).toBeDefined();
-    expect(data.rpName).toBe('GexPro Business OS');
+    expect(data.rpName).toBe('GexGrow Business OS');
   });
 });

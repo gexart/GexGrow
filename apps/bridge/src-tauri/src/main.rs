@@ -1,4 +1,4 @@
-// GexPro Desktop Hardware Bridge (Tauri Rust Daemon)
+// GexGrow Desktop Hardware Bridge (Tauri Rust Daemon)
 // Listens on 127.0.0.1:9123 WebSocket for raw ESC/POS printing, cash drawer kick, and serial weighing scales.
 
 use std::net::SocketAddr;
@@ -66,9 +66,9 @@ async fn handle_connection(stream: TcpStream) {
                     },
                     Ok(BridgeCommand::GetStatus) => BridgeResponse {
                         status: "OK".to_string(),
-                        message: "GexPro Bridge v2.0.0 Active".to_string(),
+                        message: "GexGrow Bridge v2.0.0 Active".to_string(),
                         data: Some(serde_json::json!({
-                            "printers": ["GexPro Thermal USB 80mm", "Kitchen LAN KOT 80mm"],
+                            "printers": ["GexGrow Thermal USB 80mm", "Kitchen LAN KOT 80mm"],
                             "scale_port": "COM3 (9600-8-N-1)",
                             "port": 9123
                         })),

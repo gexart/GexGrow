@@ -439,7 +439,7 @@ describe('Step 11: Retail POS & Cash Register (AGENTS.md §5 & §7)', () => {
     expect(shift?.expected_cash_paise).toBe(200000);
 
     // Verify 80mm thermal receipt formatted properly
-    expect(checkoutResult.receipt80mm).toContain('GEXPRO MART');
+    expect(checkoutResult.receipt80mm).toContain('GEXGROW MART');
     expect(checkoutResult.receipt80mm).toContain('Bill No: POS/26-27/0001');
     expect(checkoutResult.receipt80mm).toContain('Rahul Banerjee');
     expect(checkoutResult.receipt80mm).toContain('TOTAL:                ₹2750.00');

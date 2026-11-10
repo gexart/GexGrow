@@ -1,12 +1,12 @@
 /**
- * GexPro Local IndexedDB Storage
+ * GexGrow Local IndexedDB Storage
  * Zero-dependency, reliable browser database for offline POS, restaurant and billing.
  */
 
 const DB_NAME = 'gexpro_offline';
 const DB_VERSION = 1;
 
-export class GexProOfflineDB {
+export class GexGrowOfflineDB {
   private dbPromise: Promise<IDBDatabase> | null = null;
 
   private getDB(): Promise<IDBDatabase> {
@@ -146,5 +146,5 @@ export class GexProOfflineDB {
   }
 }
 
-export const offlineDb = new GexProOfflineDB();
+export const offlineDb = new GexGrowOfflineDB();
 

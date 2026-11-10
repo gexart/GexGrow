@@ -1,5 +1,5 @@
 /**
- * GexPro Hardware & Peripherals Client Suite
+ * GexGrow Hardware & Peripherals Client Suite
  * Controls Desktop Print Bridge, ESC/POS Raw Thermal Printing,
  * Cash Drawer Triggers, Serial Weighing Scales, Customer Display Sync,
  * and EDC Card Payment Terminals.

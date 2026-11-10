@@ -1,5 +1,6 @@
+import { brandUrl } from '../lib/brand';
 /**
- * GexPro Native Mobile Bridge (Capacitor & Web Hybrid)
+ * GexGrow Native Mobile Bridge (Capacitor & Web Hybrid)
  * Supports ESC/POS Bluetooth thermal printers, Barcode Camera Scanning,
  * Push Notifications, Biometrics, Deep Linking, and App Version Checking.
  */
@@ -24,7 +25,7 @@ export class BluetoothPrinterBridge {
   static async scanDevices(): Promise<BluetoothDevice[]> {
     if (!this.isSupported()) {
       return [
-        { id: 'bt_printer_demo_1', name: 'GexPro BT-80 Thermal (Paired)', paired: true },
+        { id: 'bt_printer_demo_1', name: 'GexGrow BT-80 Thermal (Paired)', paired: true },
         { id: 'bt_printer_demo_2', name: 'Everycom POS 58mm (Paired)', paired: true },
       ];
     }
@@ -41,13 +42,13 @@ export class BluetoothPrinterBridge {
       // Fallback for demo/sandboxed environments
     }
 
-    return [{ id: 'bt_printer_fallback', name: 'GexPro BT-80 Thermal', paired: true }];
+    return [{ id: 'bt_printer_fallback', name: 'GexGrow BT-80 Thermal', paired: true }];
   }
 
   static async connect(deviceId: string): Promise<boolean> {
     this.connectedDevice = {
       id: deviceId,
-      name: deviceId.includes('58') ? 'Everycom POS 58mm' : 'GexPro BT-80 Thermal',
+      name: deviceId.includes('58') ? 'Everycom POS 58mm' : 'GexGrow BT-80 Thermal',
       paired: true,
     };
     return true;
@@ -139,7 +140,7 @@ export class BiometricsBridge {
     return Boolean((window as any).Capacitor?.isNativePlatform());
   }
 
-  static async authenticate(_promptTitle: string = 'Unlock GexPro'): Promise<boolean> {
+  static async authenticate(_promptTitle: string = 'Unlock GexGrow'): Promise<boolean> {
     if (await this.isAvailable()) {
       return true; // Authenticated via platform biometric
     }
@@ -227,8 +228,8 @@ export class ShareSheetBridge {
 export class DeepLinkHandler {
   static parseUrl(url: string): { route: string; params: Record<string, string> } | null {
     try {
-      // Handles gexpro://sales/invoices/inv_123 or https://connect.gexpro.com/sales/invoices/inv_123
-      const cleaned = url.replace(/^gexpro:\/\//, 'https://connect.gexpro.com/');
+      // Handles gexpro://sales/invoices/inv_123 or https://connect.gexgrow.com/sales/invoices/inv_123
+      const cleaned = url.replace(/^gexpro:\/\//, brandUrl('connect', '/'));
       const parsed = new URL(cleaned);
       const params: Record<string, string> = {};
       parsed.searchParams.forEach((val, key) => {

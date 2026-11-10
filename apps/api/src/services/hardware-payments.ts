@@ -36,7 +36,7 @@ export class HardwarePaymentService {
 
   generateDynamicUpiQr(input: GenerateUpiQrInput): DynamicUpiQrResult {
     const vpa = input.merchantVpa || 'gexpro.retail@icici';
-    const name = encodeURIComponent(input.merchantName || 'GexPro Retail Mart');
+    const name = encodeURIComponent(input.merchantName || 'GexGrow Retail Mart');
     const amtRupees = (input.amountPaise / 100).toFixed(2);
     const tr = `TR${newId().substring(0, 12).toUpperCase()}`;
 

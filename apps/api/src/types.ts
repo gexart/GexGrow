@@ -2,6 +2,10 @@ import type { BusinessDO } from './business-do';
 
 export interface Env {
   ENVIRONMENT: string;
+  /** Root product domain, e.g. gexgrow.com (website at root, app at connect., admin at admin., API at api.) */
+  APP_BASE_DOMAIN?: string;
+  /** User-facing product name, e.g. GexGrow */
+  PRODUCT_NAME?: string;
   DB: D1Database;
   BUSINESS_DO: DurableObjectNamespace<BusinessDO>;
   FILES: R2Bucket;

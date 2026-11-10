@@ -64,7 +64,7 @@ mobileRoutes.post('/biometric/challenge', async (c) => {
   const challenge = crypto.randomUUID();
   return c.json({
     challenge,
-    rpName: 'GexPro Business OS',
+    rpName: 'GexGrow Business OS',
     timeout: 60000,
   });
 });

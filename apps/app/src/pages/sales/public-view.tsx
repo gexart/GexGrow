@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { Printer, ShieldCheck, QrCode, ExternalLink, Check, Copy } from 'lucide-react';
-import { Button, StatusPill } from '@gexpro/ui';
+import { Button, Logo, StatusPill } from '@gexpro/ui';
 import { formatIndianCurrency } from '@gexpro/shared';
 import { InvoicePrintView } from '../../components/sales/invoice-print-view';
 
@@ -122,7 +122,7 @@ export function PublicInvoiceViewPage() {
   const defaultUpi = bank?.upiId || 'gexpro@okhdfcbank';
 
   const upiQrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(
-    upiDeepLink || `upi://pay?pa=${defaultUpi}&pn=${encodeURIComponent(business?.name || 'GexPro')}&am=${amountToPay}&cu=INR`,
+    upiDeepLink || `upi://pay?pa=${defaultUpi}&pn=${encodeURIComponent(business?.name || 'GexGrow')}&am=${amountToPay}&cu=INR`,
   )}`;
 
   const handleCopyUpi = () => {
@@ -137,11 +137,9 @@ export function PublicInvoiceViewPage() {
         {/* Top Branding Banner (hidden on print) */}
         <div className="print:hidden flex items-center justify-between bg-card rounded-xl border border-border p-4 shadow-sm">
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-lg bg-[#0F172A] flex items-center justify-center font-black text-white text-lg">
-              <span className="text-[#F97316]">G</span>
-            </div>
+            <Logo variant="icon" height={36} />
             <div>
-              <div className="font-bold text-sm tracking-tight">{business?.name || 'GexPro Business'}</div>
+              <div className="font-bold text-sm tracking-tight">{business?.name || 'GexGrow Business'}</div>
               <div className="text-[11px] text-muted-foreground flex items-center gap-1">
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" /> Verified GST Invoice &bull; GSTIN:{' '}
                 {business?.gstin}
@@ -216,7 +214,7 @@ export function PublicInvoiceViewPage() {
 
         {/* Footer */}
         <div className="print:hidden text-center text-xs text-muted-foreground pb-6">
-          Powered by <span className="font-bold text-[#F97316]">GexPro</span> &bull; All-in-one Business Operating System for India
+          Powered by <span className="font-bold text-[#F97316]">GexGrow</span> &bull; All-in-one Business Operating System for India
         </div>
       </div>
     </div>

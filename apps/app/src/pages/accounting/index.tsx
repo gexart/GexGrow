@@ -92,7 +92,7 @@ export function AccountingPage({
   const [gstr2bRecon, setGstr2bRecon] = useState<any>(null);
 
   // Tally Export state
-  const [companyName, setCompanyName] = useState('GexPro Merchant Enterprise');
+  const [companyName, setCompanyName] = useState('GexGrow Merchant Enterprise');
 
   const getHeaders = () => {
     const token = sessionStorage.getItem('gexpro_access_token');

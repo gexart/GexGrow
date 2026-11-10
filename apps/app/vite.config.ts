@@ -12,8 +12,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'],
       manifest: {
-        name: 'GexPro — Indian Business Operating System',
-        short_name: 'GexPro',
+        name: 'GexGrow — Indian Business Operating System',
+        short_name: 'GexGrow',
         description: 'GST Billing, Retail POS, Restaurant, Inventory & Accounting for Indian Businesses',
         theme_color: '#111C2E',
         background_color: '#111C2E',
@@ -33,7 +33,7 @@ export default defineConfig({
           },
           {
             src: '/icon-maskable.png',
-            sizes: '192x192',
+            sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable',
           },

@@ -158,7 +158,7 @@ export function SubscriptionPage() {
               </span>
               <span className="text-xs text-slate-300">11 days remaining</span>
             </div>
-            <h1 className="text-2xl font-bold tracking-tight">GexPro SaaS Subscription & Plans</h1>
+            <h1 className="text-2xl font-bold tracking-tight">GexGrow SaaS Subscription & Plans</h1>
             <p className="text-sm text-slate-300 max-w-2xl">
               Pay only for what your business actually uses. Add or remove modules at any time with
               pro-rata adjustments. B2B GST tax invoice generated automatically on every payment.
@@ -585,7 +585,7 @@ export function SubscriptionPage() {
                 <tr>
                   <td className="py-3 px-3">
                     <div className="font-semibold text-foreground">
-                      GexPro Business OS Subscription
+                      GexGrow Business OS Subscription
                     </div>
                     <div className="text-muted-foreground text-[11px]">
                       Modules: {viewInvoice.modules.join(', ')}

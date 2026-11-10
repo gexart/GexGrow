@@ -1,4 +1,5 @@
 import { newId, paiseToRupees, formatIndianCurrency, Decimal } from '@gexpro/shared';
+import { brandUrl, DEFAULT_PRODUCT_NAME } from '@gexpro/shared';
 
 export interface ModuleInfo {
   code: string;
@@ -14,7 +15,7 @@ export interface ModuleInfo {
 export const SAAS_MODULES: ModuleInfo[] = [
   {
     code: 'billing',
-    name: 'GexPro Core Invoicing & Billing',
+    name: 'GexGrow Core Invoicing & Billing',
     description: 'GST A4/A5 invoices, quotations, credit notes, WhatsApp sharing & customer ledger',
     priceMonthlyPaise: 49900, // ₹499.00
     priceYearlyPaise: 499000, // ₹4,990.00
@@ -146,14 +147,14 @@ export interface CartCalculationResult {
 
 export const GEXART_ENTITY = {
   legalName: 'Gexart Technologies (a unit of Gexart Ventures)',
-  brandName: 'GexPro',
+  brandName: DEFAULT_PRODUCT_NAME,
   gstin: '19AAACG1234F1Z5',
   stateCode: '19',
   stateName: 'West Bengal',
   address: 'Rajarhat, New Town, Kolkata - 700135, West Bengal, India',
   email: 'info@gexart.com',
   phone: '+91 8274872626',
-  website: 'https://gexpro.com',
+  website: brandUrl('www'),
 };
 
 /**

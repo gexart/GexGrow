@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import * as React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { Logo } from '@gexpro/ui';
 import { cn } from '../../utils';
 
 export interface NavItem {
@@ -311,23 +312,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {!isMobile && (
         <div className="h-[72px] px-4 flex items-center justify-between border-b border-slate-800/80 shrink-0">
           {!isCollapsed ? (
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="h-9 w-9 shrink-0 bg-flux-orange/15 rounded-[10px] flex items-center justify-center font-bold text-flux-orange text-lg">
-                G
-              </div>
-              <div className="min-w-0">
-                <span className="font-bold text-lg tracking-tight text-white block truncate leading-none">
-                  Gex<span className="text-flux-orange">Pro</span>
-                </span>
-                <span className="text-[12px] text-slate-400 truncate block mt-1">
-                  {businessName}
-                </span>
-              </div>
+            <div className="flex flex-col gap-1 min-w-0">
+              <Logo variant="full" tone="white" height={26} />
+              <span className="text-[12px] text-slate-400 truncate block">{businessName}</span>
             </div>
           ) : (
-            <div className="h-9 w-9 mx-auto bg-flux-orange/15 rounded-[10px] flex items-center justify-center font-bold text-flux-orange text-lg">
-              G
-            </div>
+            <Logo variant="icon" tone="white" height={32} className="mx-auto" />
           )}
         </div>
       )}

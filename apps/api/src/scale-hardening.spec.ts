@@ -67,7 +67,7 @@ describe('Step 13: Scale, Hardening & Security Audit (Cloudflare Native)', () =>
     const res = await HeavyReportJobManager.scheduleHeavyReport('biz_kolkata_retail', 'FULL_YEAR_GSTR1');
     expect(res.status).toBe('READY');
     expect(res.totalRows).toBeGreaterThan(100000);
-    expect(res.r2DownloadUrl).toContain('https://r2.gexpro.com/reports/biz_kolkata_retail/FULL_YEAR_GSTR1_');
+    expect(res.r2DownloadUrl).toContain('https://files.gexgrow.com/reports/biz_kolkata_retail/FULL_YEAR_GSTR1_');
   });
 
   it('5. Price List KV Cache: Speeds up POS retrieval with cache hit, TTL expiration, and invalidation', async () => {

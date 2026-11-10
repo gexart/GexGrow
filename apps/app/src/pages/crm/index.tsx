@@ -119,7 +119,7 @@ export function CrmPage({ defaultTab = 'OVERVIEW' }: { defaultTab?: string }) {
   // Campaign state
   const [campaignName, setCampaignName] = useState('Diwali Special Offer WhatsApp Broadcast');
   const [campaignMessage, setCampaignMessage] = useState(
-    'Special Festive Offer from GexPro Demo Mart! Enjoy flat 15% discount on all purchases above ₹1,000 this weekend.',
+    'Special Festive Offer from GexGrow Demo Mart! Enjoy flat 15% discount on all purchases above ₹1,000 this weekend.',
   );
   const [isSendingCampaign, setIsSendingCampaign] = useState(false);
   const [campaignStatus, setCampaignStatus] = useState<string | null>(null);

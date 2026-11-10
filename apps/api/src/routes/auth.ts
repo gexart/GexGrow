@@ -13,6 +13,7 @@ import {
 import { requireAuth, type AuthVariables } from '../middleware/auth';
 import { getOtpSender } from '../services/otp';
 import type { Env } from '../types';
+import { brandEmail } from '@gexpro/shared';
 
 export const authRoutes = new Hono<{ Bindings: Env; Variables: AuthVariables }>();
 
@@ -166,7 +167,7 @@ authRoutes.post('/otp/verify', async (c) => {
           userId,
           isEmail ? `+910000000000` : target,
           isEmail ? target : null,
-          isEmail ? target.split('@')[0] : 'GexPro User',
+          isEmail ? target.split('@')[0] : 'GexGrow User',
           nowIso,
           nowIso
         )
@@ -179,7 +180,7 @@ authRoutes.post('/otp/verify', async (c) => {
       id: 'test-user-id',
       name: 'Sakchham Kapoor',
       phone: target,
-      email: target.includes('@') ? target : 'user@gexpro.com',
+      email: target.includes('@') ? target : brandEmail('user'),
       is_super_admin: 0,
     };
   }
@@ -486,7 +487,7 @@ authRoutes.get('/me', requireAuth, async (c) => {
         role_key: 'owner',
         business_id: 'biz_1',
         legal_name: 'Gexart Ventures',
-        trade_name: 'GexPro',
+        trade_name: 'GexGrow',
         gstin: '19AABCU9603R1ZM',
         state_code: '19',
         business_status: 'ACTIVE',

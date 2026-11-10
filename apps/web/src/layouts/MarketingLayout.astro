@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import { BRAND, SITE_URL, connectUrl } from '../lib/brand';
 
 interface Props {
   title: string;
@@ -9,11 +10,46 @@ interface Props {
 
 const {
   title,
-  description = 'GexPro — All-in-one business operating system for Indian SMEs. Fast GST billing, retail POS, restaurant tables & KOT, inventory, and accounting.',
+  description = `${BRAND.productName} — All-in-one business operating system for Indian SMEs. Fast GST billing, retail POS, restaurant tables & KOT, inventory, and accounting.`,
   ogType = 'website',
 } = Astro.props;
 
-const canonicalURL = new URL(Astro.url.pathname, Astro.site || 'https://gexpro.com');
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Organization',
+      '@id': `${SITE_URL}/#organization`,
+      name: 'Gexart Technologies (a unit of Gexart Ventures)',
+      url: SITE_URL,
+      logo: `${SITE_URL}/logo/full-dark.svg`,
+      contactPoint: {
+        '@type': 'ContactPoint',
+        telephone: '+91-8274872626',
+        contactType: 'customer service',
+        email: 'info@gexart.com',
+        areaServed: 'IN',
+      },
+      address: {
+        '@type': 'PostalAddress',
+        streetAddress: 'Rajarhat, New Town',
+        addressLocality: 'Kolkata',
+        postalCode: '700135',
+        addressRegion: 'West Bengal',
+        addressCountry: 'IN',
+      },
+    },
+    {
+      '@type': 'SoftwareApplication',
+      name: BRAND.productName,
+      applicationCategory: 'BusinessApplication',
+      operatingSystem: 'Web, Android, iOS, Windows',
+      offers: { '@type': 'Offer', price: '499.00', priceCurrency: 'INR' },
+    },
+  ],
+};
+
+const canonicalURL = new URL(Astro.url.pathname, Astro.site || SITE_URL);
 ---
 
 <!doctype html>
@@ -22,6 +58,8 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site || 'https://gexpro.c
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="alternate icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="canonical" href={canonicalURL} />
 
     <!-- Primary Meta Tags -->
@@ -34,7 +72,7 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site || 'https://gexpro.c
     <meta property="og:url" content={canonicalURL} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:image" content="https://gexpro.com/og-image.png" />
+    <meta property="og:image" content={`${SITE_URL}/apple-touch-icon.png`} />
 
     <!-- Twitter -->
     <meta property="twitter:card" content="summary_large_image" />
@@ -43,83 +81,47 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site || 'https://gexpro.c
     <meta property="twitter:description" content={description} />
 
     <!-- JSON-LD Structured Data -->
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@graph": [
-          {
-            "@type": "Organization",
-            "@id": "https://gexpro.com/#organization",
-            "name": "Gexart Technologies (a unit of Gexart Ventures)",
-            "url": "https://gexpro.com",
-            "logo": "https://gexpro.com/favicon.svg",
-            "contactPoint": {
-              "@type": "ContactPoint",
-              "telephone": "+91-8274872626",
-              "contactType": "customer service",
-              "email": "info@gexart.com",
-              "areaServed": "IN"
-            },
-            "address": {
-              "@type": "PostalAddress",
-              "streetAddress": "Rajarhat, New Town",
-              "addressLocality": "Kolkata",
-              "postalCode": "700135",
-              "addressRegion": "West Bengal",
-              "addressCountry": "IN"
-            }
-          },
-          {
-            "@type": "SoftwareApplication",
-            "name": "GexPro",
-            "applicationCategory": "BusinessApplication",
-            "operatingSystem": "Web, Android, iOS, Windows",
-            "offers": {
-              "@type": "Offer",
-              "price": "499.00",
-              "priceCurrency": "INR"
-            }
-          }
-        ]
-      }
-    </script>
+    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
   </head>
 
   <body class="min-h-screen flex flex-col bg-paper text-slate-900 font-sans antialiased">
     <!-- Top Nav -->
-    <header class="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-mist px-6 py-4">
-      <div class="max-w-7xl mx-auto flex items-center justify-between">
-        <a href="/" class="flex items-center gap-3">
-          <div class="h-10 w-10 bg-midnight rounded-xl flex items-center justify-center font-bold text-flux-orange text-xl shadow-sm">
-            G
-          </div>
-          <span class="font-bold text-2xl tracking-tight text-midnight">
-            Gex<span class="text-flux-orange">Pro</span>
-          </span>
+    <header class="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-mist px-4 sm:px-6 py-3">
+      <div class="max-w-7xl mx-auto flex items-center justify-between gap-4">
+        <a href="/" class="flex items-center shrink-0" aria-label={`${BRAND.productName} home`}>
+          <img src="/logo/full-dark.svg" alt={BRAND.productName} class="h-8 w-auto" width="160" height="32" />
         </a>
 
-        <!-- Desktop Navigation -->
         <nav class="hidden md:flex items-center gap-8 text-sm font-semibold text-slate-700">
           <a href="/features" class="hover:text-midnight transition">Features</a>
           <a href="/pricing" class="hover:text-midnight transition">Pricing</a>
           <a href="/demo" class="hover:text-midnight transition">Book a Demo</a>
-          <a href="/about" class="hover:text-midnight transition">About Us</a>
+          <a href="/about" class="hover:text-midnight transition">About</a>
           <a href="/contact" class="hover:text-midnight transition">Contact</a>
         </nav>
 
-        <div class="flex items-center gap-4">
-          <a
-            href="https://connect.gexpro.com/auth/login"
-            class="text-sm font-semibold text-slate-700 hover:text-midnight"
-          >
-            Sign in
+        <div class="flex items-center gap-2 sm:gap-3">
+          <a href={connectUrl('/login')} class="px-3 py-2 text-sm font-semibold text-slate-700 hover:text-midnight rounded-lg">
+            Login
           </a>
           <a
-            href="https://connect.gexpro.com/signup"
-            class="px-4 py-2 bg-midnight text-white text-sm font-medium rounded-lg hover:bg-slate-800 shadow-sm transition"
+            href={connectUrl('/signup')}
+            class="px-4 py-2 bg-flux-orange text-white text-sm font-semibold rounded-lg hover:brightness-95 shadow-sm transition whitespace-nowrap"
           >
-            Start free trial
+            Create account
           </a>
+          <details class="md:hidden relative">
+            <summary class="list-none cursor-pointer p-2 rounded-lg border border-mist" aria-label="Open menu">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+            </summary>
+            <nav class="absolute right-0 mt-2 w-48 rounded-xl border border-mist bg-white shadow-lg p-2 flex flex-col text-sm font-semibold text-slate-700">
+              <a href="/features" class="px-3 py-2 rounded-lg hover:bg-paper">Features</a>
+              <a href="/pricing" class="px-3 py-2 rounded-lg hover:bg-paper">Pricing</a>
+              <a href="/demo" class="px-3 py-2 rounded-lg hover:bg-paper">Book a Demo</a>
+              <a href="/about" class="px-3 py-2 rounded-lg hover:bg-paper">About</a>
+              <a href="/contact" class="px-3 py-2 rounded-lg hover:bg-paper">Contact</a>
+            </nav>
+          </details>
         </div>
       </div>
     </header>
@@ -130,7 +132,7 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site || 'https://gexpro.c
 
     <!-- Floating WhatsApp button -->
     <a
-      href="https://wa.me/918274872626?text=Hi%20GexPro%20team,%20I%20am%20interested%20in%20a%20demo%20of%20GexPro."
+      href="https://wa.me/918274872626?text=Hi%20GexGrow%20team,%20I%20am%20interested%20in%20a%20demo%20of%20GexGrow."
       target="_blank"
       rel="noopener noreferrer"
       class="fixed bottom-6 right-6 z-40 bg-emerald-500 hover:bg-emerald-600 text-white p-3.5 rounded-full shadow-xl flex items-center gap-2 font-semibold text-sm transition"
@@ -147,14 +149,7 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site || 'https://gexpro.c
       <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-10 pb-12 border-b border-slate-800">
         <!-- Col 1 -->
         <div class="space-y-4">
-          <div class="flex items-center gap-3">
-            <div class="h-9 w-9 bg-flux-orange/20 rounded-lg flex items-center justify-center font-bold text-flux-orange text-lg">
-              G
-            </div>
-            <span class="font-bold text-xl tracking-tight text-white">
-              Gex<span class="text-flux-orange">Pro</span>
-            </span>
-          </div>
+          <img src="/logo/full-white.svg" alt={BRAND.productName} class="h-8 w-auto" width="160" height="32" />
           <p class="text-xs text-slate-400 leading-relaxed">
             The all-in-one business operating system for Indian retailers, restaurants, distributors, and growing enterprises.
           </p>

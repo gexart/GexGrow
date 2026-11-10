@@ -1,7 +1,7 @@
 {
   "name": "@gexpro/mobile",
   "version": "2.0.0",
-  "description": "GexPro Mobile App (Capacitor wrapper for iOS and Android)",
+  "description": "GexGrow Mobile App (Capacitor wrapper for iOS and Android)",
   "private": true,
   "scripts": {
     "build": "echo \"Mobile wrapper ready\"",

@@ -188,7 +188,7 @@ export const DevUiPage: React.FC = () => {
           <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-flux-orange text-white mb-2">
             DESIGN SYSTEM SHOWCASE
           </div>
-          <h1 className="text-2xl font-bold tracking-tight">GexPro UI Components (/dev/ui)</h1>
+          <h1 className="text-2xl font-bold tracking-tight">GexGrow UI Components (/dev/ui)</h1>
           <p className="text-xs text-slate-300 mt-1 max-w-xl">
             Live interactive documentation for every token, component, card, pill, and table built
             according to docs/DESIGN_SYSTEM.md.

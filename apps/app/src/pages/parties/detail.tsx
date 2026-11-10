@@ -114,7 +114,7 @@ export function PartyDetailPage() {
       minimumFractionDigits: 2,
     });
     const message = encodeURIComponent(
-      `Dear ${party.name},\nThis is a statement update from GexPro. Your current outstanding balance is ₹${amountStr}. Kindly arrange payment at your earliest convenience. Thank you!`,
+      `Dear ${party.name},\nThis is a statement update from GexGrow. Your current outstanding balance is ₹${amountStr}. Kindly arrange payment at your earliest convenience. Thank you!`,
     );
     window.open(`https://wa.me/${cleanPhone}?text=${message}`, '_blank');
   };

@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import * as React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button } from '@gexpro/ui';
+import { Button, Logo } from '@gexpro/ui';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -200,13 +200,8 @@ export const LoginPage: React.FC = () => {
       <div className="w-full max-w-[420px] space-y-6">
         {/* Brand Header */}
         <div className="flex flex-col items-center text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#111C2E] text-flux-orange font-bold text-2xl shadow-lg ring-4 ring-orange-500/10">
-            G
-          </div>
-          <h1 className="mt-4 text-2xl font-bold tracking-tight text-foreground">
-            Sign in to <span className="text-[#111C2E] dark:text-white">Gex</span>
-            <span className="text-flux-orange">Pro</span>
-          </h1>
+          <Logo variant="full" height={40} />
+          <h1 className="mt-5 text-2xl font-bold tracking-tight text-foreground">Sign in</h1>
           <p className="mt-1 text-xs text-muted-foreground">
             The all-in-one business operating system for Indian SMEs
           </p>
