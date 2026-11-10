@@ -3,6 +3,7 @@ import {
   Lock,
   LogOut,
   Smartphone,
+  Trash2,
   User,
 } from 'lucide-react';
 import * as React from 'react';
@@ -231,6 +232,53 @@ export const ProfilePage: React.FC = () => {
               )}
             </div>
           ))}
+        </div>
+      </PanelCard>
+
+      {/* Danger Zone: Account Deletion (Apple App Store Guideline 5.1.1(v)) */}
+      <PanelCard
+        title="Danger Zone & Account Deletion"
+        subtitle="Permanently delete your account and personal data across GexPro services."
+        action={
+          <div className="flex items-center gap-1 text-xs text-rose-600 font-medium">
+            <Trash2 className="h-3.5 w-3.5" />
+            <span>Permanent Action</span>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            Deleting your account will immediately revoke all your active sessions, remove your business access,
+            and anonymize your profile data. In accordance with the Digital Personal Data Protection (DPDP) Act 2023
+            and Apple App Store requirements, this action cannot be undone.
+          </p>
+          <Button
+            variant="destructive"
+            onClick={async () => {
+              if (window.confirm('Are you absolutely sure you want to delete your account? This action is permanent and cannot be undone.')) {
+                try {
+                  const res = await fetch('/api/auth/account/delete', {
+                    method: 'DELETE',
+                    headers: {
+                      'X-Requested-With': 'gexpro',
+                      Authorization: `Bearer ${(window as any).__gexpro_token || ''}`,
+                    },
+                  });
+                  if (res.ok) {
+                    alert('Your account has been deleted. You will now be redirected.');
+                    window.location.href = '/auth/login';
+                  } else {
+                    alert('Unable to delete account at this time.');
+                  }
+                } catch {
+                  alert('Network error while requesting account deletion.');
+                }
+              }
+            }}
+          >
+            <Trash2 className="h-4 w-4 mr-1.5" />
+            Delete My Account
+          </Button>
         </div>
       </PanelCard>
     </div>

@@ -1,0 +1,49 @@
+# GexPro Mobile Release Fastfile
+# Automates iOS TestFlight & Android Play Store deployment via Fastlane
+
+default_platform(:android)
+
+platform :android do
+  desc "Deploy Android build to Google Play Internal Testing track"
+  lane :internal do
+    gradle(
+      task: "bundle",
+      build_type: "Release",
+      project_dir: "android/"
+    )
+    upload_to_play_store(
+      track: "internal",
+      package_name: "com.gexpro.app",
+      aab: "android/app/build/outputs/bundle/release/app-release.aab",
+      skip_upload_metadata: false,
+      skip_upload_images: true,
+      skip_upload_screenshots: true
+    )
+  end
+
+  desc "Build debug APK for QA testing"
+  lane :build_debug do
+    gradle(
+      task: "assemble",
+      build_type: "Debug",
+      project_dir: "android/"
+    )
+  end
+end
+
+platform :ios do
+  desc "Deploy iOS build to Apple TestFlight"
+  lane :beta do
+    setup_ci if ENV['CI']
+    match(type: "appstore", readonly: true)
+    build_app(
+      workspace: "ios/App/App.xcworkspace",
+      scheme: "App",
+      export_method: "app-store"
+    )
+    upload_to_testflight(
+      skip_waiting_for_build_processing: true,
+      apple_id: "com.gexpro.app"
+    )
+  end
+end

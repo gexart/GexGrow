@@ -228,6 +228,7 @@ authRoutes.post('/otp/verify', async (c) => {
 
   return c.json({
     accessToken,
+    refreshToken,
     user: {
       id: user.id,
       name: user.name,
@@ -321,6 +322,7 @@ authRoutes.post('/password/login', async (c) => {
 
   return c.json({
     accessToken,
+    refreshToken,
     user: {
       id: user.id,
       name: user.name,
@@ -588,4 +590,39 @@ authRoutes.post('/pin/verify', async (c) => {
   }
 
   return c.json({ error: 'Invalid PIN', code: 'PIN_INCORRECT' }, 401);
+});
+
+// 10. Self-Service Account Deletion (Apple App Store Guideline 5.1.1(v) Mandatory Requirement)
+authRoutes.delete('/account/delete', requireAuth, async (c) => {
+  const userId = c.get('userId')!;
+
+  if (c.env?.DB) {
+    // Revoke all active sessions
+    await c.env.DB.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ?')
+      .bind(new Date().toISOString(), userId)
+      .run();
+
+    // Mark user memberships as DELETED
+    await c.env.DB.prepare("UPDATE memberships SET status = 'DELETED' WHERE user_id = ?")
+      .bind(userId)
+      .run();
+
+    // Anonymize personal info in users table
+    await c.env.DB.prepare(
+      "UPDATE users SET name = 'Deleted User', phone = NULL, email = NULL, password_hash = NULL, updated_at = ? WHERE id = ?"
+    )
+      .bind(new Date().toISOString(), userId)
+      .run();
+  }
+
+  // Clear cookie
+  c.header(
+    'Set-Cookie',
+    `gexpro_refresh_token=; HttpOnly; Secure; SameSite=Lax; Path=/api/auth; Max-Age=0`
+  );
+
+  return c.json({
+    success: true,
+    message: 'Your account and personal data have been scheduled for immediate deletion.',
+  });
 });
