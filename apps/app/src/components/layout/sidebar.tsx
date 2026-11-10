@@ -83,6 +83,7 @@ const navGroups: NavGroup[] = [
           { id: 'tables', label: 'Tables & Floors', path: '/restaurant/tables' },
           { id: 'kds', label: 'Kitchen Display (KDS)', path: '/restaurant/kds' },
           { id: 'menu', label: 'Menu & Recipes', path: '/restaurant/menu' },
+          { id: 'online-orders', label: 'Online Orders (Swiggy/Zomato)', path: '/restaurant/online-orders' },
         ],
       },
     ],

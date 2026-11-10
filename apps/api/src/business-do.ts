@@ -72,6 +72,7 @@ import {
 } from './services/crm';
 import { HrService, CreateEmployeeInput, RecordAttendanceInput } from './services/hr';
 import { MfgService, CreateBomInput, IssueMaterialInput } from './services/mfg';
+import { OnlineOrderService, IncomingOrderInput } from './services/online-ordering';
 import type { Gstr2bRecord } from '@gexpro/shared';
 import type { Env } from './types';
 
@@ -321,6 +322,10 @@ export class BusinessDO extends DurableObject {
 
   private get mfgService(): MfgService {
     return new MfgService((this.ctx.storage as any).sql, this.postingService);
+  }
+
+  private get onlineOrderService(): OnlineOrderService {
+    return new OnlineOrderService((this.ctx.storage as any).sql);
   }
 
   async createParty(data: PartyInput): Promise<PartyRecord> {
@@ -1340,6 +1345,84 @@ export class BusinessDO extends DurableObject {
   }): Promise<any> {
     return (this.ctx.storage as any).transactionSync(() => {
       return this.mfgService.logWastage(params);
+    });
+  }
+
+  // ==========================================
+  // ONLINE ORDERS & AGGREGATORS (Step 2.6)
+  // ==========================================
+
+  async saveOnlineOrderConfig(params: any): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.onlineOrderService.saveConfig(params);
+    });
+  }
+
+  async getOnlineOrderConfig(branchId: string): Promise<any> {
+    return this.onlineOrderService.getConfig(branchId);
+  }
+
+  async saveOnlineMenuMapping(params: any): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.onlineOrderService.saveMenuMapping(params);
+    });
+  }
+
+  async listOnlineMenuMappings(branchId: string, platform?: string): Promise<any[]> {
+    return this.onlineOrderService.listMenuMappings(branchId, platform);
+  }
+
+  async toggleOnlineItemAvailability(branchId: string, itemId: string, isAvailable: boolean): Promise<any> {
+    return this.onlineOrderService.toggleItemAvailability(branchId, itemId, isAvailable);
+  }
+
+  async processIncomingOnlineOrder(input: IncomingOrderInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(async () => {
+      return this.onlineOrderService.processIncomingOrder(input);
+    });
+  }
+
+  async acceptOnlineOrder(orderId: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(async () => {
+      return this.onlineOrderService.acceptOrder(orderId);
+    });
+  }
+
+  async rejectOnlineOrder(orderId: string, reason: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(async () => {
+      return this.onlineOrderService.rejectOrder(orderId, reason);
+    });
+  }
+
+  async markOnlineOrderReady(orderId: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(async () => {
+      return this.onlineOrderService.markOrderReady(orderId);
+    });
+  }
+
+  async markOnlineOrderDispatched(orderId: string, riderDetails?: any): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(async () => {
+      return this.onlineOrderService.markOrderDispatched(orderId, riderDetails);
+    });
+  }
+
+  async listOnlineOrders(branchId?: string, status?: string): Promise<any[]> {
+    return this.onlineOrderService.listOrders(branchId, status);
+  }
+
+  async getOnlinePayoutReconciliation(branchId?: string): Promise<any> {
+    return this.onlineOrderService.getPayoutReconciliation(branchId);
+  }
+
+  async generateTableQr(branchId: string, tableId: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => {
+      return this.onlineOrderService.generateTableQr(branchId, tableId);
+    });
+  }
+
+  async placeTableQrOrder(sessionToken: string, items: any[]): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(async () => {
+      return this.onlineOrderService.placeTableQrOrder(sessionToken, items);
     });
   }
 }

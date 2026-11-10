@@ -1616,6 +1616,99 @@ export const mfgWastageLogs = sqliteTable(
   }),
 );
 
+// 83. Online Order Configuration (Swiggy, Zomato, UrbanPiper credentials per branch)
+export const onlineOrderConfigs = sqliteTable(
+  'online_order_configs',
+  {
+    id: text('id').primaryKey(),
+    branchId: text('branch_id').notNull().references(() => branches.id),
+    provider: text('provider').notNull().default('URBANPIPER'), // 'URBANPIPER' | 'DIRECT'
+    apiKeyEncrypted: text('api_key_encrypted'),
+    username: text('username'),
+    storeIdSwiggy: text('store_id_swiggy'),
+    storeIdZomato: text('store_id_zomato'),
+    isAutoAccept: integer('is_auto_accept').notNull().default(1),
+    isActive: integer('is_active').notNull().default(1),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => ({
+    branchIdx: index('online_order_configs_branch_idx').on(table.branchId),
+  }),
+);
+
+// 84. Online Menu Item Mappings & Overrides
+export const onlineMenuMappings = sqliteTable(
+  'online_menu_mappings',
+  {
+    id: text('id').primaryKey(),
+    branchId: text('branch_id').notNull().references(() => branches.id),
+    itemId: text('item_id').notNull().references(() => items.id),
+    platform: text('platform').notNull(), // 'SWIGGY' | 'ZOMATO' | 'OWN'
+    platformItemId: text('platform_item_id'),
+    pricePaise: integer('price_paise').notNull(), // override price
+    isAvailable: integer('is_available').notNull().default(1), // out of stock toggle
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => ({
+    branchPlatformIdx: index('online_menu_branch_platform_idx').on(table.branchId, table.platform),
+    itemPlatformIdx: index('online_menu_item_platform_idx').on(table.itemId, table.platform),
+  }),
+);
+
+// 85. Online Aggregator & Own Channel Orders
+export const onlineOrders = sqliteTable(
+  'online_orders',
+  {
+    id: text('id').primaryKey(),
+    orderIdChannel: text('order_id_channel').notNull(), // Swiggy/Zomato external ID
+    channel: text('channel').notNull(), // 'SWIGGY' | 'ZOMATO' | 'DIRECT_QR' | 'DIRECT_WEB'
+    branchId: text('branch_id').notNull().references(() => branches.id),
+    customerName: text('customer_name'),
+    customerPhone: text('customer_phone'),
+    deliveryAddress: text('delivery_address'),
+    itemsJson: text('items_json').notNull(), // Array of items with qty, rate, add-ons
+    subtotalPaise: integer('subtotal_paise').notNull(),
+    taxPaise: integer('tax_paise').notNull().default(0),
+    discountPaise: integer('discount_paise').notNull().default(0),
+    totalPaise: integer('total_paise').notNull(),
+    commissionPaise: integer('commission_paise').notNull().default(0),
+    netPayoutPaise: integer('net_payout_paise').notNull(),
+    status: text('status').notNull().default('PLACED'), // 'PLACED' | 'ACCEPTED' | 'KOT_PRINTED' | 'READY' | 'DISPATCHED' | 'DELIVERED' | 'CANCELLED'
+    riderName: text('rider_name'),
+    riderPhone: text('rider_phone'),
+    riderStatus: text('rider_status'),
+    kotId: text('kot_id'),
+    invoiceId: text('invoice_id'),
+    placedAt: text('placed_at').notNull(),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => ({
+    channelOrderIdx: index('online_orders_channel_order_idx').on(table.channel, table.orderIdChannel),
+    branchStatusIdx: index('online_orders_branch_status_idx').on(table.branchId, table.status),
+  }),
+);
+
+// 86. Dine-in Table QR Ordering Sessions
+export const tableQrSessions = sqliteTable(
+  'table_qr_sessions',
+  {
+    id: text('id').primaryKey(),
+    branchId: text('branch_id').notNull().references(() => branches.id),
+    tableId: text('table_id').notNull(),
+    sessionToken: text('session_token').notNull().unique(),
+    status: text('status').notNull().default('ACTIVE'), // 'ACTIVE' | 'ORDERED' | 'SETTLED'
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => ({
+    tokenIdx: index('table_qr_token_idx').on(table.sessionToken),
+    tableStatusIdx: index('table_qr_table_status_idx').on(table.tableId, table.status),
+  }),
+);
+
 
 
 

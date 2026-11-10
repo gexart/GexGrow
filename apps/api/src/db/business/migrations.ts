@@ -1284,6 +1284,76 @@ CREATE TABLE IF NOT EXISTS mfg_wastage_logs (
 );
 CREATE INDEX IF NOT EXISTS mfg_wastage_branch_date_idx ON mfg_wastage_logs(branch_id, date);
 
+CREATE TABLE IF NOT EXISTS online_order_configs (
+  id TEXT PRIMARY KEY,
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  provider TEXT NOT NULL DEFAULT 'URBANPIPER',
+  api_key_encrypted TEXT,
+  username TEXT,
+  store_id_swiggy TEXT,
+  store_id_zomato TEXT,
+  is_auto_accept INTEGER NOT NULL DEFAULT 1,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS online_order_configs_branch_idx ON online_order_configs(branch_id);
+
+CREATE TABLE IF NOT EXISTS online_menu_mappings (
+  id TEXT PRIMARY KEY,
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  item_id TEXT NOT NULL REFERENCES items(id),
+  platform TEXT NOT NULL,
+  platform_item_id TEXT,
+  price_paise INTEGER NOT NULL,
+  is_available INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS online_menu_branch_platform_idx ON online_menu_mappings(branch_id, platform);
+CREATE INDEX IF NOT EXISTS online_menu_item_platform_idx ON online_menu_mappings(item_id, platform);
+
+CREATE TABLE IF NOT EXISTS online_orders (
+  id TEXT PRIMARY KEY,
+  order_id_channel TEXT NOT NULL,
+  channel TEXT NOT NULL,
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  customer_name TEXT,
+  customer_phone TEXT,
+  delivery_address TEXT,
+  items_json TEXT NOT NULL,
+  subtotal_paise INTEGER NOT NULL,
+  tax_paise INTEGER NOT NULL DEFAULT 0,
+  discount_paise INTEGER NOT NULL DEFAULT 0,
+  total_paise INTEGER NOT NULL,
+  commission_paise INTEGER NOT NULL DEFAULT 0,
+  net_payout_paise INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'PLACED',
+  rider_name TEXT,
+  rider_phone TEXT,
+  rider_status TEXT,
+  kot_id TEXT,
+  invoice_id TEXT,
+  placed_at TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS online_orders_channel_order_idx ON online_orders(channel, order_id_channel);
+CREATE INDEX IF NOT EXISTS online_orders_branch_status_idx ON online_orders(branch_id, status);
+
+CREATE TABLE IF NOT EXISTS table_qr_sessions (
+  id TEXT PRIMARY KEY,
+  branch_id TEXT NOT NULL REFERENCES branches(id),
+  table_id TEXT NOT NULL,
+  session_token TEXT NOT NULL UNIQUE,
+  status TEXT NOT NULL DEFAULT 'ACTIVE',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS table_qr_token_idx ON table_qr_sessions(session_token);
+CREATE INDEX IF NOT EXISTS table_qr_table_status_idx ON table_qr_sessions(table_id, status);
+
+
 
 
 

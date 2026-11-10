@@ -26,6 +26,7 @@ import { PosRegisterPage } from './pages/pos';
 import { RestaurantTablesPage } from './pages/restaurant/tables';
 import { KitchenDisplayPage } from './pages/restaurant/kds';
 import { RestaurantMenuPage } from './pages/restaurant/menu';
+import { OnlineOrdersPage } from './pages/restaurant/online-orders';
 import { ReportsHubPage } from './pages/reports';
 import { FinancialReportsPage } from './pages/reports/financial';
 import { Gstr1ReportPage } from './pages/reports/gstr1';
@@ -95,6 +96,7 @@ export function App() {
                   <Route path="/restaurant/tables" element={<RestaurantTablesPage />} />
                   <Route path="/restaurant/kds" element={<KitchenDisplayPage />} />
                   <Route path="/restaurant/menu" element={<RestaurantMenuPage />} />
+                  <Route path="/restaurant/online-orders" element={<OnlineOrdersPage />} />
                   <Route path="/restaurant/*" element={<RestaurantTablesPage />} />
                   <Route path="/purchases" element={<PurchasesListPage />} />
                   <Route path="/purchases/bills" element={<PurchasesListPage />} />
