@@ -29,6 +29,7 @@ import { mobileRoutes } from './routes/mobile';
 import { hardwareRouter } from './routes/hardware';
 import { platformRouter } from './routes/platform';
 import { adminGrowthRouter } from './routes/admin-growth';
+import { scaleHardeningRouter } from './routes/scale-hardening';
 import type { Env } from './types';
 
 export { BusinessDO };
@@ -278,6 +279,7 @@ app.route('/api/app', mobileRoutes);
 app.route('/api/hardware', hardwareRouter);
 app.route('/api/platform', platformRouter);
 app.route('/api/admin/growth', adminGrowthRouter);
+app.route('/api/hardening', scaleHardeningRouter);
 
 // Public Invoice Share Link: connect.gexpro.com/i/:token
 app.get('/i/:token', async (c) => {

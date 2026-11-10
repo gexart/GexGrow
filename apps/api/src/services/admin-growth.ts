@@ -97,6 +97,12 @@ export class ReferralService {
     this.sql.exec(`UPDATE referrals SET status = 'REWARDED' WHERE id = '${referralId}'`);
     return { referralId, status: 'REWARDED' };
   }
+
+  applyReward(referralId: string, creditPaise?: number) {
+    const amount = creditPaise || 50000;
+    this.sql.exec(`UPDATE referrals SET status = 'REWARDED', reward_paise = ${amount} WHERE id = '${referralId}'`);
+    return { referralId, status: 'REWARDED', rewardPaise: amount };
+  }
 }
 
 // ==========================================
