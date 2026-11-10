@@ -590,3 +590,4 @@ export class HrService {
     return list;
   }
 }
+

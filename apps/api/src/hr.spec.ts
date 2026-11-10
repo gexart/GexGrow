@@ -511,3 +511,4 @@ describe('Step 4: HR, Attendance & Payroll (AGENTS.md §4 & Phase 2 prompt §4)'
     });
   });
 });
+

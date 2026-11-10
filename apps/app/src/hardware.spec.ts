@@ -76,3 +76,4 @@ describe('Hardware Client & Peripherals (Phase 2 Step 10)', () => {
     expect(result.authCode).toBeDefined();
   });
 });
+

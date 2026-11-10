@@ -100,3 +100,4 @@ export const translations: Record<SupportedLanguage, TranslationDictionary> = {
 export function getTranslation(lang: SupportedLanguage = 'en'): TranslationDictionary {
   return translations[lang] || translations.en;
 }
+

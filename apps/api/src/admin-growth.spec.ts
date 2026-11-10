@@ -355,3 +355,4 @@ describe('Super Admin Growth Tools (Phase 2 Step 12)', () => {
     expect(summary.npsScore).toBe(70); // Excellent SaaS NPS (+70)
   });
 });
+

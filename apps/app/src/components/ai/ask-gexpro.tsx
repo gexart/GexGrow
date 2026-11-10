@@ -120,20 +120,18 @@ export function AskGexProDrawer({ isOpen, onClose }: { isOpen: boolean; onClose:
               className={`flex gap-2.5 ${m.sender === 'USER' ? 'flex-row-reverse' : 'flex-row'}`}
             >
               <div
-                className={`h-7 w-7 rounded-lg flex items-center justify-center text-xs shrink-0 ${
-                  m.sender === 'USER'
+                className={`h-7 w-7 rounded-lg flex items-center justify-center text-xs shrink-0 ${m.sender === 'USER'
                     ? 'bg-primary text-primary-foreground'
                     : 'bg-muted text-muted-foreground'
-                }`}
+                  }`}
               >
                 {m.sender === 'USER' ? <User className="h-3.5 w-3.5" /> : <Bot className="h-3.5 w-3.5" />}
               </div>
               <div
-                className={`max-w-[80%] rounded-2xl p-3 text-xs leading-relaxed ${
-                  m.sender === 'USER'
+                className={`max-w-[80%] rounded-2xl p-3 text-xs leading-relaxed ${m.sender === 'USER'
                     ? 'bg-primary text-primary-foreground rounded-tr-none'
                     : 'bg-muted text-foreground rounded-tl-none border border-border'
-                }`}
+                  }`}
               >
                 <p>{m.text}</p>
                 {m.toolCalled && (

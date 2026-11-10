@@ -18,7 +18,7 @@ export interface CheckApprovalInput {
 }
 
 export class ApprovalsService {
-  constructor(private sql: any) {}
+  constructor(private sql: any) { }
 
   createRule(input: ApprovalRuleInput) {
     const id = `appr_rule_${newId()}`;
@@ -108,7 +108,7 @@ export class ApprovalsService {
 // ==========================================
 
 export class CustomFieldsService {
-  constructor(private sql: any) {}
+  constructor(private sql: any) { }
 
   defineField(input: {
     entityType: 'ITEM' | 'PARTY' | 'INVOICE';
@@ -182,7 +182,7 @@ export class CustomFieldsService {
 // ==========================================
 
 export class PublicApiService {
-  constructor(private sql: any) {}
+  constructor(private sql: any) { }
 
   async generateApiKey(name: string, scopes: string[] = ['read:invoices', 'write:invoices', 'read:items']) {
     const rawKey = `gx_live_${newId()}${newId()}`;
@@ -251,7 +251,7 @@ export class PublicApiService {
 // ==========================================
 
 export class AskGexProAiService {
-  constructor(private sql: any) {}
+  constructor(private sql: any) { }
 
   async askQuestion(question: string, userId = 'user_owner'): Promise<{
     answer: string;

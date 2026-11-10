@@ -259,3 +259,4 @@ hrRouter.post('/advances', async (c) => {
   const adv = await stub.createSalaryAdvance(body.employeeId, body.amountPaise, body.monthlyEmiPaise);
   return c.json({ success: true, data: adv });
 });
+

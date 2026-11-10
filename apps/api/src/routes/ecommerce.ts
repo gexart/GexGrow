@@ -286,3 +286,4 @@ ecommerceRouter.get('/storefront/:slug', async (c) => {
 
   return c.html(html);
 });
+

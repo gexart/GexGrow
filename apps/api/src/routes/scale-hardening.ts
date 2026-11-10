@@ -54,3 +54,4 @@ scaleHardeningRouter.get('/dpdp/export/:businessId/:userId', (c) => {
   const exportData = DpdpComplianceService.exportUserData(businessId, userId);
   return c.json({ ok: true, data: exportData });
 });
+

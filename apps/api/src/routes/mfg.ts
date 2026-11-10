@@ -239,3 +239,4 @@ mfgRouter.post('/wastage', async (c) => {
   const result = await stub.logWastage(parsed.data);
   return c.json({ success: true, data: result }, 201);
 });
+

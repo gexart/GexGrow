@@ -13,4 +13,5 @@ tokio-tungstenite = "0.20"
 futures-util = "0.3"
 
 [build-dependencies]
-tauri-build = "2.0.0"
+tauri-build = { version = "2.0.0", features = [] }
+

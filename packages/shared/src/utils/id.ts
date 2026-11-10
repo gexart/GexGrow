@@ -1,9 +1,16 @@
 import { init } from '@paralleldrive/cuid2';
 
-// 24-character collision-resistant cuid2 generator
-export const createId = init({
-  length: 24,
-});
+// Lazily initialized cuid2 generator to comply with Cloudflare Workers global scope restrictions
+let _generator: (() => string) | null = null;
 
+function getGenerator(): () => string {
+  if (!_generator) {
+    _generator = init({ length: 24 });
+  }
+  return _generator;
+}
+
+export const createId = (): string => getGenerator()();
 export const newId = createId;
+
 

@@ -449,3 +449,4 @@ describe('Step 2.7 — E-Commerce Storefront Engine', () => {
     expect(mockSql.abandonedCarts[0].reminder_sent_at).not.toBeNull();
   });
 });
+

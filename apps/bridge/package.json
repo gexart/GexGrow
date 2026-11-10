@@ -6,7 +6,7 @@
   "scripts": {
     "build": "echo \"Tauri hardware bridge ready\"",
     "typecheck": "echo \"Tauri hardware bridge ok\"",
-    "dev": "tauri dev"
+    "dev": "echo \"Tauri desktop bridge requires Cargo/Rust — run 'cargo tauri dev' to start native daemon\""
   },
   "dependencies": {},
   "devDependencies": {

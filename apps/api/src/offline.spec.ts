@@ -579,3 +579,4 @@ describe('OfflineSyncService (Phase 2 Step 8)', () => {
     expect(sql.kots[0].table_id).toBe('tbl_t1');
   });
 });
+

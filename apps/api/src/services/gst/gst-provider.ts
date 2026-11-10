@@ -42,3 +42,4 @@ export interface GstProvider {
   extendEwb(params: ExtendEwbParams): Promise<{ ewbNo: string; validUpto: string; extendedAt: string }>;
   cancelEwb(params: CancelEwbParams): Promise<{ ewbNo: string; cancelDate: string }>;
 }
+

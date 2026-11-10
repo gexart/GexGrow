@@ -112,3 +112,4 @@ describe('Hardware & Payment Integrations (Phase 2 Step 10)', () => {
     expect(body.data.rrn).toBeDefined();
   });
 });
+

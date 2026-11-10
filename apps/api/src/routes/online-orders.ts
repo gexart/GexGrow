@@ -220,3 +220,4 @@ onlineOrdersRouter.post('/table-qr/order', async (c) => {
   const result = await stub.placeTableQrOrder(parsed.data.sessionToken, parsed.data.items);
   return c.json({ success: true, data: result }, 201);
 });
+

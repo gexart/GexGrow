@@ -577,3 +577,4 @@ describe('Step 3: CRM, Loyalty & Campaigns (AGENTS.md §4 & Phase 2 prompt §3)'
     });
   });
 });
+
