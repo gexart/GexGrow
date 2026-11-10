@@ -41,3 +41,23 @@ Before taking GexPro live for real Indian business customers, the business owner
 
 ## 5. Cloudflare Turnstile (Anti-Bot Protection)
 - [ ] `TURNSTILE_SITE_KEY` & `TURNSTILE_SECRET`: Generated in Cloudflare dashboard for public signup and demo booking forms.
+
+---
+
+## 6. Phase 2 Third-Party Integrations
+- [ ] **GSP / ASP E-Invoice & E-Way Bill Account:**
+  - Registered GSP credentials (ClearTax / MasterIndia / NIC GST sandbox).
+  - `GST_GSP_CLIENT_ID`, `GST_GSP_CLIENT_SECRET`, `GST_GSP_AUTH_TOKEN`.
+- [ ] **Meta / WhatsApp Cloud API (or Gupshup):**
+  - Meta for Developers registered WhatsApp Business App.
+  - `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_WABA_ID`.
+  - Approved template: `invoice_notification`, `order_confirmed`, `payment_reminder`.
+- [ ] **UrbanPiper (Swiggy & Zomato Aggregator Bridge):**
+  - UrbanPiper 'Atlas' and 'Hub' merchant API credentials (`URBANPIPER_API_KEY`, `URBANPIPER_USERNAME`).
+- [ ] **Shiprocket (E-Commerce Logistics & Shipping):**
+  - Registered Shiprocket account with active wallet balance.
+  - `SHIPROCKET_EMAIL`, `SHIPROCKET_PASSWORD`.
+- [ ] **Native Mobile Store Developer Accounts:**
+  - Apple Developer Account ($99/year) with Team ID and Distribution Certificate.
+  - Google Play Console Account ($25 one-time fee) with Service Account JSON for automated Fastlane deployment.
+
