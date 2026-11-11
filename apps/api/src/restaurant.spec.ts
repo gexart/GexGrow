@@ -123,193 +123,327 @@ class MockRestaurantSqlite {
     };
   }
 
-  exec(statement: string): { next: () => { done: boolean; value?: any }; [Symbol.iterator]: () => any } {
+  exec(statement: string, ...bindings: any[]): { next: () => { done: boolean; value?: any }; [Symbol.iterator]: () => any } {
     const trimmed = statement.trim().replace(/\s+/g, ' ');
 
     // 1. INSERT INTO restaurant_floors
     if (trimmed.startsWith('INSERT INTO restaurant_floors')) {
-      const match = trimmed.match(/VALUES\s*\('(.*?)',\s*'(.*?)',\s*'(.*?)',\s*(\d+),\s*'(.*?)'\)/i);
-      if (match) {
+      if (bindings.length >= 5) {
         this.restaurantFloors.push({
-          id: match[1],
-          branch_id: match[2],
-          name: match[3],
-          sort_order: Number(match[4]),
-          created_at: match[5],
+          id: bindings[0],
+          branch_id: bindings[1],
+          name: bindings[2],
+          sort_order: Number(bindings[3]),
+          created_at: bindings[4],
         });
+      } else {
+        const match = trimmed.match(/VALUES\s*\('(.*?)',\s*'(.*?)',\s*'(.*?)',\s*(\d+),\s*'(.*?)'\)/i);
+        if (match) {
+          this.restaurantFloors.push({
+            id: match[1],
+            branch_id: match[2],
+            name: match[3],
+            sort_order: Number(match[4]),
+            created_at: match[5],
+          });
+        }
       }
       return this.emptyResult();
     }
 
     // 2. INSERT INTO restaurant_tables
     if (trimmed.startsWith('INSERT INTO restaurant_tables')) {
-      const match = trimmed.match(/VALUES\s*\('(.*?)',\s*'(.*?)',\s*'(.*?)',\s*(\d+),\s*'(.*?)',\s*'(.*?)'\)/i);
-      if (match) {
+      if (bindings.length >= 6) {
         this.restaurantTables.push({
-          id: match[1],
-          floor_id: match[2],
-          table_no: match[3],
-          capacity: Number(match[4]),
-          status: match[5],
+          id: bindings[0],
+          floor_id: bindings[1],
+          table_no: bindings[2],
+          capacity: Number(bindings[3]),
+          status: bindings[4],
           current_order_id: null,
           active_since: null,
-          created_at: match[6],
+          created_at: bindings[5],
         });
+      } else {
+        const match = trimmed.match(/VALUES\s*\('(.*?)',\s*'(.*?)',\s*'(.*?)',\s*(\d+),\s*'(.*?)',\s*'(.*?)'\)/i);
+        if (match) {
+          this.restaurantTables.push({
+            id: match[1],
+            floor_id: match[2],
+            table_no: match[3],
+            capacity: Number(match[4]),
+            status: match[5],
+            current_order_id: null,
+            active_since: null,
+            created_at: match[6],
+          });
+        }
       }
       return this.emptyResult();
     }
 
     // 3. INSERT INTO menu_categories
     if (trimmed.startsWith('INSERT INTO menu_categories')) {
-      const match = trimmed.match(/VALUES\s*\('(.*?)',\s*'(.*?)',\s*(\d+),\s*(\d+),\s*'(.*?)'\)/i);
-      if (match) {
+      if (bindings.length >= 5) {
         this.menuCategories.push({
-          id: match[1],
-          name: match[2],
-          sort_order: Number(match[3]),
-          is_active: Number(match[4]),
-          created_at: match[5],
+          id: bindings[0],
+          name: bindings[1],
+          sort_order: Number(bindings[2]),
+          is_active: Number(bindings[3]),
+          created_at: bindings[4],
         });
+      } else {
+        const match = trimmed.match(/VALUES\s*\('(.*?)',\s*'(.*?)',\s*(\d+),\s*(\d+),\s*'(.*?)'\)/i);
+        if (match) {
+          this.menuCategories.push({
+            id: match[1],
+            name: match[2],
+            sort_order: Number(match[3]),
+            is_active: Number(match[4]),
+            created_at: match[5],
+          });
+        }
       }
       return this.emptyResult();
     }
 
     // 4. INSERT INTO menu_items
     if (trimmed.startsWith('INSERT INTO menu_items')) {
-      const match = trimmed.match(/VALUES\s*\('(.*?)',\s*'(.*?)',\s*'(.*?)',\s*'(.*?)',\s*'(.*?)',\s*(\d+),\s*(\d+),\s*(\d+),\s*'(.*?)',\s*(\d+),\s*(\d+),\s*'(.*?)'\)/i);
-      if (match) {
+      if (bindings.length >= 12) {
         this.menuItems.push({
-          id: match[1],
-          item_id: match[2],
-          category_id: match[3],
-          name: match[4],
-          short_code: match[5],
-          is_veg: Number(match[6]),
-          spice_level: Number(match[7]),
-          prep_time_minutes: Number(match[8]),
-          station: match[9],
-          price_paise: Number(match[10]),
-          is_available: Number(match[11]),
-          created_at: match[12],
+          id: bindings[0],
+          item_id: bindings[1],
+          category_id: bindings[2],
+          name: bindings[3],
+          short_code: bindings[4],
+          is_veg: Number(bindings[5]),
+          spice_level: Number(bindings[6]),
+          prep_time_minutes: Number(bindings[7]),
+          station: bindings[8],
+          price_paise: Number(bindings[9]),
+          is_available: Number(bindings[10]),
+          created_at: bindings[11],
         });
+      } else {
+        const match = trimmed.match(/VALUES\s*\('(.*?)',\s*'(.*?)',\s*'(.*?)',\s*'(.*?)',\s*'(.*?)',\s*(\d+),\s*(\d+),\s*(\d+),\s*'(.*?)',\s*(\d+),\s*(\d+),\s*'(.*?)'\)/i);
+        if (match) {
+          this.menuItems.push({
+            id: match[1],
+            item_id: match[2],
+            category_id: match[3],
+            name: match[4],
+            short_code: match[5],
+            is_veg: Number(match[6]),
+            spice_level: Number(match[7]),
+            prep_time_minutes: Number(match[8]),
+            station: match[9],
+            price_paise: Number(match[10]),
+            is_available: Number(match[11]),
+            created_at: match[12],
+          });
+        }
       }
       return this.emptyResult();
     }
 
     // 5. INSERT INTO restaurant_orders
     if (trimmed.startsWith('INSERT INTO restaurant_orders')) {
-      const match = trimmed.match(/VALUES\s*\('(.*?)',\s*'(.*?)',\s*'(.*?)',\s*(NULL|'.*?'),\s*'(.*?)',\s*'(.*?)',\s*'(.*?)',\s*(\d+),\s*'(.*?)',\s*'(.*?)',\s*'(.*?)'\)/i);
-      if (match) {
-        const tableId = match[4] === 'NULL' ? null : match[4].replace(/'/g, '');
+      if (bindings.length >= 11) {
         this.restaurantOrders.push({
-          id: match[1],
-          order_no: match[2],
-          branch_id: match[3],
-          table_id: tableId,
-          order_type: match[5],
-          customer_phone: match[6],
-          customer_name: match[7],
-          guest_count: Number(match[8]),
-          status: match[9],
-          steward_id: match[10],
+          id: bindings[0],
+          order_no: bindings[1],
+          branch_id: bindings[2],
+          table_id: bindings[3] || null,
+          order_type: bindings[4],
+          customer_phone: bindings[5],
+          customer_name: bindings[6],
+          guest_count: Number(bindings[7]),
+          status: bindings[8],
+          steward_id: bindings[9],
           subtotal_paise: 0,
           discount_paise: 0,
           service_charge_paise: 0,
           tax_total_paise: 0,
           total_paise: 0,
-          created_at: match[11],
+          created_at: bindings[10],
         });
+      } else {
+        const match = trimmed.match(/VALUES\s*\('(.*?)',\s*'(.*?)',\s*'(.*?)',\s*(NULL|'.*?'),\s*'(.*?)',\s*'(.*?)',\s*'(.*?)',\s*(\d+),\s*'(.*?)',\s*'(.*?)',\s*'(.*?)'\)/i);
+        if (match) {
+          const tableId = match[4] === 'NULL' ? null : match[4].replace(/'/g, '');
+          this.restaurantOrders.push({
+            id: match[1],
+            order_no: match[2],
+            branch_id: match[3],
+            table_id: tableId,
+            order_type: match[5],
+            customer_phone: match[6],
+            customer_name: match[7],
+            guest_count: Number(match[8]),
+            status: match[9],
+            steward_id: match[10],
+            subtotal_paise: 0,
+            discount_paise: 0,
+            service_charge_paise: 0,
+            tax_total_paise: 0,
+            total_paise: 0,
+            created_at: match[11],
+          });
+        }
       }
       return this.emptyResult();
     }
 
     // 6. INSERT INTO kots
     if (trimmed.startsWith('INSERT INTO kots')) {
-      const match = trimmed.match(/VALUES\s*\('(.*?)',\s*'(.*?)',\s*'(.*?)',\s*'(.*?)',\s*(NULL|'.*?'),\s*(\d+),\s*'(.*?)',\s*'(.*?)',\s*'(.*?)',\s*'(.*?)'\)/i);
-      if (match) {
-        const tableId = match[5] === 'NULL' ? null : match[5].replace(/'/g, '');
+      if (bindings.length >= 10) {
         this.kots.push({
-          id: match[1],
-          kot_no: match[2],
-          order_id: match[3],
-          branch_id: match[4],
-          table_id: tableId,
-          token_no: Number(match[6]),
-          kitchen_notes: match[7],
-          status: match[8],
-          printed_at: match[9],
-          created_at: match[10],
+          id: bindings[0],
+          kot_no: bindings[1],
+          order_id: bindings[2],
+          branch_id: bindings[3],
+          table_id: bindings[4] || null,
+          token_no: Number(bindings[5]),
+          kitchen_notes: bindings[6],
+          status: bindings[7],
+          printed_at: bindings[8],
+          created_at: bindings[9],
         });
+      } else {
+        const match = trimmed.match(/VALUES\s*\('(.*?)',\s*'(.*?)',\s*'(.*?)',\s*'(.*?)',\s*(NULL|'.*?'),\s*(\d+),\s*'(.*?)',\s*'(.*?)',\s*'(.*?)',\s*'(.*?)'\)/i);
+        if (match) {
+          const tableId = match[5] === 'NULL' ? null : match[5].replace(/'/g, '');
+          this.kots.push({
+            id: match[1],
+            kot_no: match[2],
+            order_id: match[3],
+            branch_id: match[4],
+            table_id: tableId,
+            token_no: Number(match[6]),
+            kitchen_notes: match[7],
+            status: match[8],
+            printed_at: match[9],
+            created_at: match[10],
+          });
+        }
       }
       return this.emptyResult();
     }
 
     // 7. INSERT INTO kot_items
     if (trimmed.startsWith('INSERT INTO kot_items')) {
-      const match = trimmed.match(/VALUES\s*\('(.*?)',\s*'(.*?)',\s*'(.*?)',\s*'(.*?)',\s*(\d+),\s*'(.*?)',\s*(\d+),\s*'(.*?)',\s*'(.*?)'\)/i);
-      if (match) {
+      if (bindings.length >= 9) {
         this.kotItems.push({
-          id: match[1],
-          kot_id: match[2],
-          menu_item_id: match[3],
-          name: match[4],
-          quantity_thousandths: Number(match[5]),
-          station: match[6],
-          unit_price_paise: Number(match[7]),
-          notes: match[8],
-          status: match[9],
+          id: bindings[0],
+          kot_id: bindings[1],
+          menu_item_id: bindings[2],
+          name: bindings[3],
+          quantity_thousandths: Number(bindings[4]),
+          station: bindings[5],
+          unit_price_paise: Number(bindings[6]),
+          notes: bindings[7],
+          status: bindings[8],
         });
+      } else {
+        const match = trimmed.match(/VALUES\s*\('(.*?)',\s*'(.*?)',\s*'(.*?)',\s*'(.*?)',\s*(\d+),\s*'(.*?)',\s*(\d+),\s*'(.*?)',\s*'(.*?)'\)/i);
+        if (match) {
+          this.kotItems.push({
+            id: match[1],
+            kot_id: match[2],
+            menu_item_id: match[3],
+            name: match[4],
+            quantity_thousandths: Number(match[5]),
+            station: match[6],
+            unit_price_paise: Number(match[7]),
+            notes: match[8],
+            status: match[9],
+          });
+        }
       }
       return this.emptyResult();
     }
 
     // 8. INSERT INTO payments
     if (trimmed.startsWith('INSERT INTO payments')) {
-      const match = trimmed.match(/VALUES\s*\('(.*?)',\s*'(.*?)',\s*'(.*?)',\s*'(.*?)',\s*'(.*?)',\s*(\d+),\s*'(.*?)',\s*'(.*?)',\s*'(.*?)',\s*'(.*?)'\)/i);
-      if (match) {
+      if (bindings.length >= 10) {
         this.payments.push({
-          id: match[1],
-          payment_no: match[2],
-          doc_type: match[3],
-          doc_id: match[4],
-          party_id: match[5],
-          amount_paise: Number(match[6]),
-          payment_mode: match[7],
-          reference_no: match[8],
-          payment_date: match[9],
-          created_at: match[10],
+          id: bindings[0],
+          payment_no: bindings[1],
+          doc_type: bindings[2],
+          doc_id: bindings[3],
+          party_id: bindings[4],
+          amount_paise: Number(bindings[5]),
+          payment_mode: bindings[6],
+          reference_no: bindings[7],
+          payment_date: bindings[8],
+          created_at: bindings[9],
         });
+      } else {
+        const match = trimmed.match(/VALUES\s*\('(.*?)',\s*'(.*?)',\s*'(.*?)',\s*'(.*?)',\s*'(.*?)',\s*(\d+),\s*'(.*?)',\s*'(.*?)',\s*'(.*?)',\s*'(.*?)'\)/i);
+        if (match) {
+          this.payments.push({
+            id: match[1],
+            payment_no: match[2],
+            doc_type: match[3],
+            doc_id: match[4],
+            party_id: match[5],
+            amount_paise: Number(match[6]),
+            payment_mode: match[7],
+            reference_no: match[8],
+            payment_date: match[9],
+            created_at: match[10],
+          });
+        }
       }
       return this.emptyResult();
     }
 
     // 9. INSERT INTO audit_logs
     if (trimmed.startsWith('INSERT INTO audit_logs')) {
-      const match = trimmed.match(/VALUES\s*\('(.*?)',\s*'(.*?)',\s*'(.*?)',\s*'(.*?)',\s*'(.*?)',\s*'(.*?)',\s*'(.*?)',\s*'(.*?)'\)/i);
-      if (match) {
+      if (bindings.length >= 8) {
         this.auditLogs.push({
-          id: match[1],
-          user_id: match[2],
-          action: match[3],
-          entity: match[4],
-          entity_id: match[5],
-          before_json: match[6],
-          after_json: match[7],
-          created_at: match[8],
+          id: bindings[0],
+          user_id: bindings[1],
+          action: bindings[2],
+          entity: bindings[3],
+          entity_id: bindings[4],
+          before_json: bindings[5],
+          after_json: bindings[6],
+          created_at: bindings[7],
         });
+      } else {
+        const match = trimmed.match(/VALUES\s*\('(.*?)',\s*'(.*?)',\s*'(.*?)',\s*'(.*?)',\s*'(.*?)',\s*'(.*?)',\s*'(.*?)',\s*'(.*?)'\)/i);
+        if (match) {
+          this.auditLogs.push({
+            id: match[1],
+            user_id: match[2],
+            action: match[3],
+            entity: match[4],
+            entity_id: match[5],
+            before_json: match[6],
+            after_json: match[7],
+            created_at: match[8],
+          });
+        }
       }
       return this.emptyResult();
     }
 
     // 10. UPDATES
     if (trimmed.startsWith('UPDATE restaurant_tables SET')) {
-      const tMatch = trimmed.match(/WHERE id = '(.*?)'/i);
-      const tbl = this.restaurantTables.find((t) => t.id === tMatch?.[1]);
+      const tableId = trimmed.includes('WHERE id = ?') ? bindings[bindings.length - 1] : trimmed.match(/WHERE id = '(.*?)'/i)?.[1];
+      const tbl = this.restaurantTables.find((t) => t.id === tableId);
       if (tbl) {
-        if (trimmed.includes("status = 'VACANT'")) {
+        if (trimmed.includes("status = 'VACANT'") || (trimmed.includes('status = ?') && bindings[0] === 'VACANT')) {
           tbl.status = 'VACANT';
           tbl.current_order_id = null;
           tbl.active_since = null;
+        } else if (trimmed.includes("status = 'BILLED'") || (trimmed.includes('status = ?') && bindings[0] === 'BILLED')) {
+          tbl.status = 'BILLED';
+        } else if (trimmed.includes('status = ?')) {
+          tbl.status = bindings[0];
+          tbl.current_order_id = bindings[1];
+          tbl.active_since = bindings[2];
         } else {
           const sMatch = trimmed.match(/status = '(.*?)'/i);
           const oMatch = trimmed.match(/current_order_id = '(.*?)'/i);
@@ -323,29 +457,43 @@ class MockRestaurantSqlite {
     }
 
     if (trimmed.startsWith('UPDATE restaurant_orders SET')) {
-      const oMatch = trimmed.match(/WHERE id = '(.*?)'/i);
-      const ord = this.restaurantOrders.find((o) => o.id === oMatch?.[1]);
+      const orderId = trimmed.includes('WHERE id = ?') ? bindings[bindings.length - 1] : trimmed.match(/WHERE id = '(.*?)'/i)?.[1];
+      const ord = this.restaurantOrders.find((o) => o.id === orderId);
       if (ord) {
-        if (trimmed.includes("status = 'BILLED'")) ord.status = 'BILLED';
-        if (trimmed.includes("status = 'VOID'")) ord.status = 'VOID';
-        if (trimmed.includes("status = 'SETTLED'")) {
+        if (trimmed.includes("status = 'BILLED'") || (trimmed.includes('status = ?') && bindings[0] === 'BILLED')) ord.status = 'BILLED';
+        if (trimmed.includes("status = 'VOID'") || (trimmed.includes('status = ?') && bindings[0] === 'VOID')) ord.status = 'VOID';
+        if (trimmed.includes("status = 'SETTLED'") || (trimmed.includes('status = ?') && bindings[0] === 'SETTLED')) {
           ord.status = 'SETTLED';
-          const subM = trimmed.match(/\bsubtotal_paise = (\d+)/i);
-          const disM = trimmed.match(/\bdiscount_paise = (\d+)/i);
-          const svcM = trimmed.match(/\bservice_charge_paise = (\d+)/i);
-          const taxM = trimmed.match(/\btax_total_paise = (\d+)/i);
-          const totM = trimmed.match(/(?<!tax_|sub)total_paise = (\d+)/i);
-          if (subM) ord.subtotal_paise = Number(subM[1]);
-          if (disM) ord.discount_paise = Number(disM[1]);
-          if (svcM) ord.service_charge_paise = Number(svcM[1]);
-          if (taxM) ord.tax_total_paise = Number(taxM[1]);
-          if (totM) ord.total_paise = Number(totM[1]);
+          if (bindings.length >= 8) {
+            ord.subtotal_paise = Number(bindings[1]);
+            ord.discount_paise = Number(bindings[2]);
+            ord.service_charge_paise = Number(bindings[3]);
+            ord.tax_total_paise = Number(bindings[4]);
+            ord.round_off_paise = Number(bindings[5]);
+            ord.total_paise = Number(bindings[6]);
+            ord.closed_at = bindings[7];
+          } else {
+            const subM = trimmed.match(/\bsubtotal_paise = (\d+)/i);
+            const disM = trimmed.match(/\bdiscount_paise = (\d+)/i);
+            const svcM = trimmed.match(/\bservice_charge_paise = (\d+)/i);
+            const taxM = trimmed.match(/\btax_total_paise = (\d+)/i);
+            const totM = trimmed.match(/(?<!tax_|sub)total_paise = (\d+)/i);
+            if (subM) ord.subtotal_paise = Number(subM[1]);
+            if (disM) ord.discount_paise = Number(disM[1]);
+            if (svcM) ord.service_charge_paise = Number(svcM[1]);
+            if (taxM) ord.tax_total_paise = Number(taxM[1]);
+            if (totM) ord.total_paise = Number(totM[1]);
+          }
         }
-        if (trimmed.includes('subtotal_paise =')) {
+        if (trimmed.includes('subtotal_paise = ?')) {
+          ord.subtotal_paise = Number(bindings[0]);
+        } else if (trimmed.includes('subtotal_paise =')) {
           const subM = trimmed.match(/subtotal_paise = (\d+)/i);
           if (subM) ord.subtotal_paise = Number(subM[1]);
         }
-        if (trimmed.includes('table_id =')) {
+        if (trimmed.includes('table_id = ?')) {
+          ord.table_id = bindings[0];
+        } else if (trimmed.includes('table_id =')) {
           const tabM = trimmed.match(/table_id = '(.*?)'/i);
           if (tabM) ord.table_id = tabM[1];
         }
@@ -354,7 +502,19 @@ class MockRestaurantSqlite {
     }
 
     if (trimmed.startsWith('UPDATE kots SET')) {
-      if (trimmed.includes('order_id =')) {
+      if (trimmed.includes('WHERE order_id = ?')) {
+        const whereOrderId = bindings[bindings.length - 1];
+        for (const k of this.kots) {
+          if (k.order_id === whereOrderId) {
+            if (trimmed.startsWith('UPDATE kots SET order_id = ?')) {
+              k.order_id = bindings[0];
+              k.table_id = bindings[1];
+            } else if (trimmed.startsWith('UPDATE kots SET table_id = ?')) {
+              k.table_id = bindings[0];
+            }
+          }
+        }
+      } else if (trimmed.includes('order_id =')) {
         const tMatch = trimmed.match(/order_id = '(.*?)'/i);
         const tbMatch = trimmed.match(/table_id = '(.*?)'/i);
         const wMatch = trimmed.match(/WHERE order_id = '(.*?)'/i);
@@ -372,6 +532,9 @@ class MockRestaurantSqlite {
             if (tbMatch) k.table_id = tbMatch[1];
           }
         }
+      } else if (trimmed.includes('WHERE id = ?')) {
+        const kot = this.kots.find((k) => k.id === bindings[1]);
+        if (kot) kot.status = bindings[0];
       } else if (trimmed.includes('status =')) {
         const sMatch = trimmed.match(/status = '(.*?)'/i);
         const kMatch = trimmed.match(/WHERE id = '(.*?)'/i);
@@ -382,16 +545,27 @@ class MockRestaurantSqlite {
     }
 
     if (trimmed.startsWith('UPDATE kot_items SET')) {
-      const sMatch = trimmed.match(/status = '(.*?)'/i);
-      const kMatch = trimmed.match(/WHERE id = '(.*?)'/i);
-      const kotM = trimmed.match(/WHERE kot_id = '(.*?)'/i);
-      if (kMatch && sMatch) {
-        const ki = this.kotItems.find((i) => i.id === kMatch[1]);
-        if (ki) ki.status = sMatch[1];
-      } else if (kotM && sMatch) {
+      if (trimmed.includes('WHERE id = ?')) {
+        const ki = this.kotItems.find((i) => i.id === bindings[1]);
+        if (ki) ki.status = bindings[0];
+      } else if (trimmed.includes('WHERE kot_id = ?')) {
         for (const i of this.kotItems) {
-          if (i.kot_id === kotM[1] && i.status !== 'CANCELLED') {
-            i.status = sMatch[1];
+          if (i.kot_id === bindings[1] && i.status !== 'CANCELLED') {
+            i.status = bindings[0];
+          }
+        }
+      } else {
+        const sMatch = trimmed.match(/status = '(.*?)'/i);
+        const kMatch = trimmed.match(/WHERE id = '(.*?)'/i);
+        const kotM = trimmed.match(/WHERE kot_id = '(.*?)'/i);
+        if (kMatch && sMatch) {
+          const ki = this.kotItems.find((i) => i.id === kMatch[1]);
+          if (ki) ki.status = sMatch[1];
+        } else if (kotM && sMatch) {
+          for (const i of this.kotItems) {
+            if (i.kot_id === kotM[1] && i.status !== 'CANCELLED') {
+              i.status = sMatch[1];
+            }
           }
         }
       }
@@ -400,17 +574,23 @@ class MockRestaurantSqlite {
 
     // 11. SELECTS
     if (trimmed.includes('FROM restaurant_floors')) {
-      return this.createResult(this.restaurantFloors);
+      const branchId = trimmed.includes('WHERE branch_id = ?') ? bindings[0] : null;
+      const res = this.restaurantFloors.filter((f) => !branchId || f.branch_id === branchId);
+      return this.createResult(res);
     }
 
     if (trimmed.includes('FROM restaurant_tables')) {
+      if (trimmed.includes('WHERE id = ?')) {
+        const tbl = this.restaurantTables.find((t) => t.id === bindings[0]);
+        return this.createResult(tbl ? [tbl] : []);
+      }
       if (trimmed.includes('WHERE id =')) {
         const id = trimmed.match(/WHERE id = '(.*?)'/i)?.[1];
         const tbl = this.restaurantTables.find((t) => t.id === id);
         return this.createResult(tbl ? [tbl] : []);
       }
       // Floor join
-      const floorId = trimmed.match(/WHERE t\.floor_id = '(.*?)'/i)?.[1];
+      const floorId = trimmed.includes('WHERE t.floor_id = ?') ? bindings[0] : trimmed.match(/WHERE t\.floor_id = '(.*?)'/i)?.[1];
       const res = this.restaurantTables
         .filter((t) => !floorId || t.floor_id === floorId)
         .map((t) => {
@@ -451,6 +631,14 @@ class MockRestaurantSqlite {
     if (trimmed.includes('FROM restaurant_orders')) {
       if (trimmed.includes('count(*) as cnt')) {
         return this.createResult([{ cnt: this.restaurantOrders.length }]);
+      }
+      if (trimmed.includes('WHERE o.id = ?')) {
+        const ord = this.restaurantOrders.find((o) => o.id === bindings[0]);
+        if (ord) {
+          const tbl = this.restaurantTables.find((t) => t.id === ord.table_id);
+          return this.createResult([{ ...ord, table_no: tbl?.table_no || null }]);
+        }
+        return this.createResult([]);
       }
       if (trimmed.includes('WHERE o.id =')) {
         const id = trimmed.match(/WHERE o\.id = '(.*?)'/i)?.[1];
@@ -493,7 +681,7 @@ class MockRestaurantSqlite {
 
     if (trimmed.includes('FROM kot_items')) {
       if (trimmed.includes('sum(ki.unit_price_paise * ki.quantity_thousandths / 1000)')) {
-        const ordId = trimmed.match(/WHERE k\.order_id = '(.*?)'/i)?.[1];
+        const ordId = trimmed.includes('WHERE k.order_id = ?') ? bindings[0] : trimmed.match(/WHERE k\.order_id = '(.*?)'/i)?.[1];
         let subtotal = 0;
         for (const ki of this.kotItems) {
           const k = this.kots.find((kot) => kot.id === ki.kot_id);
@@ -503,6 +691,15 @@ class MockRestaurantSqlite {
         }
         return this.createResult([{ subtotal }]);
       }
+      if (trimmed.includes('WHERE kot_id = ?')) {
+        const kotId = bindings[0];
+        const station = trimmed.includes('station = ?') ? bindings[1] : undefined;
+        let filtered = this.kotItems.filter((i) => i.kot_id === kotId && i.status !== 'CANCELLED');
+        if (station) {
+          filtered = filtered.filter((i) => i.station === station);
+        }
+        return this.createResult(filtered);
+      }
       if (trimmed.includes('WHERE kot_id =')) {
         const kotId = trimmed.match(/WHERE kot_id = '(.*?)'/i)?.[1];
         const station = trimmed.match(/station = '(.*?)'/i)?.[1];
@@ -511,6 +708,14 @@ class MockRestaurantSqlite {
           filtered = filtered.filter((i) => i.station === station);
         }
         return this.createResult(filtered);
+      }
+      if (trimmed.includes('WHERE k.order_id = ?')) {
+        const ordId = bindings[0];
+        const res = this.kotItems.filter((ki) => {
+          const k = this.kots.find((kot) => kot.id === ki.kot_id);
+          return k && k.order_id === ordId && ki.status !== 'CANCELLED';
+        });
+        return this.createResult(res);
       }
       if (trimmed.includes('WHERE k.order_id =')) {
         const ordId = trimmed.match(/WHERE k\.order_id = '(.*?)'/i)?.[1];
@@ -539,6 +744,10 @@ class MockRestaurantSqlite {
 
     // For Inventory / Posting integration
     if (trimmed.includes('FROM accounts')) {
+      if (trimmed.includes('WHERE code = ?')) {
+        const acc = this.accounts.find((a) => a.code === bindings[0]);
+        return this.createResult(acc ? [acc] : []);
+      }
       if (trimmed.includes("code = '")) {
         const code = trimmed.match(/code = '(.*?)'/i)?.[1];
         const acc = this.accounts.find((a) => a.code === code);
@@ -547,18 +756,30 @@ class MockRestaurantSqlite {
       return this.createResult(this.accounts);
     }
 
+    if (trimmed.includes('FROM recipes WHERE menu_item_id = ?')) {
+      const r = this.recipes.find((rec) => rec.menu_item_id === bindings[0]);
+      return this.createResult(r ? [r] : []);
+    }
     if (trimmed.includes('FROM recipes WHERE menu_item_id =')) {
       const mId = trimmed.match(/menu_item_id = '(.*?)'/i)?.[1];
       const r = this.recipes.find((rec) => rec.menu_item_id === mId);
       return this.createResult(r ? [r] : []);
     }
 
+    if (trimmed.includes('FROM recipe_ingredients WHERE recipe_id = ?')) {
+      const ings = this.recipeIngredients.filter((ri) => ri.recipe_id === bindings[0]);
+      return this.createResult(ings);
+    }
     if (trimmed.includes('FROM recipe_ingredients WHERE recipe_id =')) {
       const rId = trimmed.match(/recipe_id = '(.*?)'/i)?.[1];
       const ings = this.recipeIngredients.filter((ri) => ri.recipe_id === rId);
       return this.createResult(ings);
     }
 
+    if (trimmed.includes('FROM stock_balances WHERE item_id = ?')) {
+      const sb = this.stockBalances.find((s) => s.item_id === bindings[0]);
+      return this.createResult(sb ? [sb] : []);
+    }
     if (trimmed.includes('FROM stock_balances WHERE item_id =')) {
       const itId = trimmed.match(/item_id = '(.*?)'/i)?.[1];
       const sb = this.stockBalances.find((s) => s.item_id === itId);
@@ -566,10 +787,15 @@ class MockRestaurantSqlite {
     }
 
     if (trimmed.startsWith('UPDATE stock_balances SET')) {
-      const itMatch = trimmed.match(/item_id = '(.*?)'/i);
-      const qtyMatch = trimmed.match(/current_qty_thousandths = (\d+)/i);
-      const sb = this.stockBalances.find((s) => s.item_id === itMatch?.[1]);
-      if (sb && qtyMatch) sb.current_qty_thousandths = Number(qtyMatch[1]);
+      if (bindings.length >= 2) {
+        const sb = this.stockBalances.find((s) => s.item_id === bindings[bindings.length - 1]);
+        if (sb) sb.current_qty_thousandths = Number(bindings[0]);
+      } else {
+        const itMatch = trimmed.match(/item_id = '(.*?)'/i);
+        const qtyMatch = trimmed.match(/current_qty_thousandths = (\d+)/i);
+        const sb = this.stockBalances.find((s) => s.item_id === itMatch?.[1]);
+        if (sb && qtyMatch) sb.current_qty_thousandths = Number(qtyMatch[1]);
+      }
       return this.emptyResult();
     }
 
@@ -582,19 +808,34 @@ class MockRestaurantSqlite {
     }
 
     if (trimmed.startsWith('INSERT INTO journal_lines')) {
-      const match = trimmed.match(/VALUES\s*\('(.*?)',\s*'(.*?)',\s*'(.*?)',\s*(\d+),\s*(\d+),\s*'(.*?)'\)/i);
-      if (match) {
+      if (bindings.length >= 6) {
         this.journalLines.push({
-          id: match[1],
-          journal_entry_id: match[2],
-          account_id: match[3],
-          debit_paise: Number(match[4]),
-          credit_paise: Number(match[5]),
-          description: match[6],
+          id: bindings[0],
+          journal_entry_id: bindings[1],
+          account_id: bindings[2],
+          debit_paise: Number(bindings[3]),
+          credit_paise: Number(bindings[4]),
+          description: bindings[5],
         });
-        const acc = this.accounts.find((a) => a.id === match[3]);
+        const acc = this.accounts.find((a) => a.id === bindings[2]);
         if (acc) {
-          acc.balance_paise += Number(match[4]) - Number(match[5]);
+          acc.balance_paise += Number(bindings[3]) - Number(bindings[4]);
+        }
+      } else {
+        const match = trimmed.match(/VALUES\s*\('(.*?)',\s*'(.*?)',\s*'(.*?)',\s*(\d+),\s*(\d+),\s*'(.*?)'\)/i);
+        if (match) {
+          this.journalLines.push({
+            id: match[1],
+            journal_entry_id: match[2],
+            account_id: match[3],
+            debit_paise: Number(match[4]),
+            credit_paise: Number(match[5]),
+            description: match[6],
+          });
+          const acc = this.accounts.find((a) => a.id === match[3]);
+          if (acc) {
+            acc.balance_paise += Number(match[4]) - Number(match[5]);
+          }
         }
       }
       return this.emptyResult();

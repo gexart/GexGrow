@@ -12,7 +12,7 @@ import {
 } from '../db/business/schema';
 import { PostingService } from './posting';
 import { InventoryService } from './inventory';
-import { calculateDocumentGst, GstLineItemInput } from '@gexpro/shared';
+import { calculateDocumentGst, GstLineItemInput, newId } from '@gexpro/shared';
 
 export interface OpenTableOrderInput {
   branchId: string;
@@ -74,9 +74,9 @@ export class RestaurantService {
     let floors: any[] = [];
     if (rawSql?.exec) {
       const q = branchId
-        ? `SELECT * FROM restaurant_floors WHERE branch_id = '${branchId}' ORDER BY sort_order ASC`
+        ? `SELECT * FROM restaurant_floors WHERE branch_id = ? ORDER BY sort_order ASC`
         : `SELECT * FROM restaurant_floors ORDER BY sort_order ASC`;
-      const cursor = rawSql.exec(q);
+      const cursor = branchId ? rawSql.exec(q, branchId) : rawSql.exec(q);
       for (const row of cursor) {
         floors.push({
           id: row.id,
@@ -110,8 +110,9 @@ export class RestaurantService {
           `SELECT t.*, o.order_no, o.guest_count, o.subtotal_paise, o.steward_id ` +
             `FROM restaurant_tables t ` +
             `LEFT JOIN restaurant_orders o ON t.current_order_id = o.id ` +
-            `WHERE t.floor_id = '${floor.id}' ` +
+            `WHERE t.floor_id = ? ` +
             `ORDER BY t.table_no ASC`,
+          floor.id,
         );
         for (const t of tCursor) {
           tables.push({
@@ -140,12 +141,17 @@ export class RestaurantService {
 
   async createFloor(input: { branchId: string; name: string; sortOrder?: number }): Promise<any> {
     const rawSql = this.getSql();
-    const id = `floor_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const id = newId();
     const now = new Date().toISOString();
 
     if (rawSql?.exec) {
       rawSql.exec(
-        `INSERT INTO restaurant_floors (id, branch_id, name, sort_order, created_at) VALUES ('${id}', '${input.branchId}', '${input.name}', ${input.sortOrder || 0}, '${now}')`,
+        `INSERT INTO restaurant_floors (id, branch_id, name, sort_order, created_at) VALUES (?, ?, ?, ?, ?)`,
+        id,
+        input.branchId,
+        input.name,
+        input.sortOrder || 0,
+        now,
       );
     }
     return { id, ...input, createdAt: now };
@@ -157,12 +163,18 @@ export class RestaurantService {
     capacity?: number;
   }): Promise<any> {
     const rawSql = this.getSql();
-    const id = `tbl_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const id = newId();
     const now = new Date().toISOString();
 
     if (rawSql?.exec) {
       rawSql.exec(
-        `INSERT INTO restaurant_tables (id, floor_id, table_no, capacity, status, created_at) VALUES ('${id}', '${input.floorId}', '${input.tableNo}', ${input.capacity || 4}, 'VACANT', '${now}')`,
+        `INSERT INTO restaurant_tables (id, floor_id, table_no, capacity, status, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+        id,
+        input.floorId,
+        input.tableNo,
+        input.capacity || 4,
+        'VACANT',
+        now,
       );
     }
     return { id, ...input, status: 'VACANT', createdAt: now };
@@ -186,7 +198,7 @@ export class RestaurantService {
       }
 
       const iCursor = rawSql.exec(
-        `SELECT m.*, i.hsn_sac, i.selling_price_paise, i.tax_rate_basis_points ` +
+        `SELECT m.*, i.hsn_sac, i.sale_price_paise AS selling_price_paise, i.tax_rate_id ` +
           `FROM menu_items m ` +
           `LEFT JOIN items i ON m.item_id = i.id ` +
           `ORDER BY m.sort_order ASC, m.name ASC`,
@@ -207,7 +219,7 @@ export class RestaurantService {
           prepTimeMinutes: it.prep_time_minutes,
           station: it.station || 'Kitchen',
           pricePaise: it.price_paise || it.selling_price_paise || 0,
-          taxRateBasisPoints: it.tax_rate_basis_points || 500, // 5% standard GST
+          taxRateBasisPoints: 500, // 5% standard GST
           isAvailable: Boolean(it.is_available),
         });
       }
@@ -222,12 +234,17 @@ export class RestaurantService {
 
   async createMenuCategory(input: { name: string; sortOrder?: number }): Promise<any> {
     const rawSql = this.getSql();
-    const id = `cat_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const id = newId();
     const now = new Date().toISOString();
 
     if (rawSql?.exec) {
       rawSql.exec(
-        `INSERT INTO menu_categories (id, name, sort_order, is_active, created_at) VALUES ('${id}', '${input.name}', ${input.sortOrder || 0}, 1, '${now}')`,
+        `INSERT INTO menu_categories (id, name, sort_order, is_active, created_at) VALUES (?, ?, ?, ?, ?)`,
+        id,
+        input.name,
+        input.sortOrder || 0,
+        1,
+        now,
       );
     }
     return { id, ...input, isActive: true, createdAt: now };
@@ -245,29 +262,41 @@ export class RestaurantService {
     pricePaise: number;
   }): Promise<any> {
     const rawSql = this.getSql();
-    const id = `mi_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const id = newId();
     const now = new Date().toISOString();
 
     if (rawSql?.exec) {
       rawSql.exec(
         `INSERT INTO menu_items (id, item_id, category_id, name, short_code, is_veg, spice_level, prep_time_minutes, station, price_paise, is_available, created_at) ` +
-          `VALUES ('${id}', '${input.itemId}', '${input.categoryId}', '${input.name}', '${input.shortCode || ''}', ${input.isVeg !== false ? 1 : 0}, ${input.spiceLevel || 1}, ${input.prepTimeMinutes || 15}, '${input.station || 'Kitchen'}', ${input.pricePaise}, 1, '${now}')`,
+          `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id,
+        input.itemId,
+        input.categoryId,
+        input.name,
+        input.shortCode || '',
+        input.isVeg !== false ? 1 : 0,
+        input.spiceLevel || 1,
+        input.prepTimeMinutes || 15,
+        input.station || 'Kitchen',
+        input.pricePaise,
+        1,
+        now,
       );
     }
     return { id, ...input, isAvailable: true, createdAt: now };
   }
-
   // 3. Order Lifecycle & KOT
   async openTableOrder(input: OpenTableOrderInput): Promise<any> {
     const rawSql = this.getSql();
-    const orderId = `ro_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const orderId = newId();
     const now = new Date().toISOString();
 
     // Generate Order No
     let orderSeq = 1;
     if (rawSql?.exec) {
       const seqCur = rawSql.exec(
-        `SELECT count(*) as cnt FROM restaurant_orders WHERE branch_id = '${input.branchId}'`,
+        `SELECT count(*) as cnt FROM restaurant_orders WHERE branch_id = ?`,
+        input.branchId,
       );
       const row = seqCur.next();
       if (!row.done && row.value) {
@@ -279,13 +308,28 @@ export class RestaurantService {
     if (rawSql?.exec) {
       rawSql.exec(
         `INSERT INTO restaurant_orders (id, order_no, branch_id, table_id, order_type, customer_phone, customer_name, guest_count, status, steward_id, created_at) ` +
-          `VALUES ('${orderId}', '${orderNo}', '${input.branchId}', ${input.tableId ? `'${input.tableId}'` : 'NULL'}, '${input.orderType || 'DINE_IN'}', '${input.customerPhone || ''}', '${input.customerName || ''}', ${input.guestCount || 1}, 'OPEN', '${input.stewardId || ''}', '${now}')`,
+          `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        orderId,
+        orderNo,
+        input.branchId,
+        input.tableId || null,
+        input.orderType || 'DINE_IN',
+        input.customerPhone || null,
+        input.customerName || null,
+        input.guestCount || 1,
+        'OPEN',
+        input.stewardId || null,
+        now,
       );
 
       // If dine-in with table, mark table RUNNING
       if (input.tableId) {
         rawSql.exec(
-          `UPDATE restaurant_tables SET status = 'RUNNING', current_order_id = '${orderId}', active_since = '${now}' WHERE id = '${input.tableId}'`,
+          `UPDATE restaurant_tables SET status = ?, current_order_id = ?, active_since = ? WHERE id = ?`,
+          'RUNNING',
+          orderId,
+          now,
+          input.tableId,
         );
       }
     }
@@ -308,14 +352,15 @@ export class RestaurantService {
       throw new Error('KOT must contain at least one item');
     }
 
-    const kotId = `kot_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const kotId = newId();
     const now = new Date().toISOString();
 
     // Incremental Daily KOT Token Number per Branch
     let tokenNo = 1;
     if (rawSql?.exec) {
       const tCur = rawSql.exec(
-        `SELECT count(*) as cnt FROM kots WHERE branch_id = '${input.branchId}'`,
+        `SELECT count(*) as cnt FROM kots WHERE branch_id = ?`,
+        input.branchId,
       );
       const row = tCur.next();
       if (!row.done && row.value) {
@@ -328,14 +373,33 @@ export class RestaurantService {
     if (rawSql?.exec) {
       rawSql.exec(
         `INSERT INTO kots (id, kot_no, order_id, branch_id, table_id, token_no, kitchen_notes, status, printed_at, created_at) ` +
-          `VALUES ('${kotId}', '${kotNo}', '${input.orderId}', '${input.branchId}', ${input.tableId ? `'${input.tableId}'` : 'NULL'}, ${tokenNo}, '${input.kitchenNotes || ''}', 'PRINTED', '${now}', '${now}')`,
+          `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        kotId,
+        kotNo,
+        input.orderId,
+        input.branchId,
+        input.tableId || null,
+        tokenNo,
+        input.kitchenNotes || null,
+        'PRINTED',
+        now,
+        now,
       );
 
       for (const it of input.items) {
-        const kotItemId = `koti_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+        const kotItemId = newId();
         rawSql.exec(
           `INSERT INTO kot_items (id, kot_id, menu_item_id, name, quantity_thousandths, station, unit_price_paise, notes, status) ` +
-            `VALUES ('${kotItemId}', '${kotId}', '${it.menuItemId}', '${it.name.replace(/'/g, "''")}', ${it.quantityThousandths}, '${it.station || 'Kitchen'}', ${it.unitPricePaise}, '${(it.notes || '').replace(/'/g, "''")}', 'PREPARING')`,
+            `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          kotItemId,
+          kotId,
+          it.menuItemId,
+          it.name,
+          it.quantityThousandths,
+          it.station || 'Kitchen',
+          it.unitPricePaise,
+          it.notes || null,
+          'PREPARING',
         );
         insertedItems.push({
           id: kotItemId,
@@ -348,7 +412,8 @@ export class RestaurantService {
       // Update table status to KOT_PRINTED
       if (input.tableId) {
         rawSql.exec(
-          `UPDATE restaurant_tables SET status = 'KOT_PRINTED' WHERE id = '${input.tableId}'`,
+          `UPDATE restaurant_tables SET status = 'KOT_PRINTED' WHERE id = ?`,
+          input.tableId,
         );
       }
 
@@ -357,12 +422,15 @@ export class RestaurantService {
         `SELECT sum(ki.unit_price_paise * ki.quantity_thousandths / 1000) as subtotal ` +
           `FROM kot_items ki ` +
           `JOIN kots k ON ki.kot_id = k.id ` +
-          `WHERE k.order_id = '${input.orderId}' AND ki.status != 'CANCELLED'`,
+          `WHERE k.order_id = ? AND ki.status != 'CANCELLED'`,
+        input.orderId,
       );
       const subRow = subtotalCur.next();
       const subtotalPaise = Math.round(Number(subRow.value?.subtotal || 0));
       rawSql.exec(
-        `UPDATE restaurant_orders SET subtotal_paise = ${subtotalPaise} WHERE id = '${input.orderId}'`,
+        `UPDATE restaurant_orders SET subtotal_paise = ? WHERE id = ?`,
+        subtotalPaise,
+        input.orderId,
       );
     }
 
@@ -390,20 +458,24 @@ export class RestaurantService {
         `JOIN restaurant_orders o ON k.order_id = o.id ` +
         `LEFT JOIN restaurant_tables t ON k.table_id = t.id ` +
         `WHERE k.status IN ('PRINTED', 'PREPARING', 'READY') `;
+      const bindings: any[] = [];
       if (branchId) {
-        q += `AND k.branch_id = '${branchId}' `;
+        q += `AND k.branch_id = ? `;
+        bindings.push(branchId);
       }
       q += `ORDER BY k.printed_at ASC`;
 
-      const cursor = rawSql.exec(q);
+      const cursor = rawSql.exec(q, ...bindings);
       for (const k of cursor) {
         // Fetch items for this KOT
-        let itemQuery = `SELECT * FROM kot_items WHERE kot_id = '${k.id}' AND status != 'CANCELLED'`;
+        let itemQuery = `SELECT * FROM kot_items WHERE kot_id = ? AND status != 'CANCELLED'`;
+        const itemBindings: any[] = [k.id];
         if (station && station !== 'All') {
-          itemQuery += ` AND station = '${station}'`;
+          itemQuery += ` AND station = ?`;
+          itemBindings.push(station);
         }
 
-        const itemCur = rawSql.exec(itemQuery);
+        const itemCur = rawSql.exec(itemQuery, ...itemBindings);
         const itemsList: any[] = [];
         for (const item of itemCur) {
           itemsList.push({
@@ -454,13 +526,21 @@ export class RestaurantService {
   ): Promise<any> {
     const rawSql = this.getSql();
     if (rawSql?.exec) {
-      rawSql.exec(`UPDATE kot_items SET status = '${status}' WHERE id = '${kotItemId}'`);
+      rawSql.exec(`UPDATE kot_items SET status = ? WHERE id = ?`, status, kotItemId);
 
       if (status === 'CANCELLED') {
-        const auditId = `aud_${Date.now()}`;
+        const auditId = newId();
         rawSql.exec(
           `INSERT INTO audit_logs (id, user_id, action, entity, entity_id, before_json, after_json, created_at) ` +
-            `VALUES ('${auditId}', '${userId || 'system'}', 'CANCEL_KOT_ITEM', 'KotItem', '${kotItemId}', '{"status":"PREPARING"}', '{"status":"CANCELLED","reason":"${(reason || '').replace(/'/g, "''")}"}', '${new Date().toISOString()}')`,
+            `VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          auditId,
+          userId || 'system',
+          'CANCEL_KOT_ITEM',
+          'KotItem',
+          kotItemId,
+          '{"status":"PREPARING"}',
+          JSON.stringify({ status: 'CANCELLED', reason: reason || '' }),
+          new Date().toISOString(),
         );
       }
     }
@@ -470,9 +550,11 @@ export class RestaurantService {
   async updateKotStatus(kotId: string, status: 'PREPARING' | 'READY' | 'SERVED'): Promise<any> {
     const rawSql = this.getSql();
     if (rawSql?.exec) {
-      rawSql.exec(`UPDATE kots SET status = '${status}' WHERE id = '${kotId}'`);
+      rawSql.exec(`UPDATE kots SET status = ? WHERE id = ?`, status, kotId);
       rawSql.exec(
-        `UPDATE kot_items SET status = '${status}' WHERE kot_id = '${kotId}' AND status != 'CANCELLED'`,
+        `UPDATE kot_items SET status = ? WHERE kot_id = ? AND status != 'CANCELLED'`,
+        status,
+        kotId,
       );
     }
     return { kotId, status };
@@ -483,7 +565,7 @@ export class RestaurantService {
     const rawSql = this.getSql();
     if (rawSql?.exec) {
       // Get fromTable details
-      const cur = rawSql.exec(`SELECT * FROM restaurant_tables WHERE id = '${fromTableId}'`);
+      const cur = rawSql.exec(`SELECT * FROM restaurant_tables WHERE id = ?`, fromTableId);
       const row = cur.next();
       if (row.done || !row.value || !row.value.current_order_id) {
         throw new Error('Source table does not have an active order');
@@ -494,16 +576,23 @@ export class RestaurantService {
 
       // Update toTable
       rawSql.exec(
-        `UPDATE restaurant_tables SET status = '${status}', current_order_id = '${orderId}', active_since = '${activeSince}' WHERE id = '${toTableId}'`,
+        `UPDATE restaurant_tables SET status = ?, current_order_id = ?, active_since = ? WHERE id = ?`,
+        status,
+        orderId,
+        activeSince,
+        toTableId,
       );
       // Update order
       rawSql.exec(
-        `UPDATE restaurant_orders SET table_id = '${toTableId}' WHERE id = '${orderId}'`,
+        `UPDATE restaurant_orders SET table_id = ? WHERE id = ?`,
+        toTableId,
+        orderId,
       );
-      rawSql.exec(`UPDATE kots SET table_id = '${toTableId}' WHERE order_id = '${orderId}'`);
+      rawSql.exec(`UPDATE kots SET table_id = ? WHERE order_id = ?`, toTableId, orderId);
       // Vacate fromTable
       rawSql.exec(
-        `UPDATE restaurant_tables SET status = 'VACANT', current_order_id = NULL, active_since = NULL WHERE id = '${fromTableId}'`,
+        `UPDATE restaurant_tables SET status = 'VACANT', current_order_id = NULL, active_since = NULL WHERE id = ?`,
+        fromTableId,
       );
     }
     return { success: true, fromTableId, toTableId };
@@ -512,9 +601,9 @@ export class RestaurantService {
   async mergeTables(sourceTableId: string, targetTableId: string): Promise<any> {
     const rawSql = this.getSql();
     if (rawSql?.exec) {
-      const srcCur = rawSql.exec(`SELECT * FROM restaurant_tables WHERE id = '${sourceTableId}'`);
+      const srcCur = rawSql.exec(`SELECT * FROM restaurant_tables WHERE id = ?`, sourceTableId);
       const srcRow = srcCur.next();
-      const tgtCur = rawSql.exec(`SELECT * FROM restaurant_tables WHERE id = '${targetTableId}'`);
+      const tgtCur = rawSql.exec(`SELECT * FROM restaurant_tables WHERE id = ?`, targetTableId);
       const tgtRow = tgtCur.next();
 
       if (!srcRow.value?.current_order_id || !tgtRow.value?.current_order_id) {
@@ -526,7 +615,10 @@ export class RestaurantService {
 
       // Reassign all KOTs from srcOrder to tgtOrder and target table
       rawSql.exec(
-        `UPDATE kots SET order_id = '${tgtOrderId}', table_id = '${targetTableId}' WHERE order_id = '${srcOrderId}'`,
+        `UPDATE kots SET order_id = ?, table_id = ? WHERE order_id = ?`,
+        tgtOrderId,
+        targetTableId,
+        srcOrderId,
       );
 
       // Recalculate target order subtotal
@@ -534,23 +626,29 @@ export class RestaurantService {
         `SELECT sum(ki.unit_price_paise * ki.quantity_thousandths / 1000) as subtotal ` +
           `FROM kot_items ki ` +
           `JOIN kots k ON ki.kot_id = k.id ` +
-          `WHERE k.order_id = '${tgtOrderId}' AND ki.status != 'CANCELLED'`,
+          `WHERE k.order_id = ? AND ki.status != 'CANCELLED'`,
+        tgtOrderId,
       );
       const subRow = subCur.next();
       const newSubtotal = Math.round(Number(subRow.value?.subtotal || 0));
 
       rawSql.exec(
-        `UPDATE restaurant_orders SET subtotal_paise = ${newSubtotal} WHERE id = '${tgtOrderId}'`,
+        `UPDATE restaurant_orders SET subtotal_paise = ? WHERE id = ?`,
+        newSubtotal,
+        tgtOrderId,
       );
 
       // Void/close source order
       rawSql.exec(
-        `UPDATE restaurant_orders SET status = 'VOID', closed_at = '${new Date().toISOString()}' WHERE id = '${srcOrderId}'`,
+        `UPDATE restaurant_orders SET status = 'VOID', closed_at = ? WHERE id = ?`,
+        new Date().toISOString(),
+        srcOrderId,
       );
 
       // Free source table
       rawSql.exec(
-        `UPDATE restaurant_tables SET status = 'VACANT', current_order_id = NULL, active_since = NULL WHERE id = '${sourceTableId}'`,
+        `UPDATE restaurant_tables SET status = 'VACANT', current_order_id = NULL, active_since = NULL WHERE id = ?`,
+        sourceTableId,
       );
     }
     return { success: true, sourceTableId, targetTableId };
@@ -564,7 +662,8 @@ export class RestaurantService {
 
     if (rawSql?.exec) {
       const ordCur = rawSql.exec(
-        `SELECT o.*, t.table_no FROM restaurant_orders o LEFT JOIN restaurant_tables t ON o.table_id = t.id WHERE o.id = '${orderId}'`,
+        `SELECT o.*, t.table_no FROM restaurant_orders o LEFT JOIN restaurant_tables t ON o.table_id = t.id WHERE o.id = ?`,
+        orderId,
       );
       const ordRow = ordCur.next();
       if (ordRow.done || !ordRow.value) {
@@ -577,8 +676,9 @@ export class RestaurantService {
         `SELECT ki.name, sum(ki.quantity_thousandths) as qty, ki.unit_price_paise ` +
           `FROM kot_items ki ` +
           `JOIN kots k ON ki.kot_id = k.id ` +
-          `WHERE k.order_id = '${orderId}' AND ki.status != 'CANCELLED' ` +
+          `WHERE k.order_id = ? AND ki.status != 'CANCELLED' ` +
           `GROUP BY ki.name, ki.unit_price_paise`,
+        orderId,
       );
       for (const l of lineCur) {
         const qty = Number(l.qty ?? l.quantity_thousandths ?? 0);
@@ -594,10 +694,11 @@ export class RestaurantService {
       // Mark table BILLED
       if (order.table_id) {
         rawSql.exec(
-          `UPDATE restaurant_tables SET status = 'BILLED' WHERE id = '${order.table_id}'`,
+          `UPDATE restaurant_tables SET status = 'BILLED' WHERE id = ?`,
+          order.table_id,
         );
       }
-      rawSql.exec(`UPDATE restaurant_orders SET status = 'BILLED' WHERE id = '${orderId}'`);
+      rawSql.exec(`UPDATE restaurant_orders SET status = 'BILLED' WHERE id = ?`, orderId);
     }
 
     const subtotalPaise = lines.reduce((acc, l) => acc + l.lineTotalPaise, 0);
@@ -630,7 +731,8 @@ export class RestaurantService {
 
     if (rawSql?.exec) {
       const ordCur = rawSql.exec(
-        `SELECT o.*, t.table_no FROM restaurant_orders o LEFT JOIN restaurant_tables t ON o.table_id = t.id WHERE o.id = '${input.orderId}'`,
+        `SELECT o.*, t.table_no FROM restaurant_orders o LEFT JOIN restaurant_tables t ON o.table_id = t.id WHERE o.id = ?`,
+        input.orderId,
       );
       const ordRow = ordCur.next();
       if (ordRow.done || !ordRow.value) {
@@ -640,7 +742,8 @@ export class RestaurantService {
 
       // Fetch all non-cancelled KOT items for billing and recipe depletion
       const itemsCur = rawSql.exec(
-        `SELECT ki.* FROM kot_items ki JOIN kots k ON ki.kot_id = k.id WHERE k.order_id = '${input.orderId}' AND ki.status != 'CANCELLED'`,
+        `SELECT ki.* FROM kot_items ki JOIN kots k ON ki.kot_id = k.id WHERE k.order_id = ? AND ki.status != 'CANCELLED'`,
+        input.orderId,
       );
       for (const it of itemsCur) {
         lines.push({
@@ -718,31 +821,42 @@ export class RestaurantService {
     // 3. Update restaurant_orders status to SETTLED
     if (rawSql?.exec) {
       rawSql.exec(
-        `UPDATE restaurant_orders SET ` +
-          `status = 'SETTLED', ` +
-          `subtotal_paise = ${subtotalPaise}, ` +
-          `discount_paise = ${discountPaise}, ` +
-          `service_charge_paise = ${serviceChargePaise}, ` +
-          `tax_total_paise = ${taxTotalPaise}, ` +
-          `round_off_paise = ${roundOffPaise}, ` +
-          `total_paise = ${grandTotalPaise}, ` +
-          `closed_at = '${now}' ` +
-          `WHERE id = '${input.orderId}'`,
+        `UPDATE restaurant_orders SET status = ?, subtotal_paise = ?, discount_paise = ?, service_charge_paise = ?, tax_total_paise = ?, round_off_paise = ?, total_paise = ?, closed_at = ? WHERE id = ?`,
+        'SETTLED',
+        subtotalPaise,
+        discountPaise,
+        serviceChargePaise,
+        taxTotalPaise,
+        roundOffPaise,
+        grandTotalPaise,
+        now,
+        input.orderId,
       );
 
       // Record payments in payments table
       for (const p of input.payments) {
         const paymentId = `pay_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
         rawSql.exec(
-          `INSERT INTO payments (id, payment_no, doc_type, doc_id, party_id, amount_paise, payment_mode, reference_no, payment_date, created_at) ` +
-            `VALUES ('${paymentId}', 'RCPT-${order.order_no}', 'INVOICE', '${input.orderId}', 'WALK_IN', ${p.amountPaise}, '${p.mode}', '${p.referenceNo || ''}', '${now.substring(0, 10)}', '${now}')`,
+          `INSERT INTO payments (id, payment_no, doc_type, doc_id, party_id, amount_paise, payment_mode, reference_no, payment_date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          paymentId,
+          `RCPT-${order.order_no}`,
+          'INVOICE',
+          input.orderId,
+          'WALK_IN',
+          p.amountPaise,
+          p.mode,
+          p.referenceNo || '',
+          now.substring(0, 10),
+          now,
         );
       }
 
       // 4. Free the table: set to VACANT
       if (order.table_id) {
         rawSql.exec(
-          `UPDATE restaurant_tables SET status = 'VACANT', current_order_id = NULL, active_since = NULL WHERE id = '${order.table_id}'`,
+          `UPDATE restaurant_tables SET status = ?, current_order_id = NULL, active_since = NULL WHERE id = ?`,
+          'VACANT',
+          order.table_id,
         );
       }
     }
@@ -778,11 +892,13 @@ export class RestaurantService {
     let cancelledItemsCount = 0;
 
     if (rawSql?.exec) {
-      let q = `SELECT * FROM restaurant_orders WHERE status = 'SETTLED' AND substr(created_at, 1, 10) = '${targetDate}'`;
+      let q = `SELECT * FROM restaurant_orders WHERE status = 'SETTLED' AND substr(created_at, 1, 10) = ?`;
+      const bindings: any[] = [targetDate];
       if (branchId) {
-        q += ` AND branch_id = '${branchId}'`;
+        q += ` AND branch_id = ?`;
+        bindings.push(branchId);
       }
-      const ordCur = rawSql.exec(q);
+      const ordCur = rawSql.exec(q, ...bindings);
       for (const ord of ordCur) {
         settledOrdersCount++;
         totalSalesPaise += Number(ord.total_paise || 0);
@@ -794,7 +910,8 @@ export class RestaurantService {
 
       // Payments by mode
       const payCur = rawSql.exec(
-        `SELECT payment_mode, sum(amount_paise) as total FROM payments WHERE substr(payment_date, 1, 10) = '${targetDate}' GROUP BY payment_mode`,
+        `SELECT payment_mode, sum(amount_paise) as total FROM payments WHERE substr(payment_date, 1, 10) = ? GROUP BY payment_mode`,
+        targetDate,
       );
       for (const p of payCur) {
         salesByPaymentMode[p.payment_mode] = Number(p.total || 0);
@@ -802,7 +919,8 @@ export class RestaurantService {
 
       // Cancelled KOT items count
       const cancCur = rawSql.exec(
-        `SELECT count(*) as cnt FROM kot_items ki JOIN kots k ON ki.kot_id = k.id WHERE ki.status = 'CANCELLED' AND substr(k.created_at, 1, 10) = '${targetDate}'`,
+        `SELECT count(*) as cnt FROM kot_items ki JOIN kots k ON ki.kot_id = k.id WHERE ki.status = 'CANCELLED' AND substr(k.created_at, 1, 10) = ?`,
+        targetDate,
       );
       const cRow = cancCur.next();
       if (!cRow.done && cRow.value) {
