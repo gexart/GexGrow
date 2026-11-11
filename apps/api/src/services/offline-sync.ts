@@ -30,30 +30,38 @@ export class OfflineSyncService {
     const code = input.deviceCode.toUpperCase().trim();
     const prefix = `GX/${code}/`;
 
-    this.sql.exec(`
-      INSERT INTO pos_devices (
+    this.sql.exec(
+      `INSERT INTO pos_devices (
         id, device_code, device_name, branch_id,
         offline_series_prefix, last_synced_at, is_active,
         created_at, updated_at
       )
-      VALUES (
-        '${id}', '${code}', '${input.deviceName.replace(/'/g, "''")}',
-        '${input.branchId}', '${prefix}', '${now}', 1, '${now}', '${now}'
-      )
-    `);
+      VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+      id,
+      code,
+      input.deviceName,
+      input.branchId,
+      prefix,
+      now,
+      now,
+      now,
+    );
 
     // Also register offline document series in document_series
     const seriesId = `ser_off_${newId()}`;
-    this.sql.exec(`
-      INSERT INTO document_series (
+    this.sql.exec(
+      `INSERT INTO document_series (
         id, branch_id, doc_type, series_name, prefix,
         current_seq, padding, is_default, created_at, updated_at
       )
-      VALUES (
-        '${seriesId}', '${input.branchId}', 'INVOICE', 'Offline Series ${code}',
-        '${prefix}', 0, 4, 0, '${now}', '${now}'
-      )
-    `);
+      VALUES (?, ?, 'INVOICE', ?, ?, 0, 4, 0, ?, ?)`,
+      seriesId,
+      input.branchId,
+      `Offline Series ${code}`,
+      prefix,
+      now,
+      now,
+    );
 
     return {
       id,
@@ -68,7 +76,8 @@ export class OfflineSyncService {
 
   getDevice(deviceCode: string) {
     const cursor = this.sql.exec(
-      `SELECT * FROM pos_devices WHERE device_code = '${deviceCode.toUpperCase()}' LIMIT 1`,
+      `SELECT * FROM pos_devices WHERE device_code = ? LIMIT 1`,
+      deviceCode.toUpperCase(),
     );
     const row = cursor.next();
     if (row.done || !row.value) return null;
@@ -79,11 +88,15 @@ export class OfflineSyncService {
   }
 
   listDevices(branchId?: string) {
-    const cursor = this.sql.exec(`
-      SELECT * FROM pos_devices
-      ${branchId ? `WHERE branch_id = '${branchId}'` : ''}
-      ORDER BY created_at ASC
-    `);
+    let q = `SELECT * FROM pos_devices`;
+    const params: any[] = [];
+    if (branchId) {
+      q += ` WHERE branch_id = ?`;
+      params.push(branchId);
+    }
+    q += ` ORDER BY created_at ASC`;
+
+    const cursor = this.sql.exec(q, ...params);
     const list: any[] = [];
     let r = cursor.next();
     while (!r.done && r.value) {
@@ -122,7 +135,8 @@ export class OfflineSyncService {
 
     // 3. Restaurant Tables
     const tablesCursor = this.sql.exec(
-      `SELECT t.*, f.name as floor_name FROM restaurant_tables t LEFT JOIN restaurant_floors f ON t.floor_id = f.id WHERE t.branch_id = '${branchId}'`,
+      `SELECT t.*, f.name as floor_name FROM restaurant_tables t LEFT JOIN restaurant_floors f ON t.floor_id = f.id WHERE t.branch_id = ?`,
+      branchId,
     );
     const tables: any[] = [];
     let tb = tablesCursor.next();
@@ -160,7 +174,8 @@ export class OfflineSyncService {
     for (const mutation of batch.mutations) {
       // 1. Check idempotency: Has this UUID already been synced?
       const checkCursor = this.sql.exec(
-        `SELECT id, sync_status FROM offline_sync_mutations WHERE mutation_id = '${mutation.mutationId}' LIMIT 1`,
+        `SELECT id, sync_status FROM offline_sync_mutations WHERE mutation_id = ? LIMIT 1`,
+        mutation.mutationId,
       );
       const existing = checkCursor.next();
       if (!existing.done && existing.value) {
@@ -182,18 +197,25 @@ export class OfflineSyncService {
           const subtotal = Number(payload.subtotalPaise || total);
           const tax = Number(payload.taxPaise || 0);
 
-          this.sql.exec(`
-            INSERT INTO invoices (
+          this.sql.exec(
+            `INSERT INTO invoices (
               id, invoice_number, branch_id, customer_party_id, date, status,
               subtotal_paise, tax_total_paise, total_paise, amount_paid_paise,
               balance_due_paise, created_at, updated_at
             )
-            VALUES (
-              '${invId}', '${invNo}', '${payload.branchId || 'branch_default'}',
-              '${payload.customerPartyId || 'party_walk_in'}', '${payload.date || now.substring(0, 10)}',
-              'PAID', ${subtotal}, ${tax}, ${total}, ${total}, 0, '${now}', '${now}'
-            )
-          `);
+            VALUES (?, ?, ?, ?, ?, 'PAID', ?, ?, ?, ?, 0, ?, ?)`,
+            invId,
+            invNo,
+            payload.branchId || 'branch_default',
+            payload.customerPartyId || 'party_walk_in',
+            payload.date || now.substring(0, 10),
+            subtotal,
+            tax,
+            total,
+            total,
+            now,
+            now,
+          );
 
           // Stock deductions
           if (Array.isArray(payload.items)) {
@@ -204,7 +226,8 @@ export class OfflineSyncService {
 
               // Check current stock balance
               const balCursor = this.sql.exec(
-                `SELECT current_qty_thousandths FROM stock_balances WHERE item_id = '${itm.itemId}' LIMIT 1`,
+                `SELECT current_qty_thousandths FROM stock_balances WHERE item_id = ? LIMIT 1`,
+                itm.itemId,
               );
               const balRow = balCursor.next().value;
               const currentStock = balRow ? Number(balRow.current_qty_thousandths || 0) : 0;
@@ -220,29 +243,39 @@ export class OfflineSyncService {
                 });
               }
 
-              this.sql.exec(`
-                INSERT INTO stock_ledgers (
+              this.sql.exec(
+                `INSERT INTO stock_ledgers (
                   id, date, branch_id, warehouse_id, item_id, doc_type, doc_id, doc_no,
                   qty_in_thousandths, qty_out_thousandths, rate_paise, balance_qty_thousandths, created_at
                 )
-                VALUES (
-                  '${ledgerId}', '${now.substring(0, 10)}', '${payload.branchId || 'branch_default'}',
-                  'wh_default', '${itm.itemId}', 'OFFLINE_SALE', '${invId}', '${invNo}',
-                  0, ${qtyThousandths}, ${ratePaise}, 0, '${now}'
-                )
-              `);
+                VALUES (?, ?, ?, 'wh_default', ?, 'OFFLINE_SALE', ?, ?, 0, ?, ?, 0, ?)`,
+                ledgerId,
+                now.substring(0, 10),
+                payload.branchId || 'branch_default',
+                itm.itemId,
+                invId,
+                invNo,
+                qtyThousandths,
+                ratePaise,
+                now,
+              );
             }
           }
         } else if (mutation.entityType === 'KOT') {
           const kotId = payload.id || `kot_off_${newId()}`;
-          this.sql.exec(`
-            INSERT INTO kots (id, kot_no, order_id, branch_id, table_id, token_no, kitchen_notes, status, printed_at, created_at)
-            VALUES (
-              '${kotId}', '${payload.kotNo}', '${payload.orderId || kotId}', '${payload.branchId || 'branch_default'}',
-              '${payload.tableId || 'OFFLINE'}', ${payload.tokenNo || 1}, '${payload.notes || 'Offline KOT'}',
-              'PRINTED', '${now}', '${now}'
-            )
-          `);
+          this.sql.exec(
+            `INSERT INTO kots (id, kot_no, order_id, branch_id, table_id, token_no, kitchen_notes, status, printed_at, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'PRINTED', ?, ?)`,
+            kotId,
+            payload.kotNo,
+            payload.orderId || kotId,
+            payload.branchId || 'branch_default',
+            payload.tableId || 'OFFLINE',
+            payload.tokenNo || 1,
+            payload.notes || 'Offline KOT',
+            now,
+            now,
+          );
         }
 
         syncedCount++;
@@ -252,25 +285,31 @@ export class OfflineSyncService {
       }
 
       // Record in audit mutation log
-      const payloadJson = JSON.stringify(payload).replace(/'/g, "''");
-      const reasonSql = conflictReason ? `'${conflictReason.replace(/'/g, "''")}'` : 'NULL';
-
-      this.sql.exec(`
-        INSERT INTO offline_sync_mutations (
+      const payloadJson = JSON.stringify(payload);
+      this.sql.exec(
+        `INSERT INTO offline_sync_mutations (
           id, device_id, mutation_id, entity_type, payload_json,
           sync_status, conflict_reason, synced_at, created_at
         )
-        VALUES (
-          '${mutId}', '${batch.deviceId}', '${mutation.mutationId}',
-          '${mutation.entityType}', '${payloadJson}', '${syncStatus}',
-          ${reasonSql}, '${now}', '${now}'
-        )
-      `);
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        mutId,
+        batch.deviceId,
+        mutation.mutationId,
+        mutation.entityType,
+        payloadJson,
+        syncStatus,
+        conflictReason,
+        now,
+        now,
+      );
     }
 
     // Update device last synced at
     this.sql.exec(
-      `UPDATE pos_devices SET last_synced_at = '${now}', updated_at = '${now}' WHERE id = '${batch.deviceId}'`,
+      `UPDATE pos_devices SET last_synced_at = ?, updated_at = ? WHERE id = ?`,
+      now,
+      now,
+      batch.deviceId,
     );
 
     return {
@@ -285,14 +324,20 @@ export class OfflineSyncService {
   }
 
   listConflicts(branchId?: string) {
-    const cursor = this.sql.exec(`
+    let q = `
       SELECT m.*, d.device_code, d.device_name
       FROM offline_sync_mutations m
       JOIN pos_devices d ON m.device_id = d.id
       WHERE m.sync_status = 'CONFLICT'
-      ${branchId ? `AND d.branch_id = '${branchId}'` : ''}
-      ORDER BY m.synced_at DESC
-    `);
+    `;
+    const params: any[] = [];
+    if (branchId) {
+      q += ` AND d.branch_id = ?`;
+      params.push(branchId);
+    }
+    q += ` ORDER BY m.synced_at DESC`;
+
+    const cursor = this.sql.exec(q, ...params);
     const list: any[] = [];
     let r = cursor.next();
     while (!r.done && r.value) {
@@ -302,4 +347,3 @@ export class OfflineSyncService {
     return list;
   }
 }
-
