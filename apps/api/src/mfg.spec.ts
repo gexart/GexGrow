@@ -43,156 +43,267 @@ class MockMfgSql {
     );
   }
 
-  exec(query: string) {
+  exec(query: string, ...bindings: any[]) {
     const q = query.trim();
 
     if (q.startsWith('INSERT INTO mfg_boms')) {
-      const match = q.match(/VALUES\s*\((.*)\)/s);
-      if (match) {
-        const parts = match[1].split(',').map((p) => p.trim().replace(/^'|'$/g, ''));
-        const bom = {
-          id: parts[0],
-          name: parts[1],
-          code: parts[2],
-          finished_item_id: parts[3],
-          output_quantity_thousandths: Number(parts[4]),
-          scrap_percent_basis_points: Number(parts[5]),
-          labour_cost_paise: Number(parts[6]),
-          overhead_cost_paise: Number(parts[7]),
-          is_active: Number(parts[8]),
-          created_at: parts[9],
-        };
-        this.boms.push(bom);
+      if (bindings.length >= 8) {
+        this.boms.push({
+          id: bindings[0],
+          name: bindings[1],
+          code: bindings[2],
+          finished_item_id: bindings[3],
+          output_quantity_thousandths: Number(bindings[4]),
+          scrap_percent_basis_points: Number(bindings[5]),
+          labour_cost_paise: Number(bindings[6]),
+          overhead_cost_paise: Number(bindings[7]),
+          is_active: 1,
+          created_at: bindings[8],
+        });
+      } else {
+        const match = q.match(/VALUES\s*\((.*)\)/s);
+        if (match) {
+          const parts = match[1].split(',').map((p) => p.trim().replace(/^'|'$/g, ''));
+          const bom = {
+            id: parts[0],
+            name: parts[1],
+            code: parts[2],
+            finished_item_id: parts[3],
+            output_quantity_thousandths: Number(parts[4]),
+            scrap_percent_basis_points: Number(parts[5]),
+            labour_cost_paise: Number(parts[6]),
+            overhead_cost_paise: Number(parts[7]),
+            is_active: Number(parts[8]),
+            created_at: parts[9],
+          };
+          this.boms.push(bom);
+        }
       }
       return { next: () => ({ done: true }) };
     }
 
     if (q.startsWith('INSERT INTO mfg_bom_lines')) {
-      const match = q.match(/VALUES\s*\((.*)\)/s);
-      if (match) {
-        const parts = match[1].split(',').map((p) => p.trim().replace(/^'|'$/g, ''));
-        const line = {
-          id: parts[0],
-          bom_id: parts[1],
-          raw_item_id: parts[2],
-          quantity_thousandths: Number(parts[3]),
-          scrap_percent_basis_points: Number(parts[4]),
-          cost_share_percent: Number(parts[5]),
-          line_type: parts[6],
-          created_at: parts[7],
-        };
-        this.bomLines.push(line);
+      if (bindings.length >= 7) {
+        this.bomLines.push({
+          id: bindings[0],
+          bom_id: bindings[1],
+          raw_item_id: bindings[2],
+          quantity_thousandths: Number(bindings[3]),
+          scrap_percent_basis_points: Number(bindings[4]),
+          cost_share_percent: Number(bindings[5]),
+          line_type: bindings[6],
+          created_at: bindings[7],
+        });
+      } else {
+        const match = q.match(/VALUES\s*\((.*)\)/s);
+        if (match) {
+          const parts = match[1].split(',').map((p) => p.trim().replace(/^'|'$/g, ''));
+          const line = {
+            id: parts[0],
+            bom_id: parts[1],
+            raw_item_id: parts[2],
+            quantity_thousandths: Number(parts[3]),
+            scrap_percent_basis_points: Number(parts[4]),
+            cost_share_percent: Number(parts[5]),
+            line_type: parts[6],
+            created_at: parts[7],
+          };
+          this.bomLines.push(line);
+        }
       }
       return { next: () => ({ done: true }) };
     }
 
     if (q.startsWith('INSERT INTO mfg_production_orders')) {
-      const match = q.match(/VALUES\s*\((.*)\)/s);
-      if (match) {
-        const parts = match[1].split(',').map((p) => p.trim().replace(/^'|'$/g, ''));
-        const order = {
-          id: parts[0],
-          order_number: parts[1],
-          bom_id: parts[2],
-          status: parts[3],
-          planned_quantity_thousandths: Number(parts[4]),
+      if (bindings.length >= 5) {
+        this.productionOrders.push({
+          id: bindings[0],
+          order_number: bindings[1],
+          bom_id: bindings[2],
+          status: 'DRAFT',
+          planned_quantity_thousandths: Number(bindings[3]),
           actual_quantity_thousandths: 0,
-          standard_cost_paise: 0,
+          standard_cost_paise: Number(bindings[4]),
           actual_cost_paise: 0,
-          branch_id: parts[7],
-          warehouse_id: parts[8],
-          created_at: parts[9],
-        };
-        this.productionOrders.push(order);
+          branch_id: bindings[5],
+          warehouse_id: bindings[6] || null,
+          created_at: bindings[7] || new Date().toISOString(),
+        });
+      } else {
+        const match = q.match(/VALUES\s*\((.*)\)/s);
+        if (match) {
+          const parts = match[1].split(',').map((p) => p.trim().replace(/^'|'$/g, ''));
+          const order = {
+            id: parts[0],
+            order_number: parts[1],
+            bom_id: parts[2],
+            status: parts[3],
+            planned_quantity_thousandths: Number(parts[4]),
+            actual_quantity_thousandths: 0,
+            standard_cost_paise: 0,
+            actual_cost_paise: 0,
+            branch_id: parts[7],
+            warehouse_id: parts[8],
+            created_at: parts[9],
+          };
+          this.productionOrders.push(order);
+        }
       }
       return { next: () => ({ done: true }) };
     }
 
     if (q.startsWith('INSERT INTO mfg_production_materials_issued')) {
-      const match = q.match(/VALUES\s*\((.*)\)/s);
-      if (match) {
-        const parts = match[1].split(',').map((p) => p.trim().replace(/^'|'$/g, ''));
-        const issued = {
-          id: parts[0],
-          production_order_id: parts[1],
-          item_id: parts[2],
-          quantity_thousandths: Number(parts[3]),
-          rate_paise: Number(parts[4]),
-          total_cost_paise: Number(parts[5]),
-          issued_at: parts[6],
-        };
-        this.materialsIssued.push(issued);
+      if (bindings.length >= 6) {
+        this.materialsIssued.push({
+          id: bindings[0],
+          production_order_id: bindings[1],
+          item_id: bindings[2],
+          quantity_thousandths: Number(bindings[3]),
+          rate_paise: Number(bindings[4]),
+          total_cost_paise: Number(bindings[5]),
+          issued_at: bindings[6],
+        });
+      } else {
+        const match = q.match(/VALUES\s*\((.*)\)/s);
+        if (match) {
+          const parts = match[1].split(',').map((p) => p.trim().replace(/^'|'$/g, ''));
+          const issued = {
+            id: parts[0],
+            production_order_id: parts[1],
+            item_id: parts[2],
+            quantity_thousandths: Number(parts[3]),
+            rate_paise: Number(parts[4]),
+            total_cost_paise: Number(parts[5]),
+            issued_at: parts[6],
+          };
+          this.materialsIssued.push(issued);
+        }
       }
       return { next: () => ({ done: true }) };
     }
 
     if (q.startsWith('INSERT INTO mfg_job_work')) {
-      const match = q.match(/VALUES\s*\((.*)\)/s);
-      if (match) {
-        const parts = match[1].split(',').map((p) => p.trim().replace(/^'|'$/g, ''));
-        const jw = {
-          id: parts[0],
-          order_number: parts[1],
-          job_worker_party_id: parts[2],
-          sent_item_id: parts[3],
-          sent_quantity_thousandths: Number(parts[4]),
-          expected_receive_item_id: parts[5],
-          expected_quantity_thousandths: Number(parts[6]),
-          service_charge_paise: Number(parts[7]),
-          status: parts[8],
-          branch_id: parts[9],
-          created_at: parts[10],
+      if (bindings.length >= 7) {
+        this.jobWork.push({
+          id: bindings[0],
+          order_number: bindings[1],
+          job_worker_party_id: bindings[2],
+          sent_item_id: bindings[3],
+          sent_quantity_thousandths: Number(bindings[4]),
+          expected_receive_item_id: bindings[5],
+          expected_quantity_thousandths: Number(bindings[6]),
+          service_charge_paise: Number(bindings[7] || 0),
+          status: 'SENT',
+          branch_id: bindings[8],
+          created_at: bindings[9] || new Date().toISOString(),
           received_quantity_thousandths: 0,
           scrap_quantity_thousandths: 0,
-        };
-        this.jobWork.push(jw);
+        });
+      } else {
+        const match = q.match(/VALUES\s*\((.*)\)/s);
+        if (match) {
+          const parts = match[1].split(',').map((p) => p.trim().replace(/^'|'$/g, ''));
+          const jw = {
+            id: parts[0],
+            order_number: parts[1],
+            job_worker_party_id: parts[2],
+            sent_item_id: parts[3],
+            sent_quantity_thousandths: Number(parts[4]),
+            expected_receive_item_id: parts[5],
+            expected_quantity_thousandths: Number(parts[6]),
+            service_charge_paise: Number(parts[7]),
+            status: parts[8],
+            branch_id: parts[9],
+            created_at: parts[10],
+            received_quantity_thousandths: 0,
+            scrap_quantity_thousandths: 0,
+          };
+          this.jobWork.push(jw);
+        }
       }
       return { next: () => ({ done: true }) };
     }
 
     if (q.startsWith('INSERT INTO mfg_wastage_logs')) {
-      const match = q.match(/VALUES\s*\((.*)\)/s);
-      if (match) {
-        const parts = match[1].split(',').map((p) => p.trim().replace(/^'|'$/g, ''));
-        const w = {
-          id: parts[0],
-          date: parts[1],
-          branch_id: parts[2],
-          item_id: parts[3],
-          quantity_thousandths: Number(parts[4]),
-          cost_paise: Number(parts[5]),
-          reason: parts[6],
-          notes: parts[7] === 'NULL' ? null : parts[7],
-          created_at: parts[8],
-        };
-        this.wastageLogs.push(w);
+      if (bindings.length >= 6) {
+        this.wastageLogs.push({
+          id: bindings[0],
+          date: bindings[1],
+          branch_id: bindings[2],
+          item_id: bindings[3],
+          quantity_thousandths: Number(bindings[4]),
+          cost_paise: Number(bindings[5]),
+          reason: bindings[6],
+          notes: bindings[7] || null,
+          created_at: bindings[8] || new Date().toISOString(),
+        });
+      } else {
+        const match = q.match(/VALUES\s*\((.*)\)/s);
+        if (match) {
+          const parts = match[1].split(',').map((p) => p.trim().replace(/^'|'$/g, ''));
+          const w = {
+            id: parts[0],
+            date: parts[1],
+            branch_id: parts[2],
+            item_id: parts[3],
+            quantity_thousandths: Number(parts[4]),
+            cost_paise: Number(parts[5]),
+            reason: parts[6],
+            notes: parts[7] === 'NULL' ? null : parts[7],
+            created_at: parts[8],
+          };
+          this.wastageLogs.push(w);
+        }
       }
       return { next: () => ({ done: true }) };
     }
 
     if (q.startsWith('INSERT INTO journal_entries')) {
-      const match = q.match(/VALUES\s*\((.*)\)/s);
-      if (match) {
-        const parts = match[1].split(',').map((p) => p.trim().replace(/^'|'$/g, ''));
-        this.journalEntries.push({ id: parts[0], narration: parts[4], total_paise: Number(parts[5]) });
+      if (bindings.length >= 4) {
+        this.journalEntries.push({ id: bindings[0], narration: bindings[3], total_paise: 0 });
+      } else {
+        const match = q.match(/VALUES\s*\((.*)\)/s);
+        if (match) {
+          const parts = match[1].split(',').map((p) => p.trim().replace(/^'|'$/g, ''));
+          this.journalEntries.push({ id: parts[0], narration: parts[4], total_paise: Number(parts[5]) });
+        }
       }
       return { next: () => ({ done: true }) };
     }
 
     if (q.startsWith('INSERT INTO journal_lines')) {
-      const valuesStr = q.substring(q.indexOf('VALUES') + 6);
-      const rowMatches = valuesStr.match(/\(([^)]+)\)/g);
-      if (rowMatches) {
-        for (const row of rowMatches) {
-          const inner = row.replace(/^\(|\)$/g, '');
-          const parts = inner.split(',').map((p) => p.trim().replace(/^'|'$/g, ''));
-          this.journalLines.push({
-            id: parts[0],
-            journal_entry_id: parts[1],
-            account_id: parts[2],
-            debit_paise: Number(parts[3]),
-            credit_paise: Number(parts[4]),
-          });
+      if (bindings.length >= 8) {
+        this.journalLines.push(
+          {
+            id: bindings[0],
+            journal_entry_id: bindings[1],
+            account_id: bindings[2],
+            debit_paise: Number(bindings[3]),
+            credit_paise: 0,
+          },
+          {
+            id: bindings[4],
+            journal_entry_id: bindings[5],
+            account_id: bindings[6],
+            debit_paise: 0,
+            credit_paise: Number(bindings[7]),
+          },
+        );
+      } else {
+        const valuesStr = q.substring(q.indexOf('VALUES') + 6);
+        const rowMatches = valuesStr.match(/\(([^)]+)\)/g);
+        if (rowMatches) {
+          for (const row of rowMatches) {
+            const inner = row.replace(/^\(|\)$/g, '');
+            const parts = inner.split(',').map((p) => p.trim().replace(/^'|'$/g, ''));
+            this.journalLines.push({
+              id: parts[0],
+              journal_entry_id: parts[1],
+              account_id: parts[2],
+              debit_paise: Number(parts[3]),
+              credit_paise: Number(parts[4]),
+            });
+          }
         }
       }
       return { next: () => ({ done: true }) };
@@ -200,11 +311,12 @@ class MockMfgSql {
 
     if (q.startsWith('UPDATE mfg_production_orders')) {
       for (const ord of this.productionOrders) {
-        if (q.includes(`id = '${ord.id}'`)) {
-          if (q.includes("status = 'ISSUED'")) ord.status = 'ISSUED';
-          if (q.includes("status = 'IN_PROGRESS'")) ord.status = 'IN_PROGRESS';
-          if (q.includes("status = 'COMPLETED'")) ord.status = 'COMPLETED';
-          if (q.includes("status = 'CANCELLED'")) ord.status = 'CANCELLED';
+        const matchesOrder = q.includes(`id = '${ord.id}'`) || bindings.includes(ord.id);
+        if (matchesOrder) {
+          if (q.includes("status = 'ISSUED'") || bindings.includes('ISSUED')) ord.status = 'ISSUED';
+          if (q.includes("status = 'IN_PROGRESS'") || bindings.includes('IN_PROGRESS')) ord.status = 'IN_PROGRESS';
+          if (q.includes("status = 'COMPLETED'") || bindings.includes('COMPLETED')) ord.status = 'COMPLETED';
+          if (q.includes("status = 'CANCELLED'") || bindings.includes('CANCELLED')) ord.status = 'CANCELLED';
           if (q.includes('actual_cost_paise =')) {
             const m = q.match(/actual_cost_paise\s*=\s*(?:actual_cost_paise\s*\+\s*)?(\d+)/);
             if (m) {
@@ -212,11 +324,21 @@ class MockMfgSql {
               ord.actual_cost_paise = q.includes('actual_cost_paise +')
                 ? (ord.actual_cost_paise || 0) + add
                 : add;
+            } else if (bindings.length >= 2) {
+              if (q.includes('actual_cost_paise + ?')) {
+                ord.actual_cost_paise = (ord.actual_cost_paise || 0) + Number(bindings[0]);
+              } else if (q.includes('actual_cost_paise = ?')) {
+                ord.actual_cost_paise = Number(bindings[1]);
+              }
             }
           }
           if (q.includes('actual_quantity_thousandths =')) {
             const m = q.match(/actual_quantity_thousandths = (\d+)/);
-            if (m) ord.actual_quantity_thousandths = Number(m[1]);
+            if (m) {
+              ord.actual_quantity_thousandths = Number(m[1]);
+            } else if (bindings.length > 0) {
+              ord.actual_quantity_thousandths = Number(bindings[0]);
+            }
           }
         }
       }
@@ -225,15 +347,24 @@ class MockMfgSql {
 
     if (q.startsWith('UPDATE mfg_job_work')) {
       for (const jw of this.jobWork) {
-        if (q.includes(`id = '${jw.id}'`)) {
-          if (q.includes("status = 'RECEIVED'")) jw.status = 'RECEIVED';
+        const matchesJw = q.includes(`id = '${jw.id}'`) || bindings.includes(jw.id);
+        if (matchesJw) {
+          if (q.includes("status = 'RECEIVED'") || bindings.includes('RECEIVED')) jw.status = 'RECEIVED';
           if (q.includes('received_quantity_thousandths =')) {
             const m = q.match(/received_quantity_thousandths = (\d+)/);
-            if (m) jw.received_quantity_thousandths = Number(m[1]);
+            if (m) {
+              jw.received_quantity_thousandths = Number(m[1]);
+            } else if (bindings.length >= 1) {
+              jw.received_quantity_thousandths = Number(bindings[0]);
+            }
           }
           if (q.includes('scrap_quantity_thousandths =')) {
             const m = q.match(/scrap_quantity_thousandths = (\d+)/);
-            if (m) jw.scrap_quantity_thousandths = Number(m[1]);
+            if (m) {
+              jw.scrap_quantity_thousandths = Number(m[1]);
+            } else if (bindings.length >= 2) {
+              jw.scrap_quantity_thousandths = Number(bindings[1]);
+            }
           }
         }
       }
@@ -242,7 +373,7 @@ class MockMfgSql {
 
     if (q.includes('SELECT purchase_price_paise FROM items')) {
       const match = q.match(/id = '([^']+)'/);
-      const itemId = match ? match[1] : '';
+      const itemId = match ? match[1] : (bindings[0] || '');
       const itm = this.items.find((i) => i.id === itemId);
       return {
         next: () => (itm ? { done: false, value: { purchase_price_paise: itm.purchase_price_paise } } : { done: true }),
@@ -251,14 +382,14 @@ class MockMfgSql {
 
     if (q.includes('SELECT') && q.includes('FROM mfg_boms') && q.includes('WHERE id =')) {
       const match = q.match(/WHERE id = '([^']+)'/);
-      const id = match ? match[1] : '';
+      const id = match ? match[1] : (bindings[0] || '');
       const b = this.boms.find((x) => x.id === id);
       return { next: () => (b ? { done: false, value: b } : { done: true }) };
     }
 
     if (q.includes('SELECT') && q.includes('FROM mfg_bom_lines') && q.includes('WHERE bom_id =')) {
       const match = q.match(/WHERE bom_id = '([^']+)'/);
-      const bomId = match ? match[1] : '';
+      const bomId = match ? match[1] : (bindings[0] || '');
       const lines = this.bomLines.filter((l) => l.bom_id === bomId);
       let idx = 0;
       return {
@@ -268,14 +399,14 @@ class MockMfgSql {
 
     if (q.includes('SELECT') && q.includes('FROM mfg_production_orders') && q.includes('WHERE id =')) {
       const match = q.match(/WHERE id = '([^']+)'/);
-      const id = match ? match[1] : '';
+      const id = match ? match[1] : (bindings[0] || '');
       const o = this.productionOrders.find((x) => x.id === id);
       return { next: () => (o ? { done: false, value: o } : { done: true }) };
     }
 
     if (q.includes('SELECT sum(total_cost_paise) as total_mat FROM mfg_production_materials_issued')) {
       const match = q.match(/production_order_id = '([^']+)'/);
-      const pId = match ? match[1] : '';
+      const pId = match ? match[1] : (bindings[0] || '');
       const total = this.materialsIssued
         .filter((m) => m.production_order_id === pId)
         .reduce((sum, m) => sum + m.total_cost_paise, 0);
@@ -284,9 +415,18 @@ class MockMfgSql {
 
     if (q.includes('SELECT id FROM accounts WHERE code =')) {
       const match = q.match(/code = '([^']+)'/);
-      const code = match ? match[1] : '';
+      const code = match ? match[1] : (bindings[0] || '');
       const acc = this.accounts.find((a) => a.code === code);
       return { next: () => (acc ? { done: false, value: { id: acc.id } } : { done: true }) };
+    }
+
+    if (q.includes('SELECT current_qty_thousandths FROM stock_balances')) {
+      const match = q.match(/item_id = '([^']+)'/);
+      const itemId = match ? match[1] : (bindings[0] || '');
+      const s = this.stockEntries.find((se) => se.item_id === itemId);
+      return {
+        next: () => (s ? { done: false, value: { current_qty_thousandths: s ? s.quantity_thousandths : 0 } } : { done: true }),
+      };
     }
 
     if (q.includes('SELECT id, name, selling_price_paise, purchase_price_paise FROM items')) {

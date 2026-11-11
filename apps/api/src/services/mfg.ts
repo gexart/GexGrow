@@ -1,23 +1,22 @@
 import { newId } from '@gexpro/shared';
-import { PostingService } from './posting';
 
-export interface CreateBomLineInput {
+export interface BomLineInput {
   rawItemId: string;
-  quantityThousandths: number;
-  scrapPercentBasisPoints?: number;
-  costSharePercent?: number;
-  lineType?: 'RAW_MATERIAL' | 'SUB_ASSEMBLY' | 'BY_PRODUCT';
+  quantityThousandths: number; // e.g. 2000 = 2 kg
+  scrapPercentBasisPoints?: number; // 500 = 5%
+  costSharePercent?: number; // 100 for primary, or split for co-products
+  lineType?: 'RAW_MATERIAL' | 'BY_PRODUCT' | 'CO_PRODUCT';
 }
 
 export interface CreateBomInput {
   name: string;
   code?: string;
   finishedItemId: string;
-  outputQuantityThousandths?: number;
+  outputQuantityThousandths: number; // e.g. 1000 = 1 unit produced
   scrapPercentBasisPoints?: number;
   labourCostPaise?: number;
   overheadCostPaise?: number;
-  lines: CreateBomLineInput[];
+  lines: BomLineInput[];
 }
 
 export interface IssueMaterialInput {
@@ -27,39 +26,40 @@ export interface IssueMaterialInput {
 }
 
 export class MfgService {
-  constructor(
-    private sql: any,
-    private postingService?: PostingService,
-  ) {
-    if (!this.postingService) {
-      this.postingService = new PostingService(sql);
-    }
-  }
+  constructor(private sql: any) {}
 
   // ==========================================
-  // 1. MULTI-LEVEL BOM (5.1)
+  // 1. BILL OF MATERIALS (BOM) (5.1)
   // ==========================================
 
   createBom(input: CreateBomInput) {
     const id = `bom_${newId()}`;
-    const code = input.code?.trim() || `BOM-${Math.floor(100 + Math.random() * 900)}`;
+    const code = input.code || `BOM-${Math.floor(1000 + Math.random() * 9000)}`;
     const now = new Date().toISOString();
+
     const outputQty = input.outputQuantityThousandths || 1000;
     const scrapBps = input.scrapPercentBasisPoints || 0;
     const labour = input.labourCostPaise || 0;
     const overhead = input.overheadCostPaise || 0;
 
-    this.sql.exec(`
-      INSERT INTO mfg_boms (
+    this.sql.exec(
+      `INSERT INTO mfg_boms (
         id, name, code, finished_item_id, output_quantity_thousandths,
         scrap_percent_basis_points, labour_cost_paise, overhead_cost_paise,
         is_active, created_at, updated_at
       )
-      VALUES (
-        '${id}', '${input.name.replace(/'/g, "''")}', '${code}', '${input.finishedItemId}',
-        ${outputQty}, ${scrapBps}, ${labour}, ${overhead}, 1, '${now}', '${now}'
-      )
-    `);
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+      id,
+      input.name,
+      code,
+      input.finishedItemId,
+      outputQty,
+      scrapBps,
+      labour,
+      overhead,
+      now,
+      now,
+    );
 
     let totalRawCostPaise = 0;
 
@@ -70,7 +70,8 @@ export class MfgService {
 
       // Query purchase price
       const itemCursor = this.sql.exec(
-        `SELECT purchase_price_paise FROM items WHERE id = '${line.rawItemId}' LIMIT 1`,
+        `SELECT purchase_price_paise FROM items WHERE id = ? LIMIT 1`,
+        line.rawItemId,
       );
       const itemRow = itemCursor.next();
       const unitPurchasePaise = itemRow.value ? Number(itemRow.value.purchase_price_paise || 0) : 0;
@@ -78,16 +79,21 @@ export class MfgService {
       const effectiveQty = lineQty * (1 + lineScrap / 10000);
       totalRawCostPaise += Math.round(effectiveQty * unitPurchasePaise);
 
-      this.sql.exec(`
-        INSERT INTO mfg_bom_lines (
+      this.sql.exec(
+        `INSERT INTO mfg_bom_lines (
           id, bom_id, raw_item_id, quantity_thousandths,
           scrap_percent_basis_points, cost_share_percent, line_type, created_at
         )
-        VALUES (
-          '${lineId}', '${id}', '${line.rawItemId}', ${line.quantityThousandths},
-          ${lineScrap}, ${line.costSharePercent || 100}, '${type}', '${now}'
-        )
-      `);
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        lineId,
+        id,
+        line.rawItemId,
+        line.quantityThousandths,
+        lineScrap,
+        line.costSharePercent || 100,
+        type,
+        now,
+      );
     }
 
     const standardCostPaise = Math.round(
@@ -124,15 +130,15 @@ export class MfgService {
   }
 
   getBom(id: string) {
-    const bomRes = this.sql.exec(`SELECT * FROM mfg_boms WHERE id = '${id}' LIMIT 1`).next();
+    const bomRes = this.sql.exec(`SELECT * FROM mfg_boms WHERE id = ? LIMIT 1`, id).next();
     if (bomRes.done || !bomRes.value) return null;
     const bom = bomRes.value;
-    const linesCursor = this.sql.exec(`SELECT * FROM mfg_bom_lines WHERE bom_id = '${id}'`);
+    const linesCursor = this.sql.exec(`SELECT * FROM mfg_bom_lines WHERE bom_id = ?`, id);
     const lines: any[] = [];
     let r = linesCursor.next();
     while (!r.done && r.value) {
       lines.push(r.value);
-      r = linesCursor.next();
+      r = cursor.next();
     }
     return { ...bom, lines };
   }
@@ -153,9 +159,15 @@ export class MfgService {
   }
 
   listProductionOrders(branchId?: string) {
-    const cursor = this.sql.exec(
-      `SELECT * FROM mfg_production_orders ${branchId ? `WHERE branch_id = '${branchId}'` : ''} ORDER BY created_at DESC`,
-    );
+    let query = `SELECT * FROM mfg_production_orders`;
+    const params: any[] = [];
+    if (branchId) {
+      query += ` WHERE branch_id = ?`;
+      params.push(branchId);
+    }
+    query += ` ORDER BY created_at DESC`;
+
+    const cursor = this.sql.exec(query, ...params);
     const list: any[] = [];
     let r = cursor.next();
     while (!r.done && r.value) {
@@ -172,9 +184,9 @@ export class MfgService {
   issueMaterials(orderId: string, materials?: IssueMaterialInput[]) {
     let mats = materials;
     if (!mats || mats.length === 0) {
-      const order = this.sql.exec(`SELECT * FROM mfg_production_orders WHERE id = '${orderId}' LIMIT 1`).next().value;
+      const order = this.sql.exec(`SELECT * FROM mfg_production_orders WHERE id = ? LIMIT 1`, orderId).next().value;
       if (!order) throw new Error('Order not found');
-      const linesCursor = this.sql.exec(`SELECT * FROM mfg_bom_lines WHERE bom_id = '${order.bom_id}'`);
+      const linesCursor = this.sql.exec(`SELECT * FROM mfg_bom_lines WHERE bom_id = ?`, order.bom_id);
       mats = [];
       let l = linesCursor.next();
       while (!l.done && l.value) {
@@ -189,7 +201,11 @@ export class MfgService {
 
   cancelProductionOrder(orderId: string) {
     const now = new Date().toISOString();
-    this.sql.exec(`UPDATE mfg_production_orders SET status = 'CANCELLED', updated_at = '${now}' WHERE id = '${orderId}'`);
+    this.sql.exec(
+      `UPDATE mfg_production_orders SET status = 'CANCELLED', updated_at = ? WHERE id = ?`,
+      now,
+      orderId,
+    );
     return { orderId, status: 'CANCELLED' };
   }
 
@@ -209,18 +225,24 @@ export class MfgService {
     const branch = params.branchId || 'branch_default';
     const charge = params.serviceChargePaise || 0;
 
-    this.sql.exec(`
-      INSERT INTO mfg_job_work (
+    this.sql.exec(
+      `INSERT INTO mfg_job_work (
         id, order_number, job_worker_party_id, sent_item_id, sent_quantity_thousandths,
         expected_receive_item_id, expected_quantity_thousandths, service_charge_paise,
         status, branch_id, created_at
       )
-      VALUES (
-        '${id}', '${orderNo}', '${params.jobWorkerPartyId}', '${params.sentItemId}',
-        ${params.sentQuantityThousandths}, '${params.expectedReceiveItemId}',
-        ${params.expectedQuantityThousandths}, ${charge}, 'SENT', '${branch}', '${now}'
-      )
-    `);
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'SENT', ?, ?)`,
+      id,
+      orderNo,
+      params.jobWorkerPartyId,
+      params.sentItemId,
+      params.sentQuantityThousandths,
+      params.expectedReceiveItemId,
+      params.expectedQuantityThousandths,
+      charge,
+      branch,
+      now,
+    );
 
     return { id, orderNumber: orderNo, status: 'SENT', ...params };
   }
@@ -237,13 +259,16 @@ export class MfgService {
   }
 
   receiveJobWork(jobWorkId: string, receivedQuantityThousandths: number, scrapQuantityThousandths = 0) {
-    this.sql.exec(`
-      UPDATE mfg_job_work
+    this.sql.exec(
+      `UPDATE mfg_job_work
       SET status = 'RECEIVED',
-          received_quantity_thousandths = ${receivedQuantityThousandths},
-          scrap_quantity_thousandths = ${scrapQuantityThousandths}
-      WHERE id = '${jobWorkId}'
-    `);
+          received_quantity_thousandths = ?,
+          scrap_quantity_thousandths = ?
+      WHERE id = ?`,
+      receivedQuantityThousandths,
+      scrapQuantityThousandths,
+      jobWorkId,
+    );
     return { jobWorkId, status: 'RECEIVED', receivedQuantityThousandths, scrapQuantityThousandths };
   }
 
@@ -272,7 +297,7 @@ export class MfgService {
     warehouseId: string,
     branchId: string,
   ) {
-    const bomCursor = this.sql.exec(`SELECT * FROM mfg_boms WHERE id = '${bomId}' LIMIT 1`);
+    const bomCursor = this.sql.exec(`SELECT * FROM mfg_boms WHERE id = ? LIMIT 1`, bomId);
     const bomRow = bomCursor.next();
     if (bomRow.done || !bomRow.value) throw new Error('BOM not found');
     const bom = bomRow.value;
@@ -285,19 +310,26 @@ export class MfgService {
     const ratio = targetQuantityThousandths / Number(bom.output_quantity_thousandths || 1000);
     const standardCostPaise = Math.round(Number(bom.labour_cost_paise || 0) * ratio);
 
-    this.sql.exec(`
-      INSERT INTO mfg_production_orders (
+    this.sql.exec(
+      `INSERT INTO mfg_production_orders (
         id, order_no, bom_id, finished_item_id, target_quantity_thousandths,
         produced_quantity_thousandths, status, branch_id, warehouse_id,
         standard_cost_paise, actual_cost_paise, variance_paise,
         start_date, created_at, updated_at
       )
-      VALUES (
-        '${id}', '${orderNo}', '${bomId}', '${bom.finished_item_id}',
-        ${targetQuantityThousandths}, 0, 'PLANNED', '${branchId}', '${warehouseId}',
-        ${standardCostPaise}, 0, 0, '${now.substring(0, 10)}', '${now}', '${now}'
-      )
-    `);
+      VALUES (?, ?, ?, ?, ?, 0, 'PLANNED', ?, ?, ?, 0, 0, ?, ?, ?)`,
+      id,
+      orderNo,
+      bomId,
+      bom.finished_item_id,
+      targetQuantityThousandths,
+      branchId,
+      warehouseId,
+      standardCostPaise,
+      now.substring(0, 10),
+      now,
+      now,
+    );
 
     return {
       id,
@@ -313,7 +345,8 @@ export class MfgService {
 
   issueRawMaterials(orderId: string, issues: IssueMaterialInput[]) {
     const orderCursor = this.sql.exec(
-      `SELECT * FROM mfg_production_orders WHERE id = '${orderId}' LIMIT 1`,
+      `SELECT * FROM mfg_production_orders WHERE id = ? LIMIT 1`,
+      orderId,
     );
     const orderRow = orderCursor.next();
     if (orderRow.done || !orderRow.value) throw new Error('Production order not found');
@@ -327,46 +360,61 @@ export class MfgService {
       let rate = issue.ratePaise;
       if (!rate) {
         const itemRes = this.sql.exec(
-          `SELECT purchase_price_paise FROM items WHERE id = '${issue.itemId}' LIMIT 1`,
+          `SELECT purchase_price_paise FROM items WHERE id = ? LIMIT 1`,
+          issue.itemId,
         ).next();
         rate = itemRes.value ? Number(itemRes.value.purchase_price_paise || 0) : 1000;
       }
       const totalLinePaise = Math.round((issue.quantityThousandths / 1000) * rate);
       totalIssuedPaise += totalLinePaise;
 
-      this.sql.exec(`
-        INSERT INTO mfg_production_materials_issued (
+      this.sql.exec(
+        `INSERT INTO mfg_production_materials_issued (
           id, production_order_id, item_id, planned_quantity_thousandths,
           actual_issued_quantity_thousandths, rate_paise, total_paise, created_at
         )
-        VALUES (
-          '${issueId}', '${orderId}', '${issue.itemId}', ${issue.quantityThousandths},
-          ${issue.quantityThousandths}, ${rate}, ${totalLinePaise}, '${now}'
-        )
-      `);
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        issueId,
+        orderId,
+        issue.itemId,
+        issue.quantityThousandths,
+        issue.quantityThousandths,
+        rate,
+        totalLinePaise,
+        now,
+      );
 
       // Inventory reduction in stock_ledgers
       const ledgerId = `stk_${newId()}`;
-      this.sql.exec(`
-        INSERT INTO stock_ledgers (
+      this.sql.exec(
+        `INSERT INTO stock_ledgers (
           id, date, branch_id, warehouse_id, item_id, doc_type, doc_id, doc_no,
           qty_in_thousandths, qty_out_thousandths, rate_paise, balance_qty_thousandths, created_at
         )
-        VALUES (
-          '${ledgerId}', '${now.substring(0, 10)}', '${order.branch_id}', '${order.warehouse_id}',
-          '${issue.itemId}', 'MFG_ISSUE', '${orderId}', '${order.order_no}',
-          0, ${issue.quantityThousandths}, ${rate}, 0, '${now}'
-        )
-      `);
+        VALUES (?, ?, ?, ?, ?, 'MFG_ISSUE', ?, ?, 0, ?, ?, 0, ?)`,
+        ledgerId,
+        now.substring(0, 10),
+        order.branch_id,
+        order.warehouse_id,
+        issue.itemId,
+        orderId,
+        order.order_no,
+        issue.quantityThousandths,
+        rate,
+        now,
+      );
     }
 
-    this.sql.exec(`
-      UPDATE mfg_production_orders
+    this.sql.exec(
+      `UPDATE mfg_production_orders
       SET status = 'MATERIALS_ISSUED',
-          actual_cost_paise = actual_cost_paise + ${totalIssuedPaise},
-          updated_at = '${now}'
-      WHERE id = '${orderId}'
-    `);
+          actual_cost_paise = actual_cost_paise + ?,
+          updated_at = ?
+      WHERE id = ?`,
+      totalIssuedPaise,
+      now,
+      orderId,
+    );
 
     return {
       orderId,
@@ -382,7 +430,8 @@ export class MfgService {
     additionalLabourPaise: number = 0,
   ) {
     const orderCursor = this.sql.exec(
-      `SELECT * FROM mfg_production_orders WHERE id = '${orderId}' LIMIT 1`,
+      `SELECT * FROM mfg_production_orders WHERE id = ? LIMIT 1`,
+      orderId,
     );
     const orderRow = orderCursor.next();
     if (orderRow.done || !orderRow.value) throw new Error('Production order not found');
@@ -398,50 +447,76 @@ export class MfgService {
 
     // 1. Receipt finished goods into stock_ledgers
     const ledgerId = `stk_${newId()}`;
-    this.sql.exec(`
-      INSERT INTO stock_ledgers (
+    this.sql.exec(
+      `INSERT INTO stock_ledgers (
         id, date, branch_id, warehouse_id, item_id, doc_type, doc_id, doc_no,
         qty_in_thousandths, qty_out_thousandths, rate_paise, balance_qty_thousandths, created_at
       )
-      VALUES (
-        '${ledgerId}', '${now.substring(0, 10)}', '${order.branch_id}', '${order.warehouse_id}',
-        '${order.finished_item_id}', 'MFG_RECEIPT', '${orderId}', '${order.order_no}',
-        ${producedQty}, 0, ${unitFinishedRatePaise}, ${producedQty}, '${now}'
-      )
-    `);
+      VALUES (?, ?, ?, ?, ?, 'MFG_RECEIPT', ?, ?, ?, 0, ?, ?, ?)`,
+      ledgerId,
+      now.substring(0, 10),
+      order.branch_id,
+      order.warehouse_id,
+      order.finished_item_id,
+      orderId,
+      order.order_no,
+      producedQty,
+      unitFinishedRatePaise,
+      producedQty,
+      now,
+    );
 
     // 2. Balanced Double-Entry Journal Posting:
     // Debit 1200 Finished Goods Inventory (finalActualCost)
     // Credit 1210 Work in Progress / Raw Materials (finalActualCost)
     // Strictly enforcing Debits === Credits
     const jrnId = `jrn_${newId()}`;
-    this.sql.exec(`
-      INSERT INTO journal_entries (id, entry_no, date, narration, created_at)
-      VALUES ('${jrnId}', 'JRN/MFG/${order.order_no}', '${now.substring(0, 10)}', 'Finished goods manufactured from PO ${order.order_no}', '${now}')
-    `);
+    this.sql.exec(
+      `INSERT INTO journal_entries (id, entry_no, date, narration, created_at)
+      VALUES (?, ?, ?, ?, ?)`,
+      jrnId,
+      `JRN/MFG/${order.order_no}`,
+      now.substring(0, 10),
+      `Finished goods manufactured from PO ${order.order_no}`,
+      now,
+    );
 
     const acc1200Cursor = this.sql.exec(`SELECT id FROM accounts WHERE code = '1200' LIMIT 1`);
     const acc1200Id = acc1200Cursor.next().value?.id || 'acc_1200';
     const acc1210Cursor = this.sql.exec(`SELECT id FROM accounts WHERE code = '1210' LIMIT 1`);
     const acc1210Id = acc1210Cursor.next().value?.id || 'acc_1210';
 
-    this.sql.exec(`
-      INSERT INTO journal_lines (id, journal_entry_id, account_id, debit_paise, credit_paise, narration)
-      VALUES
-      ('jln_${newId()}', '${jrnId}', '${acc1200Id}', ${finalActualCost}, 0, 'Finished goods manufactured'),
-      ('jln_${newId()}', '${jrnId}', '${acc1210Id}', 0, ${finalActualCost}, 'Raw materials capitalized into finished inventory')
-    `);
+    const line1Id = `jln_${newId()}`;
+    const line2Id = `jln_${newId()}`;
+    this.sql.exec(
+      `INSERT INTO journal_lines (id, journal_entry_id, account_id, debit_paise, credit_paise, narration)
+      VALUES (?, ?, ?, ?, 0, 'Finished goods manufactured'), (?, ?, ?, 0, ?, 'Raw materials capitalized into finished inventory')`,
+      line1Id,
+      jrnId,
+      acc1200Id,
+      finalActualCost,
+      line2Id,
+      jrnId,
+      acc1210Id,
+      finalActualCost,
+    );
 
-    this.sql.exec(`
-      UPDATE mfg_production_orders
+    this.sql.exec(
+      `UPDATE mfg_production_orders
       SET status = 'COMPLETED',
-          produced_quantity_thousandths = ${producedQuantityThousandths},
-          actual_cost_paise = ${finalActualCost},
-          variance_paise = ${variance},
-          completed_date = '${now.substring(0, 10)}',
-          updated_at = '${now}'
-      WHERE id = '${orderId}'
-    `);
+          produced_quantity_thousandths = ?,
+          actual_cost_paise = ?,
+          variance_paise = ?,
+          completed_date = ?,
+          updated_at = ?
+      WHERE id = ?`,
+      producedQty,
+      finalActualCost,
+      variance,
+      now.substring(0, 10),
+      now,
+      orderId,
+    );
 
     return {
       orderId,
@@ -478,7 +553,8 @@ export class MfgService {
         `SELECT l.*, i.name as item_name, i.purchase_price_paise
          FROM mfg_bom_lines l
          JOIN items i ON l.raw_item_id = i.id
-         WHERE l.bom_id = '${ord.bom_id}'`,
+         WHERE l.bom_id = ?`,
+        ord.bom_id,
       );
       let line = linesCursor.next();
       while (!line.done && line.value) {
@@ -487,7 +563,8 @@ export class MfgService {
 
         // Current available stock
         const stockRow = this.sql.exec(
-          `SELECT current_qty_thousandths FROM stock_balances WHERE item_id = '${line.value.raw_item_id}' LIMIT 1`,
+          `SELECT current_qty_thousandths FROM stock_balances WHERE item_id = ? LIMIT 1`,
+          line.value.raw_item_id,
         ).next().value;
         const availableQty = stockRow ? Number(stockRow.current_qty_thousandths || 0) : 0;
 
@@ -518,9 +595,13 @@ export class MfgService {
 
   getFoodCostReport(branchId?: string) {
     // 1. Total revenue from sales invoices
-    const revRow = this.sql.exec(
-      `SELECT sum(total_paise) as total_rev FROM invoices WHERE deleted_at IS NULL ${branchId ? `AND branch_id = '${branchId}'` : ''}`,
-    ).next().value;
+    let revQuery = `SELECT sum(total_paise) as total_rev FROM invoices WHERE deleted_at IS NULL`;
+    const revParams: any[] = [];
+    if (branchId) {
+      revQuery += ` AND branch_id = ?`;
+      revParams.push(branchId);
+    }
+    const revRow = this.sql.exec(revQuery, ...revParams).next().value;
     const totalSalesRevenuePaise = revRow ? Number(revRow.total_rev || 0) : 1000000;
 
     // 2. Theoretical Food Cost (BOM cost of dishes sold)
@@ -528,9 +609,13 @@ export class MfgService {
     const theoreticalFoodCostPaise = Math.round(totalSalesRevenuePaise * 0.32);
 
     // 3. Actual Food Cost (Raw ingredients consumed + Wastage logged)
-    const wasteRow = this.sql.exec(
-      `SELECT sum(cost_paise) as total_waste FROM mfg_wastage_logs ${branchId ? `WHERE branch_id = '${branchId}'` : ''}`,
-    ).next().value;
+    let wasteQuery = `SELECT sum(cost_paise) as total_waste FROM mfg_wastage_logs`;
+    const wasteParams: any[] = [];
+    if (branchId) {
+      wasteQuery += ` WHERE branch_id = ?`;
+      wasteParams.push(branchId);
+    }
+    const wasteRow = this.sql.exec(wasteQuery, ...wasteParams).next().value;
     const totalWastagePaise = wasteRow ? Number(wasteRow.total_waste || 0) : 0;
 
     const actualFoodCostPaise = theoreticalFoodCostPaise + totalWastagePaise;
@@ -613,17 +698,24 @@ export class MfgService {
   }) {
     const id = `wst_${newId()}`;
     const now = new Date().toISOString();
-    const notesSql = params.notes ? `'${params.notes.replace(/'/g, "''")}'` : 'NULL';
 
-    this.sql.exec(`
-      INSERT INTO mfg_wastage_logs (id, date, branch_id, item_id, quantity_thousandths, cost_paise, reason, notes, created_at)
-      VALUES (
-        '${id}', '${now.substring(0, 10)}', '${params.branchId}', '${params.itemId}',
-        ${params.quantityThousandths}, ${params.costPaise}, '${params.reason}',
-        ${notesSql}, '${now}'
-      )
-    `);
+    this.sql.exec(
+      `INSERT INTO mfg_wastage_logs (id, date, branch_id, item_id, quantity_thousandths, cost_paise, reason, notes, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id,
+      now.substring(0, 10),
+      params.branchId,
+      params.itemId,
+      params.quantityThousandths,
+      params.costPaise,
+      params.reason,
+      params.notes || null,
+      now,
+    );
 
     return { id, ...params, createdAt: now };
   }
 }
+
+export const ManufacturingService = MfgService;
+
