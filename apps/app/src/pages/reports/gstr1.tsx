@@ -1,4 +1,39 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { api, reportLoadError } from '../../lib/api';
+
+interface Gstr1Row {
+  gstin?: string;
+  partyName?: string;
+  invoiceNo?: string;
+  invoiceDate?: string;
+  invoiceValuePaise?: number;
+  placeOfSupply: string;
+  rateBasisPoints: number;
+  taxableValuePaise: number;
+  cgstPaise: number;
+  sgstPaise: number;
+  igstPaise: number;
+}
+interface Gstr1View {
+  returnPeriod: string;
+  gstin: string;
+  legalName: string;
+  b2b: Required<Gstr1Row>[];
+  b2cs: Gstr1Row[];
+  hsnSummary: { hsnSac: string; description: string; uqc: string; totalQuantityThousandths: number; totalValuePaise: number; taxableValuePaise: number; igstPaise: number; cgstPaise: number; sgstPaise: number; cessPaise: number }[];
+  docsIssued: { docType: string; series: string; fromNo: string; toNo: string; totalNumber: number; cancelledNumber: number }[];
+  totals: { totalTaxablePaise: number; totalCgstPaise: number; totalSgstPaise: number; totalIgstPaise: number; totalValuePaise: number };
+}
+const emptyGstr1 = (returnPeriod: string): Gstr1View => ({
+  returnPeriod,
+  gstin: '',
+  legalName: '',
+  b2b: [],
+  b2cs: [],
+  hsnSummary: [],
+  docsIssued: [],
+  totals: { totalTaxablePaise: 0, totalCgstPaise: 0, totalSgstPaise: 0, totalIgstPaise: 0, totalValuePaise: 0 },
+});
 import {
   Receipt,
   Download,
@@ -12,108 +47,25 @@ const formatPaise = (paise: number) => formatIndianCurrency(paiseToRupees(paise)
 export function Gstr1ReportPage() {
   const [activeTab, setActiveTab] = useState<'B2B' | 'B2CS' | 'HSN' | 'DOCS'>('B2B');
 
-  const [gstr1Data] = useState({
-    returnPeriod: '2026-11',
-    gstin: '19AABCU9603R1ZK',
-    legalName: 'Gexart Technologies',
-    b2b: [
-      {
-        gstin: '19AABCU9603R1ZK',
-        partyName: 'Nexus Corp Ltd',
-        invoiceNo: 'INV/26-27/0001',
-        invoiceDate: '01-11-2026',
-        invoiceValuePaise: 11800000,
-        placeOfSupply: '19-West Bengal',
-        rateBasisPoints: 1800,
-        taxableValuePaise: 10000000,
-        cgstPaise: 900000,
-        sgstPaise: 900000,
-        igstPaise: 0,
-      },
-      {
-        gstin: '27AABCU9603R1Z5',
-        partyName: 'Western Retail LLP',
-        invoiceNo: 'INV/26-27/0002',
-        invoiceDate: '03-11-2026',
-        invoiceValuePaise: 23600000,
-        placeOfSupply: '27-Maharashtra',
-        rateBasisPoints: 1800,
-        taxableValuePaise: 20000000,
-        cgstPaise: 0,
-        sgstPaise: 0,
-        igstPaise: 3600000,
-      },
-    ],
-    b2cs: [
-      {
-        placeOfSupply: '19-West Bengal',
-        rateBasisPoints: 1800,
-        taxableValuePaise: 5000000,
-        cgstPaise: 450000,
-        sgstPaise: 450000,
-        igstPaise: 0,
-      },
-      {
-        placeOfSupply: '19-West Bengal',
-        rateBasisPoints: 500,
-        taxableValuePaise: 3800000,
-        cgstPaise: 95000,
-        sgstPaise: 95000,
-        igstPaise: 0,
-      },
-    ],
-    hsnSummary: [
-      {
-        hsnSac: '998313',
-        description: 'Information technology software services',
-        uqc: 'NOS',
-        totalQuantityThousandths: 2000,
-        totalValuePaise: 35400000,
-        taxableValuePaise: 30000000,
-        cgstPaise: 900000,
-        sgstPaise: 900000,
-        igstPaise: 3600000,
-        cessPaise: 0,
-      },
-      {
-        hsnSac: '2106',
-        description: 'Food & Restaurant Catering',
-        uqc: 'KGS',
-        totalQuantityThousandths: 5000,
-        totalValuePaise: 3990000,
-        taxableValuePaise: 3800000,
-        cgstPaise: 95000,
-        sgstPaise: 95000,
-        igstPaise: 0,
-        cessPaise: 0,
-      },
-    ],
-    docsIssued: [
-      {
-        docType: 'Tax Invoices',
-        series: 'INV/26-27/',
-        fromNo: 'INV/26-27/0001',
-        toNo: 'INV/26-27/0042',
-        totalNumber: 42,
-        cancelledNumber: 0,
-      },
-      {
-        docType: 'Credit Notes',
-        series: 'CN/26-27/',
-        fromNo: 'CN/26-27/0001',
-        toNo: 'CN/26-27/0002',
-        totalNumber: 2,
-        cancelledNumber: 0,
-      },
-    ],
-    totals: {
-      totalTaxablePaise: 38800000,
-      totalCgstPaise: 1445000,
-      totalSgstPaise: 1445000,
-      totalIgstPaise: 3600000,
-      totalValuePaise: 45290000,
-    },
-  });
+  const [period, setPeriod] = useState(() => new Date().toISOString().slice(0, 7));
+  const [gstr1Data, setGstr1Data] = useState<Gstr1View>(emptyGstr1(period));
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    api<Gstr1View>(`/api/reports/gstr1?returnPeriod=${period}`)
+      .then((r) => alive && setGstr1Data({ ...emptyGstr1(period), ...r }))
+      .catch(() => {
+        if (alive) {
+          setGstr1Data(emptyGstr1(period));
+          reportLoadError();
+        }
+      })
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, [period]);
 
   // Export CSV in the browser
   const handleExportCsv = () => {
@@ -154,6 +106,14 @@ export function Gstr1ReportPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          {loading && <span className="text-xs text-muted-foreground">Loading…</span>}
+          <input
+            type="month"
+            aria-label="Return period"
+            value={period}
+            onChange={(e) => e.target.value && setPeriod(e.target.value)}
+            className="h-9 rounded-lg border border-border bg-background px-2 text-sm"
+          />
           <Button
             variant="outline"
             size="sm"

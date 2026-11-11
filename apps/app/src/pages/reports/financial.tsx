@@ -6,92 +6,64 @@ import {
 } from 'lucide-react';
 import { Button, PanelCard } from '@gexpro/ui';
 import { formatIndianCurrency, paiseToRupees } from '@gexpro/shared';
-import { getCurrentBusinessId } from '../../lib/api';
+import { reportLoadError } from '../../lib/api';
 
 const formatPaise = (paise: number) => formatIndianCurrency(paiseToRupees(paise));
 
 export function FinancialReportsPage() {
   const [activeTab, setActiveTab] = useState<'PL' | 'BS' | 'AGING'>('PL');
 
-  // Sample data simulating /api/reports/profit-loss & /api/reports/balance-sheet
   const [plData, setPlData] = useState({
-    startDate: '2026-04-01',
-    endDate: '2026-11-10',
-    operatingRevenuePaise: 18500000,
-    otherIncomePaise: 450000,
-    totalIncomePaise: 18950000,
-    costOfGoodsSoldPaise: 7400000,
-    grossProfitPaise: 11550000,
-    operatingExpensesPaise: 2550000,
-    netProfitPaise: 9000000,
-    incomeLines: [
-      { accountName: 'Sales Revenue (Direct Income)', code: '4001', amountPaise: 18500000 },
-      { accountName: 'Discount Received', code: '4030', amountPaise: 450000 },
-    ],
-    expenseLines: [
-      { accountName: 'Purchases (Cost of Goods Sold)', code: '5001', amountPaise: 7400000 },
-      { accountName: 'Rent Expense', code: '5101', amountPaise: 1500000 },
-      { accountName: 'Electricity & Utilities', code: '5110', amountPaise: 650000 },
-      { accountName: 'Office & Admin Expenses', code: '5120', amountPaise: 400000 },
-    ],
+    startDate: '',
+    endDate: '',
+    operatingRevenuePaise: 0,
+    otherIncomePaise: 0,
+    totalIncomePaise: 0,
+    costOfGoodsSoldPaise: 0,
+    grossProfitPaise: 0,
+    operatingExpensesPaise: 0,
+    netProfitPaise: 0,
+    incomeLines: [] as { accountName: string; code: string; amountPaise: number }[],
+    expenseLines: [] as { accountName: string; code: string; amountPaise: number }[],
   });
 
   const [bsData, setBsData] = useState({
-    asOfDate: '2026-11-10',
-    assets: {
-      cashAndBankPaise: 54000000,
-      accountsReceivablePaise: 2800000,
-      inventoryValuationPaise: 7200000,
-      totalAssetsPaise: 64000000,
-      lines: [
-        { name: 'Bank Accounts (HDFC Current)', code: '1010', amountPaise: 46000000 },
-        { name: 'Cash in Hand', code: '1001', amountPaise: 8000000 },
-        { name: 'Sundry Debtors (Receivables)', code: '1100', amountPaise: 2800000 },
-        { name: 'Stock in Hand (Inventory)', code: '1200', amountPaise: 7200000 },
-      ],
-    },
-    liabilities: {
-      accountsPayablePaise: 3500000,
-      dutiesAndTaxesPaise: 1500000,
-      totalLiabilitiesPaise: 5000000,
-      lines: [
-        { name: 'Sundry Creditors (Payables)', code: '2001', amountPaise: 3500000 },
-        { name: 'Duties & Taxes (GST Output)', code: '2110', amountPaise: 1500000 },
-      ],
-    },
-    equity: {
-      capitalPaise: 50000000,
-      retainedEarningsPaise: 9000000,
-      totalEquityPaise: 59000000,
-      lines: [
-        { name: "Owner's Capital", code: '3001', amountPaise: 50000000 },
-        { name: 'Retained Earnings (Current Period P&L)', code: '3999', amountPaise: 9000000 },
-      ],
-    },
+    asOfDate: new Date().toISOString().slice(0, 10),
+    assets: { cashAndBankPaise: 0, accountsReceivablePaise: 0, inventoryValuationPaise: 0, totalAssetsPaise: 0, lines: [] as { name: string; code: string; amountPaise: number }[] },
+    liabilities: { accountsPayablePaise: 0, dutiesAndTaxesPaise: 0, totalLiabilitiesPaise: 0, lines: [] as { name: string; code: string; amountPaise: number }[] },
+    equity: { capitalPaise: 0, retainedEarningsPaise: 0, totalEquityPaise: 0, lines: [] as { name: string; code: string; amountPaise: number }[] },
     differencePaise: 0,
     isReconciled: true,
   });
 
-  const agingRows = [
-    { partyName: 'Nexus Corp Ltd', phone: '+919830011111', totalPaise: 1800000, b0: 1200000, b30: 400000, b60: 200000, b90: 0 },
-    { partyName: 'Eastern Retailers LLP', phone: '+919830022222', totalPaise: 1000000, b0: 500000, b30: 300000, b60: 100000, b90: 100000 },
-  ];
+  const [agingRows, setAgingRows] = useState<{ partyName: string; phone: string; totalPaise: number; b0: number; b30: number; b60: number; b90: number }[]>([]);
 
-  // Load from API if available
   useEffect(() => {
-    fetch('/api/reports/profit-loss', { headers: { 'X-Business-Id': getCurrentBusinessId() ?? '' } })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data && data.netProfitPaise !== undefined) setPlData(data);
-      })
-      .catch(() => {});
-
-    fetch('/api/reports/balance-sheet', { headers: { 'X-Business-Id': getCurrentBusinessId() ?? '' } })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data && data.isReconciled !== undefined) setBsData(data);
-      })
-      .catch(() => {});
+    const fail = () => reportLoadError();
+    fetch('/api/reports/profit-loss')
+      .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
+      .then((data) => data && data.netProfitPaise !== undefined && setPlData(data))
+      .catch(fail);
+    fetch('/api/reports/balance-sheet')
+      .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
+      .then((data) => data && data.isReconciled !== undefined && setBsData(data))
+      .catch(fail);
+    fetch('/api/reports/aging?type=RECEIVABLES')
+      .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
+      .then((data: { rows: { partyName: string; phone?: string; totalOutstandingPaise: number; bucket0to30Paise: number; bucket31to60Paise: number; bucket61to90Paise: number; bucket90PlusPaise: number }[] }) =>
+        setAgingRows(
+          (data.rows ?? []).map((r) => ({
+            partyName: r.partyName,
+            phone: r.phone ?? '',
+            totalPaise: r.totalOutstandingPaise,
+            b0: r.bucket0to30Paise,
+            b30: r.bucket31to60Paise,
+            b60: r.bucket61to90Paise,
+            b90: r.bucket90PlusPaise,
+          })),
+        ),
+      )
+      .catch(fail);
   }, []);
 
   return (
