@@ -19,16 +19,22 @@ export interface CheckApprovalInput {
 }
 
 export class ApprovalsService {
-  constructor(private sql: any) { }
+  constructor(private sql: any) {}
 
   createRule(input: ApprovalRuleInput) {
     const id = `appr_rule_${newId()}`;
     const now = new Date().toISOString();
 
-    this.sql.exec(`
-      INSERT INTO approval_rules (id, rule_type, threshold_value, approver_role_key, is_active, created_at, updated_at)
-      VALUES ('${id}', '${input.ruleType}', ${input.thresholdValue}, '${input.approverRoleKey || 'owner'}', 1, '${now}', '${now}')
-    `);
+    this.sql.exec(
+      `INSERT INTO approval_rules (id, rule_type, threshold_value, approver_role_key, is_active, created_at, updated_at)
+      VALUES (?, ?, ?, ?, 1, ?, ?)`,
+      id,
+      input.ruleType,
+      input.thresholdValue,
+      input.approverRoleKey || 'owner',
+      now,
+      now,
+    );
 
     return { id, ...input, isActive: true };
   }
@@ -39,7 +45,8 @@ export class ApprovalsService {
     if (input.entityType === 'CREDIT_NOTE') ruleType = 'REFUND_ABOVE';
 
     const cursor = this.sql.exec(
-      `SELECT * FROM approval_rules WHERE rule_type = '${ruleType}' AND is_active = 1 LIMIT 1`,
+      `SELECT * FROM approval_rules WHERE rule_type = ? AND is_active = 1 LIMIT 1`,
+      ruleType,
     );
     const rule = cursor.next().value;
     if (!rule) return { requiresApproval: false };
@@ -48,16 +55,19 @@ export class ApprovalsService {
       const reqId = `appr_req_${newId()}`;
       const now = new Date().toISOString();
 
-      this.sql.exec(`
-        INSERT INTO approval_requests (
+      this.sql.exec(
+        `INSERT INTO approval_requests (
           id, rule_id, entity_type, entity_id, requested_by_user_id,
           status, created_at
         )
-        VALUES (
-          '${reqId}', '${rule.id}', '${input.entityType}', '${input.entityId}',
-          '${input.userId}', 'PENDING', '${now}'
-        )
-      `);
+        VALUES (?, ?, ?, ?, ?, 'PENDING', ?)`,
+        reqId,
+        rule.id,
+        input.entityType,
+        input.entityId,
+        input.userId,
+        now,
+      );
 
       return {
         requiresApproval: true,
@@ -72,28 +82,33 @@ export class ApprovalsService {
   actionRequest(requestId: string, action: 'APPROVE' | 'REJECT', userId: string, reason?: string) {
     const now = new Date().toISOString();
     const status = action === 'APPROVE' ? 'APPROVED' : 'REJECTED';
-    const reasonSql = reason ? `'${reason.replace(/'/g, "''")}'` : 'NULL';
 
-    this.sql.exec(`
-      UPDATE approval_requests
-      SET status = '${status}',
-          approved_by_user_id = '${userId}',
-          rejection_reason = ${reasonSql},
-          actioned_at = '${now}'
-      WHERE id = '${requestId}'
-    `);
+    this.sql.exec(
+      `UPDATE approval_requests
+      SET status = ?,
+          approved_by_user_id = ?,
+          rejection_reason = ?,
+          actioned_at = ?
+      WHERE id = ?`,
+      status,
+      userId,
+      reason || null,
+      now,
+      requestId,
+    );
 
     return { requestId, status, actionedAt: now };
   }
 
   listRequests(status = 'PENDING') {
-    const cursor = this.sql.exec(`
-      SELECT r.*, ru.rule_type, ru.threshold_value
+    const cursor = this.sql.exec(
+      `SELECT r.*, ru.rule_type, ru.threshold_value
       FROM approval_requests r
       LEFT JOIN approval_rules ru ON r.rule_id = ru.id
-      WHERE r.status = '${status}'
-      ORDER BY r.created_at DESC
-    `);
+      WHERE r.status = ?
+      ORDER BY r.created_at DESC`,
+      status,
+    );
     const list: any[] = [];
     let r = cursor.next();
     while (!r.done && r.value) {
@@ -109,7 +124,7 @@ export class ApprovalsService {
 // ==========================================
 
 export class CustomFieldsService {
-  constructor(private sql: any) { }
+  constructor(private sql: any) {}
 
   defineField(input: {
     entityType: 'ITEM' | 'PARTY' | 'INVOICE';
@@ -122,19 +137,25 @@ export class CustomFieldsService {
   }) {
     const id = `cf_${newId()}`;
     const now = new Date().toISOString();
-    const optionsJson = input.options ? `'${JSON.stringify(input.options).replace(/'/g, "''")}'` : 'NULL';
+    const optionsJson = input.options ? JSON.stringify(input.options) : null;
 
-    this.sql.exec(`
-      INSERT INTO custom_fields (
+    this.sql.exec(
+      `INSERT INTO custom_fields (
         id, entity_type, field_key, field_label, field_type,
         is_required, show_on_pdf, options_json, created_at, updated_at
       )
-      VALUES (
-        '${id}', '${input.entityType}', '${input.fieldKey}', '${input.fieldLabel.replace(/'/g, "''")}',
-        '${input.fieldType || 'TEXT'}', ${input.isRequired ? 1 : 0}, ${input.showOnPdf !== false ? 1 : 0},
-        ${optionsJson}, '${now}', '${now}'
-      )
-    `);
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id,
+      input.entityType,
+      input.fieldKey,
+      input.fieldLabel,
+      input.fieldType || 'TEXT',
+      input.isRequired ? 1 : 0,
+      input.showOnPdf !== false ? 1 : 0,
+      optionsJson,
+      now,
+      now,
+    );
 
     return { id, ...input };
   }
@@ -143,27 +164,35 @@ export class CustomFieldsService {
     const now = new Date().toISOString();
     for (const [key, val] of Object.entries(values)) {
       const fieldCursor = this.sql.exec(
-        `SELECT id FROM custom_fields WHERE field_key = '${key}' LIMIT 1`,
+        `SELECT id FROM custom_fields WHERE field_key = ? LIMIT 1`,
+        key,
       );
       const field = fieldCursor.next().value;
       if (field) {
         const valId = `cfv_${newId()}`;
-        this.sql.exec(`
-          INSERT INTO custom_field_values (id, custom_field_id, entity_id, value_text, created_at, updated_at)
-          VALUES ('${valId}', '${field.id}', '${entityId}', '${String(val).replace(/'/g, "''")}', '${now}', '${now}')
-        `);
+        this.sql.exec(
+          `INSERT INTO custom_field_values (id, custom_field_id, entity_id, value_text, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?)`,
+          valId,
+          field.id,
+          entityId,
+          String(val),
+          now,
+          now,
+        );
       }
     }
     return true;
   }
 
   getFieldValues(entityId: string) {
-    const cursor = this.sql.exec(`
-      SELECT f.field_key, f.field_label, f.field_type, f.show_on_pdf, v.value_text
+    const cursor = this.sql.exec(
+      `SELECT f.field_key, f.field_label, f.field_type, f.show_on_pdf, v.value_text
       FROM custom_field_values v
       JOIN custom_fields f ON v.custom_field_id = f.id
-      WHERE v.entity_id = '${entityId}'
-    `);
+      WHERE v.entity_id = ?`,
+      entityId,
+    );
     const result: Record<string, any> = {};
     let r = cursor.next();
     while (!r.done && r.value) {
@@ -183,7 +212,7 @@ export class CustomFieldsService {
 // ==========================================
 
 export class PublicApiService {
-  constructor(private sql: any) { }
+  constructor(private sql: any) {}
 
   async generateApiKey(name: string, scopes: string[] = ['read:invoices', 'write:invoices', 'read:items']) {
     const rawKey = `gx_live_${newId()}${newId()}`;
@@ -192,13 +221,17 @@ export class PublicApiService {
     const id = `key_${newId()}`;
     const now = new Date().toISOString();
 
-    this.sql.exec(`
-      INSERT INTO api_keys (id, name, key_prefix, key_hash, scopes_json, rate_limit_rpm, is_active, created_at, updated_at)
-      VALUES (
-        '${id}', '${name.replace(/'/g, "''")}', '${prefix}', '${keyHash}',
-        '${JSON.stringify(scopes)}', 60, 1, '${now}', '${now}'
-      )
-    `);
+    this.sql.exec(
+      `INSERT INTO api_keys (id, name, key_prefix, key_hash, scopes_json, rate_limit_rpm, is_active, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, 60, 1, ?, ?)`,
+      id,
+      name,
+      prefix,
+      keyHash,
+      JSON.stringify(scopes),
+      now,
+      now,
+    );
 
     return {
       id,
@@ -213,7 +246,8 @@ export class PublicApiService {
   async validateKey(rawKey: string): Promise<{ isValid: boolean; scopes: string[] }> {
     const keyHash = await hashToken(rawKey);
     const cursor = this.sql.exec(
-      `SELECT * FROM api_keys WHERE key_hash = '${keyHash}' AND is_active = 1 LIMIT 1`,
+      `SELECT * FROM api_keys WHERE key_hash = ? AND is_active = 1 LIMIT 1`,
+      keyHash,
     );
     const row = cursor.next().value;
     if (!row) return { isValid: false, scopes: [] };
@@ -252,7 +286,7 @@ export class PublicApiService {
 // ==========================================
 
 export class AskGexGrowAiService {
-  constructor(private sql: any) { }
+  constructor(private sql: any) {}
 
   async askQuestion(question: string, userId = 'user_owner'): Promise<{
     answer: string;
@@ -292,13 +326,16 @@ export class AskGexGrowAiService {
     // Save in ai_conversations
     const convId = `aiconv_${newId()}`;
     const now = new Date().toISOString();
-    this.sql.exec(`
-      INSERT INTO ai_conversations (id, user_id, question, answer, tool_calls_json, tokens_used, created_at)
-      VALUES (
-        '${convId}', '${userId}', '${question.replace(/'/g, "''")}', '${answer.replace(/'/g, "''")}',
-        '${JSON.stringify({ tool: toolCalled, data }).replace(/'/g, "''")}', 185, '${now}'
-      )
-    `);
+    this.sql.exec(
+      `INSERT INTO ai_conversations (id, user_id, question, answer, tool_calls_json, tokens_used, created_at)
+      VALUES (?, ?, ?, ?, ?, 185, ?)`,
+      convId,
+      userId,
+      question,
+      answer,
+      JSON.stringify({ tool: toolCalled, data }),
+      now,
+    );
 
     return {
       answer,

@@ -43,30 +43,41 @@ class MockPlatformSql {
     );
   }
 
-  exec(query: string) {
+  exec(query: string, ...bindings: any[]) {
     const q = query.trim();
 
     // 1. approval_rules
     if (q.startsWith('INSERT INTO approval_rules')) {
-      const match = q.match(/VALUES\s*\((.*)\)/s);
-      if (match) {
-        const p = splitSqlValues(match[1]).map((v) => v.trim().replace(/^'|'$/g, ''));
+      if (bindings.length >= 6) {
         this.approvalRules.push({
-          id: p[0],
-          rule_type: p[1],
-          threshold_value: Number(p[2]),
-          approver_role_key: p[3],
-          is_active: Number(p[4]),
-          created_at: p[5],
-          updated_at: p[6],
+          id: bindings[0],
+          rule_type: bindings[1],
+          threshold_value: Number(bindings[2]),
+          approver_role_key: bindings[3],
+          is_active: 1,
+          created_at: bindings[4],
+          updated_at: bindings[5],
         });
+      } else {
+        const match = q.match(/VALUES\s*\((.*)\)/s);
+        if (match) {
+          const p = splitSqlValues(match[1]).map((v) => v.trim().replace(/^'|'$/g, ''));
+          this.approvalRules.push({
+            id: p[0],
+            rule_type: p[1],
+            threshold_value: Number(p[2]),
+            approver_role_key: p[3],
+            is_active: Number(p[4]),
+            created_at: p[5],
+            updated_at: p[6],
+          });
+        }
       }
       return { next: () => ({ done: true, value: undefined }) };
     }
 
     if (q.startsWith('SELECT * FROM approval_rules WHERE rule_type =')) {
-      const m = q.match(/rule_type = '([^']+)'/);
-      const type = m ? m[1] : '';
+      const type = q.includes('?') ? bindings[0] : (q.match(/rule_type = '([^']+)'/)?.[1] || '');
       const found = this.approvalRules.find((r) => r.rule_type === type && r.is_active === 1);
       let yielded = false;
       return {
@@ -82,57 +93,113 @@ class MockPlatformSql {
 
     // 2. approval_requests
     if (q.startsWith('INSERT INTO approval_requests')) {
-      const match = q.match(/VALUES\s*\((.*)\)/s);
-      if (match) {
-        const p = splitSqlValues(match[1]).map((v) => v.trim().replace(/^'|'$/g, ''));
+      if (bindings.length >= 6) {
         this.approvalRequests.push({
-          id: p[0],
-          rule_id: p[1],
-          entity_type: p[2],
-          entity_id: p[3],
-          requested_by_user_id: p[4],
-          status: p[5],
-          created_at: p[6],
+          id: bindings[0],
+          rule_id: bindings[1],
+          entity_type: bindings[2],
+          entity_id: bindings[3],
+          requested_by_user_id: bindings[4],
+          status: 'PENDING',
+          created_at: bindings[5],
         });
-      }
-      return { next: () => ({ done: true, value: undefined }) };
-    }
-
-    if (q.startsWith('UPDATE approval_requests')) {
-      const mId = q.match(/WHERE id = '([^']+)'/);
-      const mStatus = q.match(/status = '([^']+)'/);
-      if (mId && mStatus) {
-        const req = this.approvalRequests.find((r) => r.id === mId[1]);
-        if (req) {
-          req.status = mStatus[1];
+      } else {
+        const match = q.match(/VALUES\s*\((.*)\)/s);
+        if (match) {
+          const p = splitSqlValues(match[1]).map((v) => v.trim().replace(/^'|'$/g, ''));
+          this.approvalRequests.push({
+            id: p[0],
+            rule_id: p[1],
+            entity_type: p[2],
+            entity_id: p[3],
+            requested_by_user_id: p[4],
+            status: p[5],
+            created_at: p[6],
+          });
         }
       }
       return { next: () => ({ done: true, value: undefined }) };
     }
 
+    if (q.startsWith('UPDATE approval_requests')) {
+      if (q.includes('WHERE id = ?')) {
+        const req = this.approvalRequests.find((r) => r.id === bindings[4]);
+        if (req) {
+          req.status = bindings[0];
+          req.approved_by_user_id = bindings[1];
+          req.rejection_reason = bindings[2];
+          req.actioned_at = bindings[3];
+        }
+      } else {
+        const mId = q.match(/WHERE id = '([^']+)'/);
+        const mStatus = q.match(/status = '([^']+)'/);
+        if (mId && mStatus) {
+          const req = this.approvalRequests.find((r) => r.id === mId[1]);
+          if (req) {
+            req.status = mStatus[1];
+          }
+        }
+      }
+      return { next: () => ({ done: true, value: undefined }) };
+    }
+
+    if (q.includes('FROM approval_requests r') && q.includes('WHERE r.status =')) {
+      const status = q.includes('?') ? bindings[0] : (q.match(/r\.status = '([^']+)'/)?.[1] || 'PENDING');
+      const list = this.approvalRequests
+        .filter((r) => r.status === status)
+        .map((r) => {
+          const rule = this.approvalRules.find((ru) => ru.id === r.rule_id);
+          return {
+            ...r,
+            rule_type: rule?.rule_type || '',
+            threshold_value: rule?.threshold_value || 0,
+          };
+        });
+      let idx = 0;
+      return {
+        next: () => {
+          if (idx < list.length) return { done: false, value: list[idx++] };
+          return { done: true, value: undefined };
+        },
+      };
+    }
+
     // 3. custom_fields
     if (q.startsWith('INSERT INTO custom_fields')) {
-      const match = q.match(/VALUES\s*\((.*)\)/s);
-      if (match) {
-        const p = splitSqlValues(match[1]).map((v) => v.trim().replace(/^'|'$/g, ''));
+      if (bindings.length >= 10) {
         this.customFields.push({
-          id: p[0],
-          entity_type: p[1],
-          field_key: p[2],
-          field_label: p[3],
-          field_type: p[4],
-          is_required: Number(p[5]),
-          show_on_pdf: Number(p[6]),
-          created_at: p[8],
-          updated_at: p[9],
+          id: bindings[0],
+          entity_type: bindings[1],
+          field_key: bindings[2],
+          field_label: bindings[3],
+          field_type: bindings[4],
+          is_required: Number(bindings[5]),
+          show_on_pdf: Number(bindings[6]),
+          created_at: bindings[8],
+          updated_at: bindings[9],
         });
+      } else {
+        const match = q.match(/VALUES\s*\((.*)\)/s);
+        if (match) {
+          const p = splitSqlValues(match[1]).map((v) => v.trim().replace(/^'|'$/g, ''));
+          this.customFields.push({
+            id: p[0],
+            entity_type: p[1],
+            field_key: p[2],
+            field_label: p[3],
+            field_type: p[4],
+            is_required: Number(p[5]),
+            show_on_pdf: Number(p[6]),
+            created_at: p[8],
+            updated_at: p[9],
+          });
+        }
       }
       return { next: () => ({ done: true, value: undefined }) };
     }
 
     if (q.startsWith('SELECT id FROM custom_fields WHERE field_key =')) {
-      const m = q.match(/field_key = '([^']+)'/);
-      const k = m ? m[1] : '';
+      const k = q.includes('?') ? bindings[0] : (q.match(/field_key = '([^']+)'/)?.[1] || '');
       const found = this.customFields.find((f) => f.field_key === k);
       let yielded = false;
       return {
@@ -148,22 +215,30 @@ class MockPlatformSql {
 
     // 4. custom_field_values
     if (q.startsWith('INSERT INTO custom_field_values')) {
-      const match = q.match(/VALUES\s*\((.*)\)/s);
-      if (match) {
-        const p = splitSqlValues(match[1]).map((v) => v.trim().replace(/^'|'$/g, ''));
+      if (bindings.length >= 6) {
         this.customFieldValues.push({
-          id: p[0],
-          custom_field_id: p[1],
-          entity_id: p[2],
-          value_text: p[3],
+          id: bindings[0],
+          custom_field_id: bindings[1],
+          entity_id: bindings[2],
+          value_text: bindings[3],
         });
+      } else {
+        const match = q.match(/VALUES\s*\((.*)\)/s);
+        if (match) {
+          const p = splitSqlValues(match[1]).map((v) => v.trim().replace(/^'|'$/g, ''));
+          this.customFieldValues.push({
+            id: p[0],
+            custom_field_id: p[1],
+            entity_id: p[2],
+            value_text: p[3],
+          });
+        }
       }
       return { next: () => ({ done: true, value: undefined }) };
     }
 
     if (q.includes('FROM custom_field_values v') && q.includes('JOIN custom_fields f')) {
-      const m = q.match(/v\.entity_id = '([^']+)'/);
-      const entId = m ? m[1] : '';
+      const entId = q.includes('?') ? bindings[0] : (q.match(/v\.entity_id = '([^']+)'/)?.[1] || '');
       const rows = this.customFieldValues
         .filter((v) => v.entity_id === entId)
         .map((v) => {
@@ -187,25 +262,36 @@ class MockPlatformSql {
 
     // 5. api_keys
     if (q.startsWith('INSERT INTO api_keys')) {
-      const match = q.match(/VALUES\s*\((.*)\)/s);
-      if (match) {
-        const p = splitSqlValues(match[1]).map((v) => v.trim().replace(/^'|'$/g, ''));
+      if (bindings.length >= 7) {
         this.apiKeys.push({
-          id: p[0],
-          name: p[1],
-          key_prefix: p[2],
-          key_hash: p[3],
-          scopes_json: p[4],
-          rate_limit_rpm: Number(p[5]),
-          is_active: Number(p[6]),
+          id: bindings[0],
+          name: bindings[1],
+          key_prefix: bindings[2],
+          key_hash: bindings[3],
+          scopes_json: bindings[4],
+          rate_limit_rpm: 60,
+          is_active: 1,
         });
+      } else {
+        const match = q.match(/VALUES\s*\((.*)\)/s);
+        if (match) {
+          const p = splitSqlValues(match[1]).map((v) => v.trim().replace(/^'|'$/g, ''));
+          this.apiKeys.push({
+            id: p[0],
+            name: p[1],
+            key_prefix: p[2],
+            key_hash: p[3],
+            scopes_json: p[4],
+            rate_limit_rpm: Number(p[5]),
+            is_active: Number(p[6]),
+          });
+        }
       }
       return { next: () => ({ done: true, value: undefined }) };
     }
 
     if (q.startsWith('SELECT * FROM api_keys WHERE key_hash =')) {
-      const m = q.match(/key_hash = '([^']+)'/);
-      const h = m ? m[1] : '';
+      const h = q.includes('?') ? bindings[0] : (q.match(/key_hash = '([^']+)'/)?.[1] || '');
       const found = this.apiKeys.find((k) => k.key_hash === h && k.is_active === 1);
       let yielded = false;
       return {
