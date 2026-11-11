@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Button, Input, StatusPill, Dialog, DialogContent, DialogHeader, DialogTitle } from '@gexpro/ui';
 import { formatIndianCurrency } from '@gexpro/shared';
+import { reportLoadError } from '../../lib/api';
 
 interface BillLine {
   id: string;
@@ -78,62 +79,7 @@ export function ViewPurchaseBillPage() {
           setReturnQty(String(data.bill.lines[0].quantity_thousandths / 1000));
         }
       } else {
-        // Mock fallback for preview
-        const mockBill = {
-          id: id || 'pb-1',
-          bill_no: 'PB/26-27/0001',
-          vendor_bill_no: 'BPW-9912',
-          vendor_invoice_date: new Date().toISOString(),
-          date: new Date().toISOString(),
-          due_date: new Date(Date.now() + 15 * 86400000).toISOString(),
-          party_name: 'Bengal Provisions Wholesale',
-          party_gstin: '19AABCB1234F1Z5',
-          party_phone: '+91 98300 12345',
-          party_address: 'Burrabazar, Kolkata, West Bengal - 700001',
-          warehouse_name: 'Main Central Warehouse',
-          total_paise: 1400000,
-          paid_amount_paise: 500000,
-          subtotal_paise: 1250000,
-          cgst_paise: 75000,
-          sgst_paise: 75000,
-          igst_paise: 0,
-          tax_total_paise: 150000,
-          status: 'PARTIALLY_PAID',
-          itc_eligibility: 'ELIGIBLE',
-          notes: 'Received in good condition via transport gate pass 4910',
-        };
-        const mockLines: BillLine[] = [
-          {
-            id: 'l-1',
-            item_id: 'item_ghee',
-            item_name: 'Pure Cow Ghee 1L',
-            sku: 'GHEE-1L',
-            unit: 'PCS',
-            quantity_thousandths: 25000,
-            unit_price_paise: 50000,
-            tax_rate_basis_points: 1200,
-            taxable_amount_paise: 1250000,
-            tax_amount_paise: 150000,
-            line_total_paise: 1400000,
-          },
-        ];
-        const mockPayments: PaymentRecord[] = [
-          {
-            id: 'pay-1',
-            payment_no: 'POUT/26-27/0001',
-            date: new Date().toISOString(),
-            mode: 'BANK',
-            amount_paise: 500000,
-            reference_no: 'NEFT491829',
-            notes: 'Advance at delivery',
-          },
-        ];
-        setBill(mockBill);
-        setLines(mockLines);
-        setPayments(mockPayments);
-        setPayAmount('9000.00');
-        setReturnItemId('item_ghee');
-        setReturnQty('5');
+        reportLoadError();
       }
     } catch {
       // offline fallback
@@ -241,6 +187,15 @@ export function ViewPurchaseBillPage() {
     }
   };
 
+  if (!isLoading && !bill) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[400px] gap-2 text-center">
+        <p className="text-base font-semibold text-foreground">Not found</p>
+        <p className="text-sm text-muted-foreground">This document does not exist or you do not have access to it.</p>
+        <a href="/purchases/bills" className="text-sm font-semibold text-flux-orange">Back to purchases</a>
+      </div>
+    );
+  }
   if (isLoading || !bill) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">

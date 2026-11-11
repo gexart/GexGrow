@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button, Input } from '@gexpro/ui';
 import { ArrowLeft, Plus, Trash2, ShieldCheck, Check } from 'lucide-react';
 import { formatIndianCurrency, amountInWords, calculateDocumentGst, GstLineItemInput } from '@gexpro/shared';
+import { reportLoadError } from '../../lib/api';
 
 interface LineItemRow {
   key: string;
@@ -73,39 +74,8 @@ export function CreatePurchaseBillPage() {
         setItemsMaster(iData.items || []);
       }
     } catch {
-      // Offline fallback
-      setParties([
-        {
-          id: 'vendor_kolkata',
-          name: 'Bengal Provisions Wholesale',
-          gstin: '19AABCB1234F1Z5',
-          state_code: '19',
-          is_vendor: 1,
-        },
-        {
-          id: 'vendor_mumbai',
-          name: 'Bombay Traders Corp',
-          gstin: '27AABCT9876C1ZM',
-          state_code: '27',
-          is_vendor: 1,
-        },
-      ]);
-      setItemsMaster([
-        {
-          id: 'item_ghee',
-          name: 'Pure Cow Ghee 1L',
-          purchase_price_paise: 50000,
-          tax_rate_basis_points: 1200,
-        },
-        {
-          id: 'item_basmati',
-          name: 'Royal Basmati Rice 5kg',
-          purchase_price_paise: 40000,
-          tax_rate_basis_points: 500,
-        },
-      ]);
-      setSelectedPartyId('vendor_kolkata');
-    }
+        reportLoadError();
+      }
   };
 
   const handleItemSelect = (index: number, itemId: string) => {

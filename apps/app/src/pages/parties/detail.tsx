@@ -8,6 +8,7 @@ import {
   FileText,
   Share2,
 } from 'lucide-react';
+import { reportLoadError } from '../../lib/api';
 
 interface LedgerEntry {
   id: string;
@@ -47,56 +48,8 @@ export function PartyDetailPage() {
           setLedgerEntries(data.entries || []);
           setOutstandingPaise(data.currentOutstandingPaise || 0);
         } else {
-          // Fallback mock details for UI preview
-          setParty({
-            id,
-            name: 'Rohan Banerjee',
-            company: 'Banerjee Retailers',
-            type: 'CUSTOMER',
-            phone: '+919830022222',
-            email: 'rohan@banerjeeretail.com',
-            gstin: '19AABCU9603R1ZK',
-            pan: 'AABCU9603R',
-            stateCode: '19',
-            billingAddress: '55 Gariahat Road, Kolkata, West Bengal - 700019',
-            creditLimitPaise: 5000000,
-            openingBalancePaise: 500000,
-            openingBalanceType: 'RECEIVE',
-          });
-          setLedgerEntries([
-            {
-              id: 'ent_1',
-              date: '2026-04-01',
-              type: 'OPENING_BALANCE',
-              docNumber: 'OPN-001',
-              debitPaise: 500000,
-              creditPaise: 0,
-              balancePaise: 500000,
-              narration: 'Opening balance brought forward',
-            },
-            {
-              id: 'ent_2',
-              date: '2026-04-05',
-              type: 'INVOICE',
-              docNumber: 'GX/26-27/0001',
-              debitPaise: 1180000,
-              creditPaise: 0,
-              balancePaise: 1680000,
-              narration: 'Sales Invoice #GX/26-27/0001',
-            },
-            {
-              id: 'ent_3',
-              date: '2026-04-08',
-              type: 'PAYMENT_RECEIVED',
-              docNumber: 'REC/26-27/0001',
-              debitPaise: 0,
-              creditPaise: 1000000,
-              balancePaise: 680000,
-              narration: 'Payment received via UPI',
-            },
-          ]);
-          setOutstandingPaise(680000);
-        }
+        reportLoadError();
+      }
       } catch {
         // Fallback
       } finally {

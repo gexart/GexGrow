@@ -4,6 +4,7 @@ import { Printer, ShieldCheck, QrCode, ExternalLink, Check, Copy } from 'lucide-
 import { Button, Logo, StatusPill } from '@gexpro/ui';
 import { formatIndianCurrency } from '@gexpro/shared';
 import { InvoicePrintView } from '../../components/sales/invoice-print-view';
+import { reportLoadError } from '../../lib/api';
 
 export function PublicInvoiceViewPage() {
   const { token } = useParams<{ token: string }>();
@@ -23,76 +24,7 @@ export function PublicInvoiceViewPage() {
         const json = await res.json();
         setData(json);
       } else {
-        // Fallback for demo preview
-        setData({
-          invoice: {
-            id: 'inv-1',
-            invoice_no: 'GX/26-27/0001',
-            invoice_date: new Date().toISOString(),
-            due_date: new Date(Date.now() + 15 * 86400000).toISOString(),
-            party_name: 'Metro Retail Traders',
-            party_gstin: '19AABCM1234F1Z1',
-            party_phone: '+91 98765 43210',
-            party_address: '42, MG Road, Bowbazar, Kolkata, West Bengal - 700012',
-            party_state_code: '19',
-            place_of_supply: '19',
-            status: 'PARTIAL',
-            total_paise: 2714000,
-            paid_amount_paise: 1000000,
-            balance_amount_paise: 1714000,
-            subtotal_paise: 2300000,
-            cgst_paise: 207000,
-            sgst_paise: 207000,
-            igst_paise: 0,
-            round_off_paise: 0,
-            discount_paise: 0,
-            extra_discount_paise: 0,
-            is_cancelled: 0,
-            items: [
-              {
-                id: '1',
-                item_name: 'Amul Butter 500g',
-                hsn_code: '0405',
-                quantity: 50000,
-                unit: 'PCS',
-                unit_price_paise: 26000,
-                gst_rate: 1200,
-                taxable_amount_paise: 1300000,
-                cgst_paise: 78000,
-                sgst_paise: 78000,
-                total_paise: 1456000,
-              },
-              {
-                id: '2',
-                item_name: 'Fortune Sunflower Oil 1L',
-                hsn_code: '1512',
-                quantity: 80000,
-                unit: 'BTL',
-                unit_price_paise: 12500,
-                gst_rate: 500,
-                taxable_amount_paise: 1000000,
-                cgst_paise: 25000,
-                sgst_paise: 25000,
-                total_paise: 1050000,
-              },
-            ],
-          },
-          business: {
-            name: 'Gexart Technologies Pvt Ltd',
-            gstin: '19AABCU9603R1ZK',
-            stateCode: '19',
-            address: 'Park Street, Kolkata, West Bengal - 700016',
-            phone: '+91 98300 00000',
-          },
-          bank: {
-            bankName: 'HDFC Bank',
-            accountNumber: '•••• •••• 4321',
-            ifsc: 'HDFC0000123',
-            upiId: 'gexpro@okhdfcbank',
-          },
-          upiDeepLink:
-            'upi://pay?pa=gexpro@okhdfcbank&pn=Gexart%20Technologies&am=171.40&cu=INR&tn=Invoice%20GX/26-27/0001',
-        });
+        reportLoadError();
       }
     } catch {
       // offline fallback
@@ -101,6 +33,15 @@ export function PublicInvoiceViewPage() {
     }
   };
 
+  if (!isLoading && !data?.invoice) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[400px] gap-2 text-center">
+        <p className="text-base font-semibold text-foreground">Not found</p>
+        <p className="text-sm text-muted-foreground">This document does not exist or you do not have access to it.</p>
+        null
+      </div>
+    );
+  }
   if (isLoading || !data?.invoice) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-slate-50 dark:bg-slate-950">

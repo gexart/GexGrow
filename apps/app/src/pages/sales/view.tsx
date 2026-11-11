@@ -18,6 +18,7 @@ import {
 import { Button, Input, StatusPill, Dialog, DialogContent, DialogHeader, DialogTitle } from '@gexpro/ui';
 import { formatIndianCurrency } from '@gexpro/shared';
 import { InvoicePrintView } from '../../components/sales/invoice-print-view';
+import { reportLoadError } from '../../lib/api';
 
 interface InvoicePayment {
   id: string;
@@ -133,73 +134,7 @@ export function ViewSalesInvoicePage() {
         const balance = (Number(data.invoice?.balance_amount_paise || 0) / 100).toFixed(2);
         setPaymentAmount(balance);
       } else {
-        // Fallback demo data for preview / tests
-        const mockInvoice = {
-          id: id || 'inv-1',
-          invoice_no: 'GX/26-27/0001',
-          invoice_date: new Date().toISOString(),
-          due_date: new Date(Date.now() + 15 * 86400000).toISOString(),
-          party_name: 'Metro Retail Traders',
-          party_gstin: '19AABCM1234F1Z1',
-          party_phone: '+91 98765 43210',
-          party_address: '42, MG Road, Bowbazar, Kolkata, West Bengal - 700012',
-          party_state_code: '19',
-          place_of_supply: '19',
-          status: 'PARTIAL',
-          total_paise: 2714000,
-          paid_amount_paise: 1000000,
-          balance_amount_paise: 1714000,
-          subtotal_paise: 2300000,
-          cgst_paise: 207000,
-          sgst_paise: 207000,
-          igst_paise: 0,
-          round_off_paise: 0,
-          discount_paise: 0,
-          extra_discount_paise: 0,
-          is_cancelled: 0,
-          share_token: 'demo-share-token-12345',
-          items: [
-            {
-              id: '1',
-              item_name: 'Amul Butter 500g',
-              hsn_code: '0405',
-              quantity: 50000,
-              unit: 'PCS',
-              unit_price_paise: 26000,
-              gst_rate: 1200,
-              taxable_amount_paise: 1300000,
-              cgst_paise: 78000,
-              sgst_paise: 78000,
-              total_paise: 1456000,
-            },
-            {
-              id: '2',
-              item_name: 'Fortune Sunflower Oil 1L',
-              hsn_code: '1512',
-              quantity: 80000,
-              unit: 'BTL',
-              unit_price_paise: 12500,
-              gst_rate: 500,
-              taxable_amount_paise: 1000000,
-              cgst_paise: 25000,
-              sgst_paise: 25000,
-              total_paise: 1050000,
-            },
-          ],
-        };
-        setInvoice(mockInvoice);
-        setPayments([
-          {
-            id: 'pay-1',
-            payment_no: 'PAY/26-27/0001',
-            payment_date: new Date().toISOString(),
-            amount_paise: 1000000,
-            payment_mode: 'UPI',
-            reference_no: 'UPI9837482910',
-            notes: 'Advance at billing',
-          },
-        ]);
-        setPaymentAmount('17140.00');
+        reportLoadError();
       }
     } catch {
       // Offline fallback
@@ -308,6 +243,15 @@ export function ViewSalesInvoicePage() {
     }
   };
 
+  if (!isLoading && !invoice) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[400px] gap-2 text-center">
+        <p className="text-base font-semibold text-foreground">Not found</p>
+        <p className="text-sm text-muted-foreground">This document does not exist or you do not have access to it.</p>
+        <a href="/sales/invoices" className="text-sm font-semibold text-flux-orange">Back to invoices</a>
+      </div>
+    );
+  }
   if (isLoading || !invoice) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
