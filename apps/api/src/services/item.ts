@@ -41,57 +41,57 @@ export interface ItemRecord extends ItemInput {
 export class ItemService {
   constructor(private sql: any) {}
 
+  /** Column values for INSERT, in ITEM_COLUMNS order. All values are bound, never interpolated. */
+  private insertValues(id: string, data: ItemInput, now: string): unknown[] {
+    const int = (v: number | undefined, d = 0) => Math.trunc(Number(v ?? d) || 0);
+    return [
+      id,
+      data.name.trim(),
+      data.type === 'SERVICE' ? 'SERVICE' : 'GOODS',
+      data.categoryId || null,
+      data.brand?.trim() || null,
+      data.sku?.trim() || null,
+      data.barcode?.trim() || null,
+      data.hsnSac?.trim() || '',
+      data.unitId,
+      data.secondaryUnitId || null,
+      int(data.conversionFactorThousandths, 1000),
+      int(data.salePricePaise),
+      int(data.purchasePricePaise),
+      int(data.mrpPaise),
+      int(data.wholesalePricePaise),
+      int(data.minWholesaleQtyThousandths),
+      data.taxRateId,
+      data.priceIncludesTax ? 1 : 0,
+      int(data.cessBasisPoints),
+      int(data.openingStockThousandths),
+      int(data.lowStockLevelThousandths),
+      data.trackBatch ? 1 : 0,
+      data.trackExpiry ? 1 : 0,
+      data.trackSerial ? 1 : 0,
+      data.imageUrl || null,
+      data.description?.trim() || null,
+      data.isActive === false ? 0 : 1,
+      data.showInPos === false ? 0 : 1,
+      data.showInRestaurant ? 1 : 0,
+      now,
+      now,
+    ];
+  }
+
+  private static readonly INSERT_SQL = `INSERT INTO items (
+      id, name, type, category_id, brand, sku, barcode, hsn_sac, unit_id, secondary_unit_id,
+      conversion_factor_thousandths, sale_price_paise, purchase_price_paise, mrp_paise,
+      wholesale_price_paise, min_wholesale_qty_thousandths, tax_rate_id, price_includes_tax,
+      cess_basis_points, opening_stock_thousandths, low_stock_level_thousandths,
+      track_batch, track_expiry, track_serial, image_url, description, is_active,
+      show_in_pos, show_in_restaurant, created_at, updated_at
+    ) VALUES (${Array(31).fill('?').join(', ')})`;
+
   create(data: ItemInput): ItemRecord {
     const id = `itm_${newId()}`;
     const now = new Date().toISOString();
-
-    const name = data.name.trim().replace(/'/g, "''");
-    const type = data.type || 'GOODS';
-    const categoryId = data.categoryId ? `'${data.categoryId}'` : 'NULL';
-    const brand = data.brand ? `'${data.brand.trim().replace(/'/g, "''")}'` : 'NULL';
-    const sku = data.sku ? `'${data.sku.trim().replace(/'/g, "''")}'` : 'NULL';
-    const barcode = data.barcode ? `'${data.barcode.trim().replace(/'/g, "''")}'` : 'NULL';
-    const hsnSac = data.hsnSac ? data.hsnSac.trim() : '';
-    const unitId = data.unitId;
-    const secondaryUnitId = data.secondaryUnitId ? `'${data.secondaryUnitId}'` : 'NULL';
-    const convFactor = data.conversionFactorThousandths || 1000;
-    const salePrice = data.salePricePaise || 0;
-    const purchasePrice = data.purchasePricePaise || 0;
-    const mrp = data.mrpPaise || 0;
-    const wholesalePrice = data.wholesalePricePaise || 0;
-    const minWholesaleQty = data.minWholesaleQtyThousandths || 0;
-    const taxRateId = data.taxRateId;
-    const incTax = data.priceIncludesTax ? 1 : 0;
-    const cess = data.cessBasisPoints || 0;
-    const openingStock = data.openingStockThousandths || 0;
-    const lowStock = data.lowStockLevelThousandths || 0;
-    const trackBatch = data.trackBatch ? 1 : 0;
-    const trackExpiry = data.trackExpiry ? 1 : 0;
-    const trackSerial = data.trackSerial ? 1 : 0;
-    const imageUrl = data.imageUrl ? `'${data.imageUrl}'` : 'NULL';
-    const desc = data.description ? `'${data.description.trim().replace(/'/g, "''")}'` : 'NULL';
-    const isActive = data.isActive === false ? 0 : 1;
-    const showInPos = data.showInPos === false ? 0 : 1;
-    const showInRest = data.showInRestaurant ? 1 : 0;
-
-    this.sql.exec(
-      `INSERT INTO items (
-        id, name, type, category_id, brand, sku, barcode, hsn_sac, unit_id, secondary_unit_id,
-        conversion_factor_thousandths, sale_price_paise, purchase_price_paise, mrp_paise,
-        wholesale_price_paise, min_wholesale_qty_thousandths, tax_rate_id, price_includes_tax,
-        cess_basis_points, opening_stock_thousandths, low_stock_level_thousandths,
-        track_batch, track_expiry, track_serial, image_url, description, is_active,
-        show_in_pos, show_in_restaurant, created_at, updated_at
-      ) VALUES (
-        '${id}', '${name}', '${type}', ${categoryId}, ${brand}, ${sku}, ${barcode}, '${hsnSac}', '${unitId}', ${secondaryUnitId},
-        ${convFactor}, ${salePrice}, ${purchasePrice}, ${mrp},
-        ${wholesalePrice}, ${minWholesaleQty}, '${taxRateId}', ${incTax},
-        ${cess}, ${openingStock}, ${lowStock},
-        ${trackBatch}, ${trackExpiry}, ${trackSerial}, ${imageUrl}, ${desc}, ${isActive},
-        ${showInPos}, ${showInRest}, '${now}', '${now}'
-      )`,
-    );
-
+    this.sql.exec(ItemService.INSERT_SQL, ...this.insertValues(id, data, now));
     return this.getById(id)!;
   }
 
@@ -99,82 +99,65 @@ export class ItemService {
     const existing = this.getById(id);
     if (!existing) throw new Error(`Item ${id} not found`);
 
-    const now = new Date().toISOString();
-    const updates: string[] = [`updated_at = '${now}'`];
+    // Column names come only from this fixed map; values are always bound.
+    const sets: string[] = ['updated_at = ?'];
+    const args: unknown[] = [new Date().toISOString()];
+    const set = (col: string, v: unknown) => {
+      sets.push(`${col} = ?`);
+      args.push(v);
+    };
+    const int = (v: number) => Math.trunc(Number(v) || 0);
+    if (data.name) set('name', data.name.trim());
+    if (data.type) set('type', data.type === 'SERVICE' ? 'SERVICE' : 'GOODS');
+    if (data.brand !== undefined) set('brand', data.brand?.trim() || null);
+    if (data.sku !== undefined) set('sku', data.sku?.trim() || null);
+    if (data.barcode !== undefined) set('barcode', data.barcode?.trim() || null);
+    if (data.hsnSac !== undefined) set('hsn_sac', data.hsnSac.trim());
+    if (data.categoryId !== undefined) set('category_id', data.categoryId || null);
+    if (data.unitId) set('unit_id', data.unitId);
+    if (data.salePricePaise !== undefined) set('sale_price_paise', int(data.salePricePaise));
+    if (data.purchasePricePaise !== undefined) set('purchase_price_paise', int(data.purchasePricePaise));
+    if (data.mrpPaise !== undefined) set('mrp_paise', int(data.mrpPaise));
+    if (data.wholesalePricePaise !== undefined) set('wholesale_price_paise', int(data.wholesalePricePaise));
+    if (data.taxRateId) set('tax_rate_id', data.taxRateId);
+    if (data.priceIncludesTax !== undefined) set('price_includes_tax', data.priceIncludesTax ? 1 : 0);
+    if (data.lowStockLevelThousandths !== undefined) set('low_stock_level_thousandths', int(data.lowStockLevelThousandths));
+    if (data.isActive !== undefined) set('is_active', data.isActive ? 1 : 0);
+    if (data.showInPos !== undefined) set('show_in_pos', data.showInPos ? 1 : 0);
+    if (data.showInRestaurant !== undefined) set('show_in_restaurant', data.showInRestaurant ? 1 : 0);
+    if (data.description !== undefined) set('description', data.description?.trim() || null);
+    if (data.imageUrl !== undefined) set('image_url', data.imageUrl || null);
 
-    if (data.name) updates.push(`name = '${data.name.trim().replace(/'/g, "''")}'`);
-    if (data.type) updates.push(`type = '${data.type}'`);
-    if (data.brand !== undefined) {
-      updates.push(data.brand ? `brand = '${data.brand.trim().replace(/'/g, "''")}'` : 'brand = NULL');
-    }
-    if (data.sku !== undefined) {
-      updates.push(data.sku ? `sku = '${data.sku.trim().replace(/'/g, "''")}'` : 'sku = NULL');
-    }
-    if (data.barcode !== undefined) {
-      updates.push(
-        data.barcode ? `barcode = '${data.barcode.trim().replace(/'/g, "''")}'` : 'barcode = NULL',
-      );
-    }
-    if (data.hsnSac !== undefined) updates.push(`hsn_sac = '${data.hsnSac.trim()}'`);
-    if (data.unitId) updates.push(`unit_id = '${data.unitId}'`);
-    if (data.salePricePaise !== undefined) updates.push(`sale_price_paise = ${data.salePricePaise}`);
-    if (data.purchasePricePaise !== undefined) {
-      updates.push(`purchase_price_paise = ${data.purchasePricePaise}`);
-    }
-    if (data.mrpPaise !== undefined) updates.push(`mrp_paise = ${data.mrpPaise}`);
-    if (data.wholesalePricePaise !== undefined) {
-      updates.push(`wholesale_price_paise = ${data.wholesalePricePaise}`);
-    }
-    if (data.taxRateId) updates.push(`tax_rate_id = '${data.taxRateId}'`);
-    if (data.priceIncludesTax !== undefined) {
-      updates.push(`price_includes_tax = ${data.priceIncludesTax ? 1 : 0}`);
-    }
-    if (data.lowStockLevelThousandths !== undefined) {
-      updates.push(`low_stock_level_thousandths = ${data.lowStockLevelThousandths}`);
-    }
-    if (data.isActive !== undefined) updates.push(`is_active = ${data.isActive ? 1 : 0}`);
-    if (data.showInPos !== undefined) updates.push(`show_in_pos = ${data.showInPos ? 1 : 0}`);
-    if (data.showInRestaurant !== undefined) {
-      updates.push(`show_in_restaurant = ${data.showInRestaurant ? 1 : 0}`);
-    }
-
-    this.sql.exec(`UPDATE items SET ${updates.join(', ')} WHERE id = '${id}'`);
+    this.sql.exec(`UPDATE items SET ${sets.join(', ')} WHERE id = ?`, ...args, id);
     return this.getById(id)!;
   }
 
   delete(id: string): boolean {
     const now = new Date().toISOString();
-    this.sql.exec(`UPDATE items SET deleted_at = '${now}', updated_at = '${now}' WHERE id = '${id}'`);
+    this.sql.exec(`UPDATE items SET deleted_at = ?, updated_at = ? WHERE id = ?`, now, now, id);
     return true;
   }
 
+  private one(query: string, ...args: unknown[]): ItemRecord | null {
+    const row = this.sql.exec(query, ...args).toArray()[0];
+    return row ? this.mapRow(row) : null;
+  }
+
   getById(id: string): ItemRecord | null {
-    const cursor = this.sql.exec(
-      `SELECT * FROM items WHERE id = '${id}' AND deleted_at IS NULL LIMIT 1`,
-    );
-    const row = cursor.next();
-    if (row.done || !row.value) return null;
-    return this.mapRow(row.value);
+    return this.one(`SELECT * FROM items WHERE id = ? AND deleted_at IS NULL LIMIT 1`, String(id));
   }
 
   getByBarcode(barcode: string): ItemRecord | null {
-    const clean = barcode.trim().replace(/'/g, "''");
-    const cursor = this.sql.exec(
-      `SELECT * FROM items WHERE barcode = '${clean}' AND deleted_at IS NULL AND is_active = 1 LIMIT 1`,
-    );
-    const row = cursor.next();
-    if (row.done || !row.value) return null;
-    return this.mapRow(row.value);
+    return this.one(`SELECT * FROM items WHERE barcode = ? AND deleted_at IS NULL AND is_active = 1 LIMIT 1`, String(barcode).trim());
   }
 
   getBySku(sku: string): ItemRecord | null {
-    const clean = sku.trim().replace(/'/g, "''");
-    const cursor = this.sql.exec(
-      `SELECT * FROM items WHERE sku = '${clean}' AND deleted_at IS NULL AND is_active = 1 LIMIT 1`,
-    );
-    const row = cursor.next();
-    if (row.done || !row.value) return null;
-    return this.mapRow(row.value);
+    return this.one(`SELECT * FROM items WHERE sku = ? AND deleted_at IS NULL AND is_active = 1 LIMIT 1`, String(sku).trim());
+  }
+
+  /** LIKE pattern with %, _ and \ escaped (used with ESCAPE '\'). */
+  private static likeEscape(s: string): string {
+    return s.replace(/[\\%_]/g, (m) => `\\${m}`);
   }
 
   /**
@@ -182,29 +165,22 @@ export class ItemService {
    * Tuned for sub-150ms POS and counter search response.
    */
   search(query: string, limit = 20): ItemRecord[] {
-    const clean = query.trim().replace(/'/g, "''").toLowerCase();
+    const clean = String(query).trim().toLowerCase();
     if (!clean) return [];
-
-    // Prioritize exact barcode / SKU match, followed by prefix name match
-    const cursor = this.sql.exec(
-      `SELECT * FROM items
-       WHERE deleted_at IS NULL AND is_active = 1 AND (
-         barcode = '${clean}'
-         OR sku = '${clean}'
-         OR lower(name) LIKE '${clean}%'
-         OR lower(name) LIKE '%${clean}%'
-       )
-       ORDER BY (barcode = '${clean}' OR sku = '${clean}') DESC, name ASC
-       LIMIT ${limit}`,
-    );
-
-    const results: ItemRecord[] = [];
-    let row = cursor.next();
-    while (!row.done && row.value) {
-      results.push(this.mapRow(row.value));
-      row = cursor.next();
-    }
-    return results;
+    const like = ItemService.likeEscape(clean);
+    const lim = Math.min(Math.max(Math.trunc(limit) || 20, 1), 200);
+    const rows = this.sql
+      .exec(
+        `SELECT * FROM items
+         WHERE deleted_at IS NULL AND is_active = 1 AND (
+           barcode = ? OR lower(sku) = ? OR lower(name) LIKE ? ESCAPE '\\' OR lower(name) LIKE ? ESCAPE '\\'
+         )
+         ORDER BY (barcode = ? OR lower(sku) = ?) DESC, name ASC
+         LIMIT ?`,
+        clean, clean, `${like}%`, `%${like}%`, clean, clean, lim,
+      )
+      .toArray();
+    return rows.map((r: any) => this.mapRow(r));
   }
 
   list(options: {
@@ -214,42 +190,32 @@ export class ItemService {
     limit?: number;
     offset?: number;
   } = {}): { items: ItemRecord[]; total: number } {
-    const limit = options.limit || 50;
-    const offset = options.offset || 0;
+    const limit = Math.min(Math.max(Math.trunc(options.limit ?? 50) || 50, 1), 500);
+    const offset = Math.max(Math.trunc(options.offset ?? 0) || 0, 0);
     const conditions = ['deleted_at IS NULL'];
+    const args: unknown[] = [];
 
     if (options.type) {
-      conditions.push(`type = '${options.type}'`);
+      conditions.push('type = ?');
+      args.push(String(options.type));
     }
-
     if (options.categoryId) {
-      conditions.push(`category_id = '${options.categoryId}'`);
+      conditions.push('category_id = ?');
+      args.push(String(options.categoryId));
     }
-
     if (options.search && options.search.trim()) {
-      const q = options.search.trim().replace(/'/g, "''").toLowerCase();
-      conditions.push(
-        `(lower(name) LIKE '%${q}%' OR sku LIKE '%${q}%' OR barcode LIKE '%${q}%' OR hsn_sac LIKE '%${q}%')`,
-      );
+      const q = `%${ItemService.likeEscape(options.search.trim().toLowerCase())}%`;
+      conditions.push(`(lower(name) LIKE ? ESCAPE '\\' OR sku LIKE ? ESCAPE '\\' OR barcode LIKE ? ESCAPE '\\' OR hsn_sac LIKE ? ESCAPE '\\')`);
+      args.push(q, q, q, q);
     }
 
     const whereClause = conditions.join(' AND ');
-    const countCursor = this.sql.exec(`SELECT count(*) as total FROM items WHERE ${whereClause}`);
-    const countRow = countCursor.next();
-    const total = countRow.value ? Number(countRow.value.total) : 0;
-
-    const cursor = this.sql.exec(
-      `SELECT * FROM items WHERE ${whereClause} ORDER BY name ASC LIMIT ${limit} OFFSET ${offset}`,
-    );
-
-    const items: ItemRecord[] = [];
-    let row = cursor.next();
-    while (!row.done && row.value) {
-      items.push(this.mapRow(row.value));
-      row = cursor.next();
-    }
-
-    return { items, total };
+    const countRow = this.sql.exec(`SELECT count(*) as total FROM items WHERE ${whereClause}`, ...args).toArray()[0];
+    const total = countRow ? Number(countRow.total) : 0;
+    const rows = this.sql
+      .exec(`SELECT * FROM items WHERE ${whereClause} ORDER BY name ASC LIMIT ? OFFSET ?`, ...args, limit, offset)
+      .toArray();
+    return { items: rows.map((r: any) => this.mapRow(r)), total };
   }
 
   /**
@@ -259,49 +225,10 @@ export class ItemService {
   bulkInsert(itemList: ItemInput[]): { insertedCount: number } {
     const now = new Date().toISOString();
     let count = 0;
-
     for (const data of itemList) {
-      const id = `itm_${newId()}`;
-      const name = data.name.trim().replace(/'/g, "''");
-      const type = data.type || 'GOODS';
-      const categoryId = data.categoryId ? `'${data.categoryId}'` : 'NULL';
-      const brand = data.brand ? `'${data.brand.trim().replace(/'/g, "''")}'` : 'NULL';
-      const sku = data.sku ? `'${data.sku.trim().replace(/'/g, "''")}'` : 'NULL';
-      const barcode = data.barcode ? `'${data.barcode.trim().replace(/'/g, "''")}'` : 'NULL';
-      const hsnSac = data.hsnSac ? data.hsnSac.trim() : '';
-      const unitId = data.unitId;
-      const convFactor = data.conversionFactorThousandths || 1000;
-      const salePrice = data.salePricePaise || 0;
-      const purchasePrice = data.purchasePricePaise || 0;
-      const mrp = data.mrpPaise || 0;
-      const wholesalePrice = data.wholesalePricePaise || 0;
-      const minWholesaleQty = data.minWholesaleQtyThousandths || 0;
-      const taxRateId = data.taxRateId;
-      const incTax = data.priceIncludesTax ? 1 : 0;
-      const cess = data.cessBasisPoints || 0;
-      const openingStock = data.openingStockThousandths || 0;
-      const lowStock = data.lowStockLevelThousandths || 0;
-
-      this.sql.exec(
-        `INSERT INTO items (
-          id, name, type, category_id, brand, sku, barcode, hsn_sac, unit_id,
-          conversion_factor_thousandths, sale_price_paise, purchase_price_paise, mrp_paise,
-          wholesale_price_paise, min_wholesale_qty_thousandths, tax_rate_id, price_includes_tax,
-          cess_basis_points, opening_stock_thousandths, low_stock_level_thousandths,
-          track_batch, track_expiry, track_serial, image_url, description, is_active,
-          show_in_pos, show_in_restaurant, created_at, updated_at
-        ) VALUES (
-          '${id}', '${name}', '${type}', ${categoryId}, ${brand}, ${sku}, ${barcode}, '${hsnSac}', '${unitId}',
-          ${convFactor}, ${salePrice}, ${purchasePrice}, ${mrp},
-          ${wholesalePrice}, ${minWholesaleQty}, '${taxRateId}', ${incTax},
-          ${cess}, ${openingStock}, ${lowStock},
-          0, 0, 0, NULL, NULL, 1,
-          1, 0, '${now}', '${now}'
-        )`,
-      );
+      this.sql.exec(ItemService.INSERT_SQL, ...this.insertValues(`itm_${newId()}`, { ...data, showInRestaurant: false }, now));
       count++;
     }
-
     return { insertedCount: count };
   }
 

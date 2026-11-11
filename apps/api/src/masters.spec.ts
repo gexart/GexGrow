@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { PartyService } from './services/party';
 import { ItemService } from './services/item';
+import { createSeededBusinessSql } from './test-utils/business-db';
 import { BankService } from './services/bank';
 
 function splitSqlValues(str: string): string[] {
@@ -273,7 +274,7 @@ class MockSqliteStorage {
 describe('Step 6: Masters (Parties, Items, Units, Taxes, Banks, Import) — AGENTS.md §3 & §4', () => {
   const mockSql = new MockSqliteStorage();
   const partyService = new PartyService(mockSql);
-  const itemService = new ItemService(mockSql);
+  const itemService = new ItemService(createSeededBusinessSql());
   const secret = 'aes-bank-encryption-key-for-business-do-master-test';
   const bankService = new BankService(mockSql, secret);
 
