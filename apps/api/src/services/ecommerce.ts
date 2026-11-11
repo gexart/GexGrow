@@ -147,26 +147,21 @@ export class EcommerceService {
   saveStoreSettings(params: StoreSettingsInput) {
     const id = `ecom_cfg_${newId()}`;
     const now = new Date().toISOString();
-    const pincodesJson = params.servicePincodes ? JSON.stringify(params.servicePincodes).replace(/'/g, "''") : '["*"]';
+    const pincodesJson = JSON.stringify(params.servicePincodes ?? ['*']);
 
-    this.sql.exec(`
-      INSERT INTO ecommerce_settings (
+    this.sql.exec(
+      `INSERT INTO ecommerce_settings (
         id, business_slug, store_name, tagline, logo_url, banner_url,
         primary_color, custom_domain, merchant_razorpay_key_id,
         merchant_razorpay_key_secret_enc, cod_enabled, min_order_paise,
         free_shipping_threshold_paise, shipping_fee_paise, service_pincodes_json,
         created_at, updated_at
-      )
-      VALUES (
-        '${id}', '${params.businessSlug}', '${params.storeName.replace(/'/g, "''")}',
-        '${(params.tagline || '').replace(/'/g, "''")}', '${params.logoUrl || ''}',
-        '${params.bannerUrl || ''}', '${params.primaryColor || '#111C2E'}',
-        '${params.customDomain || ''}', '${params.merchantRazorpayKeyId || ''}',
-        '${params.merchantRazorpayKeySecretEnc || ''}', ${params.codEnabled !== false ? 1 : 0},
-        ${params.minOrderPaise || 0}, ${params.freeShippingThresholdPaise || 50000},
-        ${params.shippingFeePaise || 6000}, '${pincodesJson}', '${now}', '${now}'
-      )
-    `);
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id, params.businessSlug, params.storeName, params.tagline || '', params.logoUrl || '', params.bannerUrl || '',
+      params.primaryColor || '#111C2E', params.customDomain || '', params.merchantRazorpayKeyId || '',
+      params.merchantRazorpayKeySecretEnc || '', params.codEnabled !== false ? 1 : 0, Math.trunc(params.minOrderPaise || 0),
+      Math.trunc(params.freeShippingThresholdPaise || 50000), Math.trunc(params.shippingFeePaise || 6000), pincodesJson, now, now,
+    );
 
     return { id, ...params, codEnabled: params.codEnabled !== false };
   }
@@ -198,29 +193,26 @@ export class EcommerceService {
     const id = `epi_${newId()}`;
     const now = new Date().toISOString();
     const slug = params.slug || `item-${newId().toLowerCase()}`;
-    const imagesJson = JSON.stringify(params.images || []).replace(/'/g, "''");
-    const desc = (params.description || '').replace(/'/g, "''");
     const featured = params.isFeatured ? 1 : 0;
-    const compare = params.compareAtPricePaise || 0;
 
-    this.sql.exec(`
-      INSERT INTO ecommerce_published_items (
+    this.sql.exec(
+      `INSERT INTO ecommerce_published_items (
         id, item_id, is_published, slug, description, images_json,
         display_order, is_featured, compare_at_price_paise, created_at, updated_at
-      )
-      VALUES (
-        '${id}', '${params.itemId}', 1, '${slug}', '${desc}',
-        '${imagesJson}', ${params.displayOrder || 0}, ${featured},
-        ${compare}, '${now}', '${now}'
-      )
-    `);
+      ) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(item_id) DO UPDATE SET is_published = 1, slug = excluded.slug, description = excluded.description,
+        images_json = excluded.images_json, display_order = excluded.display_order, is_featured = excluded.is_featured,
+        compare_at_price_paise = excluded.compare_at_price_paise, updated_at = excluded.updated_at`,
+      id, params.itemId, slug, params.description || '', JSON.stringify(params.images || []),
+      Math.trunc(params.displayOrder || 0), featured, Math.trunc(params.compareAtPricePaise || 0), now, now,
+    );
 
     return { id, ...params, slug, isPublished: true, isFeatured: featured === 1 };
   }
 
   listPublishedCatalog() {
     const cursor = this.sql.exec(`
-      SELECT p.*, i.name as item_name, i.selling_price_paise, i.hsn_sac, i.unit_id
+      SELECT p.*, i.name as item_name, i.sale_price_paise as selling_price_paise, i.hsn_sac, i.unit_id
       FROM ecommerce_published_items p
       JOIN items i ON p.item_id = i.id
       WHERE p.is_published = 1
@@ -255,24 +247,22 @@ export class EcommerceService {
     const id = `coup_${newId()}`;
     const now = new Date().toISOString();
 
-    this.sql.exec(`
-      INSERT INTO ecommerce_coupons (
+    this.sql.exec(
+      `INSERT INTO ecommerce_coupons (
         id, code, discount_type, discount_value, min_order_paise,
         max_discount_paise, valid_until, is_active, usage_count, created_at
-      )
-      VALUES (
-        '${id}', '${params.code.toUpperCase()}', '${params.discountType}',
-        ${params.discountValue}, ${params.minOrderPaise || 0},
-        ${params.maxDiscountPaise || 0}, '${params.validUntil || ''}', 1, 0, '${now}'
-      )
-    `);
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, ?)`,
+      id, params.code.toUpperCase(), params.discountType, Math.trunc(params.discountValue),
+      Math.trunc(params.minOrderPaise || 0), Math.trunc(params.maxDiscountPaise || 0), params.validUntil || '', now,
+    );
 
     return { id, ...params, code: params.code.toUpperCase(), isActive: true };
   }
 
   validateCoupon(code: string, subtotalPaise: number) {
     const cursor = this.sql.exec(
-      `SELECT * FROM ecommerce_coupons WHERE code = '${code.toUpperCase()}' AND is_active = 1 LIMIT 1`,
+      `SELECT * FROM ecommerce_coupons WHERE code = ? AND is_active = 1 LIMIT 1`,
+      String(code).toUpperCase(),
     );
     const row = cursor.next();
     if (row.done || !row.value) return { valid: false, discountPaise: 0, reason: 'Invalid or inactive coupon' };
@@ -308,7 +298,23 @@ export class EcommerceService {
     const orderNumber = `WEB-${Math.floor(100000 + Math.random() * 900000)}`;
     const now = new Date().toISOString();
 
-    const subtotal = input.items.reduce((sum, i) => sum + i.quantity * i.ratePaise, 0);
+    // Never trust prices from the browser: every line is re-priced from the published catalogue.
+    const pricedItems = input.items.map((i) => {
+      const qty = Math.trunc(Number(i.quantity));
+      if (!Number.isFinite(qty) || qty < 1 || qty > 1000) throw new Error('Invalid quantity');
+      const row = this.sql
+        .exec(
+          `SELECT i.id, i.name, i.sale_price_paise FROM items i
+           JOIN ecommerce_published_items p ON p.item_id = i.id
+           WHERE i.id = ? AND p.is_published = 1 AND i.is_active = 1 AND i.deleted_at IS NULL LIMIT 1`,
+          String(i.itemId),
+        )
+        .toArray()[0] as { id: string; name: string; sale_price_paise: number } | undefined;
+      if (!row) throw new Error('One of the products is no longer available');
+      return { itemId: row.id, name: row.name, quantity: qty, ratePaise: Number(row.sale_price_paise) };
+    });
+    input = { ...input, items: pricedItems };
+    const subtotal = pricedItems.reduce((sum, i) => sum + i.quantity * i.ratePaise, 0);
 
     // Apply coupon
     let discount = 0;
@@ -327,27 +333,21 @@ export class EcommerceService {
     const tax = Math.round(taxable * 0.18);
     const total = taxable + tax + shippingFee;
 
-    const itemsJson = JSON.stringify(input.items).replace(/'/g, "''");
-    const shipAddr = JSON.stringify(input.shippingAddress).replace(/'/g, "''");
-    const custName = input.customerName.replace(/'/g, "''");
-    const paymentStatus = input.paymentMethod === 'COD' ? 'PENDING' : 'PENDING';
+    const paymentStatus = 'PENDING';
     const razorpayOrderId = input.paymentMethod === 'RAZORPAY' ? `order_${newId()}` : '';
 
-    this.sql.exec(`
-      INSERT INTO ecommerce_orders (
+    this.sql.exec(
+      `INSERT INTO ecommerce_orders (
         id, order_number, customer_name, customer_email, customer_phone,
         shipping_address_json, items_json, subtotal_paise, discount_paise,
         coupon_code, shipping_fee_paise, tax_paise, total_paise, payment_method,
         payment_status, razorpay_order_id, status, placed_at, created_at, updated_at
-      )
-      VALUES (
-        '${id}', '${orderNumber}', '${custName}', '${input.customerEmail || ''}',
-        '${input.customerPhone}', '${shipAddr}', '${itemsJson}', ${subtotal},
-        ${discount}, '${input.couponCode || ''}', ${shippingFee}, ${tax},
-        ${total}, '${input.paymentMethod}', '${paymentStatus}',
-        '${razorpayOrderId}', 'NEW', '${now}', '${now}', '${now}'
-      )
-    `);
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'NEW', ?, ?, ?)`,
+      id, orderNumber, String(input.customerName), input.customerEmail || '', String(input.customerPhone),
+      JSON.stringify(input.shippingAddress), JSON.stringify(input.items), subtotal, discount,
+      input.couponCode || '', shippingFee, tax, total, String(input.paymentMethod), paymentStatus,
+      razorpayOrderId, now, now, now,
+    );
 
     return {
       id,
@@ -364,63 +364,73 @@ export class EcommerceService {
   }
 
   async confirmPayment(orderId: string, razorpayPaymentId: string, branchId = 'branch_default') {
-    const cursor = this.sql.exec(`SELECT * FROM ecommerce_orders WHERE id = '${orderId}' LIMIT 1`);
-    const ord = cursor.next().value;
+    const ord = this.sql.exec(`SELECT * FROM ecommerce_orders WHERE id = ? LIMIT 1`, String(orderId)).toArray()[0];
     if (!ord) throw new Error('Order not found');
 
+    if (ord.payment_status === 'PAID') {
+      return { orderId, status: String(ord.status), paymentStatus: 'PAID', invoiceId: String(ord.invoice_id ?? '') };
+    }
     const now = new Date().toISOString();
+    const today = now.substring(0, 10);
     const invoiceId = `inv_${newId()}`;
-    const invoiceNo = `GX/WEB/${ord.order_number}`;
+    const invoiceNo = `WEB/${ord.order_number}`;
 
-    // 1. Create B2C Sales Invoice in invoices table
-    this.sql.exec(`
-      INSERT INTO invoices (
-        id, invoice_number, branch_id, customer_party_id, date, status,
-        subtotal_paise, tax_total_paise, total_paise, amount_paid_paise,
-        balance_due_paise, created_at, updated_at
-      )
-      VALUES (
-        '${invoiceId}', '${invoiceNo}', '${branchId}', 'party_walk_in',
-        '${now.substring(0, 10)}', 'PAID', ${ord.subtotal_paise},
-        ${ord.tax_paise}, ${ord.total_paise}, ${ord.total_paise},
-        0, '${now}', '${now}'
-      )
-    `);
+    const branch = (this.sql.exec(`SELECT id, state_code FROM branches WHERE id = ? OR is_default = 1 ORDER BY (id = ?) DESC LIMIT 1`, branchId, branchId).toArray()[0] ?? null) as
+      | { id: string; state_code: string }
+      | null;
+    if (!branch) throw new Error('No branch configured');
+    const warehouse = this.sql.exec(`SELECT id FROM warehouses WHERE branch_id = ? ORDER BY is_default DESC LIMIT 1`, branch.id).toArray()[0] as { id: string } | undefined;
+    if (!warehouse) throw new Error('No warehouse configured');
+    const series = this.sql.exec(`SELECT id FROM document_series WHERE doc_type = 'INVOICE' AND branch_id = ? LIMIT 1`, branch.id).toArray()[0] as { id: string } | undefined;
+    if (!series) throw new Error('No invoice series configured');
+
+    // One "Online store customer" party collects B2C web sales.
+    let party = this.sql.exec(`SELECT id FROM parties WHERE name = 'Online store customer' LIMIT 1`).toArray()[0] as { id: string } | undefined;
+    if (!party) {
+      party = { id: `pty_${newId()}` };
+      this.sql.exec(
+        `INSERT INTO parties (id, type, name, phone, state_code, created_at, updated_at) VALUES (?, 'CUSTOMER', 'Online store customer', '', ?, ?, ?)`,
+        party.id, branch.state_code, now, now,
+      );
+    }
+
+    // 1. B2C sales invoice (paid)
+    this.sql.exec(
+      `INSERT INTO invoices (
+        id, series_id, invoice_no, branch_id, warehouse_id, party_id, party_name, party_state_code, date, due_date,
+        subtotal_paise, discount_paise, tax_total_paise, total_paise, paid_amount_paise, balance_amount_paise, status,
+        created_by_id, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'PAID', 'online_store', ?, ?)`,
+      invoiceId, series.id, invoiceNo, branch.id, warehouse.id, party.id, String(ord.customer_name), branch.state_code, today, today,
+      Number(ord.subtotal_paise), Number(ord.discount_paise || 0), Number(ord.tax_paise), Number(ord.total_paise), Number(ord.total_paise), now, now,
+    );
 
     // 2. Reduce inventory in stock_ledgers for all ordered items
-    const items = JSON.parse(ord.items_json || '[]');
+    const items = JSON.parse(String(ord.items_json || '[]')) as { itemId: string; quantity: number; ratePaise: number }[];
     for (const item of items) {
-      const ledgerId = `stk_${newId()}`;
-      this.sql.exec(`
-        INSERT INTO stock_ledgers (
+      this.sql.exec(
+        `INSERT INTO stock_ledgers (
           id, date, branch_id, warehouse_id, item_id, doc_type, doc_id, doc_no,
           qty_in_thousandths, qty_out_thousandths, rate_paise, balance_qty_thousandths, created_at
-        )
-        VALUES (
-          '${ledgerId}', '${now.substring(0, 10)}', '${branchId}', 'wh_default',
-          '${item.itemId}', 'WEB_SALE', '${orderId}', '${ord.order_number}',
-          0, ${item.quantity * 1000}, ${item.ratePaise}, 0, '${now}'
-        )
-      `);
+        ) VALUES (?, ?, ?, ?, ?, 'WEB_SALE', ?, ?, 0, ?, ?, 0, ?)`,
+        `stk_${newId()}`, today, branch.id, warehouse.id, String(item.itemId), String(orderId),
+        String(ord.order_number), Math.trunc(Number(item.quantity) * 1000), Math.trunc(Number(item.ratePaise)), now,
+      );
     }
 
     // 3. Update order status to CONFIRMED
-    this.sql.exec(`
-      UPDATE ecommerce_orders
-      SET payment_status = 'PAID',
-          status = 'CONFIRMED',
-          razorpay_payment_id = '${razorpayPaymentId}',
-          invoice_id = '${invoiceId}',
-          updated_at = '${now}'
-      WHERE id = '${orderId}'
-    `);
+    this.sql.exec(
+      `UPDATE ecommerce_orders SET payment_status = 'PAID', status = 'CONFIRMED', razorpay_payment_id = ?, invoice_id = ?, updated_at = ? WHERE id = ?`,
+      String(razorpayPaymentId), invoiceId, now, String(orderId),
+    );
 
     return { orderId, status: 'CONFIRMED', paymentStatus: 'PAID', invoiceId };
   }
 
   async updateOrderStatus(orderId: string, newStatus: string) {
-    const cursor = this.sql.exec(`SELECT * FROM ecommerce_orders WHERE id = '${orderId}' LIMIT 1`);
-    const ord = cursor.next().value;
+    const allowed = ['NEW', 'CONFIRMED', 'PACKED', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'RETURNED'];
+    if (!allowed.includes(newStatus)) throw new Error('Invalid status');
+    const ord = this.sql.exec(`SELECT * FROM ecommerce_orders WHERE id = ? LIMIT 1`, String(orderId)).toArray()[0];
     if (!ord) throw new Error('Order not found');
 
     const now = new Date().toISOString();
@@ -433,25 +443,18 @@ export class EcommerceService {
       trackUrl = shipRes.trackingUrl;
     }
 
-    this.sql.exec(`
-      UPDATE ecommerce_orders
-      SET status = '${newStatus}',
-          waybill_no = '${waybill || ''}',
-          tracking_url = '${trackUrl || ''}',
-          updated_at = '${now}'
-      WHERE id = '${orderId}'
-    `);
+    this.sql.exec(
+      `UPDATE ecommerce_orders SET status = ?, waybill_no = ?, tracking_url = ?, updated_at = ? WHERE id = ?`,
+      newStatus, String(waybill || ''), String(trackUrl || ''), now, String(orderId),
+    );
 
     return { orderId, status: newStatus, waybillNo: waybill, trackingUrl: trackUrl };
   }
 
   listWebOrders(status?: string) {
-    const cursor = this.sql.exec(`
-      SELECT * FROM ecommerce_orders
-      ${status ? `WHERE status = '${status}'` : ''}
-      ORDER BY placed_at DESC
-      LIMIT 100
-    `);
+    const cursor = status
+      ? this.sql.exec(`SELECT * FROM ecommerce_orders WHERE status = ? ORDER BY placed_at DESC LIMIT 100`, String(status))
+      : this.sql.exec(`SELECT * FROM ecommerce_orders ORDER BY placed_at DESC LIMIT 100`);
     const list: any[] = [];
     let r = cursor.next();
     while (!r.done && r.value) {
@@ -472,18 +475,11 @@ export class EcommerceService {
   trackAbandonedCart(customerPhone: string, items: any[], cartTotalPaise: number, customerEmail?: string) {
     const id = `ac_${newId()}`;
     const now = new Date().toISOString();
-    const itemsJson = JSON.stringify(items).replace(/'/g, "''");
-
-    this.sql.exec(`
-      INSERT INTO abandoned_carts (
-        id, customer_phone, customer_email, items_json,
-        cart_total_paise, last_active_at, created_at
-      )
-      VALUES (
-        '${id}', '${customerPhone}', '${customerEmail || ''}',
-        '${itemsJson}', ${cartTotalPaise}, '${now}', '${now}'
-      )
-    `);
+    this.sql.exec(
+      `INSERT INTO abandoned_carts (id, customer_phone, customer_email, items_json, cart_total_paise, last_active_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      id, String(customerPhone), customerEmail || '', JSON.stringify(items), Math.trunc(Number(cartTotalPaise) || 0), now, now,
+    );
 
     return { id, customerPhone, cartTotalPaise, lastActiveAt: now };
   }
@@ -500,7 +496,7 @@ export class EcommerceService {
 
     while (!r.done && r.value) {
       list.push(r.value);
-      this.sql.exec(`UPDATE abandoned_carts SET reminder_sent_at = '${now}' WHERE id = '${r.value.id}'`);
+      this.sql.exec(`UPDATE abandoned_carts SET reminder_sent_at = ? WHERE id = ?`, now, String(r.value.id));
       r = cursor.next();
     }
 

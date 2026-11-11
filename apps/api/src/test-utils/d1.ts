@@ -105,3 +105,38 @@ export function createTestBusinessDO() {
     get: (id: { name: string }) => handler(id.name),
   };
 }
+
+/**
+ * Test double for Durable Object `ctx.storage.sql` backed by real SQLite with the real BusinessDO schema.
+ * Supports `exec(query, ...bindings)` returning a cursor with next(), toArray(), one() and iteration.
+ */
+export function createTestBusinessSql(migrationSql: string) {
+  const db = new DatabaseSync(':memory:');
+  db.exec(migrationSql);
+  const norm = (v: unknown) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : (v as Value));
+  return {
+    raw: db,
+    exec(query: string, ...bindings: unknown[]) {
+      const trimmed = query.trim();
+      const stmt = db.prepare(trimmed);
+      const isRead = /^(select|with|pragma)\b/i.test(trimmed) || /\breturning\b/i.test(trimmed);
+      let rows: Record<string, unknown>[] = [];
+      let rowsWritten = 0;
+      if (isRead) rows = (stmt.all(...bindings.map(norm)) as Record<string, unknown>[]).map((r) => ({ ...r }));
+      else rowsWritten = Number(stmt.run(...bindings.map(norm)).changes);
+      let i = 0;
+      return {
+        rowsWritten,
+        next: () => (i < rows.length ? { done: false, value: rows[i++] } : { done: true, value: undefined }),
+        toArray: () => rows.slice(i),
+        one: () => {
+          if (rows.length !== 1) throw new Error(`Expected exactly one row, got ${rows.length}`);
+          return rows[0];
+        },
+        [Symbol.iterator]: function* () {
+          yield* rows;
+        },
+      };
+    },
+  };
+}
