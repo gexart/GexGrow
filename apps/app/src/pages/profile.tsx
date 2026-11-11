@@ -1,6 +1,4 @@
 import {
-  Copy,
-  Gift,
   Laptop,
   Lock,
   LogOut,
@@ -10,7 +8,8 @@ import {
 } from 'lucide-react';
 import * as React from 'react';
 import { Button, Input, PanelCard } from '@gexpro/ui';
-import { brandUrl } from '../lib/brand';
+import { api } from '../lib/api';
+import { useSession } from '../lib/session';
 
 interface DeviceSession {
   id: string;
@@ -21,9 +20,10 @@ interface DeviceSession {
 }
 
 export const ProfilePage: React.FC = () => {
-  const [name, setName] = React.useState('Sakchham Kapoor');
-  const [phone] = React.useState('+91 98300 00000');
-  const [email] = React.useState('sakchham@gexart.com');
+  const { user } = useSession();
+  const [name, setName] = React.useState(user?.name ?? '');
+  const phone = user?.phone ?? '';
+  const email = user?.email ?? '';
 
   // Password state
   const [currentPassword, setCurrentPassword] = React.useState('');
@@ -33,27 +33,28 @@ export const ProfilePage: React.FC = () => {
   const [isUpdatingPassword, setIsUpdatingPassword] = React.useState(false);
 
   // Active Sessions
-  const [sessions, setSessions] = React.useState<DeviceSession[]>([
-    {
-      id: 'sess-1',
-      deviceName: 'Chrome on Windows 11',
-      ip: '103.212.144.18 (Kolkata, WB)',
-      lastUsedAt: 'Active Now',
-      isCurrent: true,
-    },
-    {
-      id: 'sess-2',
-      deviceName: 'GexGrow Mobile App (Android 14)',
-      ip: '49.36.12.89 (Kolkata, WB)',
-      lastUsedAt: '2 hours ago',
-      isCurrent: false,
-    },
-  ]);
+  const [sessions, setSessions] = React.useState<DeviceSession[]>([]);
+  const loadSessions = React.useCallback(() => {
+    api<{ sessions: { id: string; device_name: string; user_agent: string | null; ip: string; last_used_at: string }[] }>('/api/auth/sessions', { noBusiness: true })
+      .then((r) =>
+        setSessions(
+          r.sessions.map((x, i) => ({
+            id: x.id,
+            deviceName: x.device_name || 'Web browser',
+            ip: x.ip,
+            lastUsedAt: new Date(x.last_used_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }),
+            isCurrent: i === 0,
+          })),
+        ),
+      )
+      .catch(() => setSessions([]));
+  }, []);
+  React.useEffect(() => loadSessions(), [loadSessions]);
 
   const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newPassword.length < 6) {
-      setPasswordStatus({ type: 'error', message: 'New password must be at least 6 characters' });
+    if (newPassword.length < 8) {
+      setPasswordStatus({ type: 'error', message: 'New password must be at least 8 characters' });
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -70,7 +71,6 @@ export const ProfilePage: React.FC = () => {
         headers: {
           'Content-Type': 'application/json',
           'X-Requested-With': 'gexpro',
-          Authorization: `Bearer ${(window as any).__gexpro_token || ''}`,
         },
         body: JSON.stringify({
           currentPassword: currentPassword || undefined,
@@ -94,8 +94,9 @@ export const ProfilePage: React.FC = () => {
     }
   };
 
-  const handleRevokeSession = (sessionId: string) => {
-    setSessions((prev) => prev.filter((s) => s.id !== sessionId));
+  const handleRevokeSession = async (sessionId: string) => {
+    await api(`/api/auth/sessions/${sessionId}`, { method: 'DELETE', noBusiness: true }).catch(() => undefined);
+    loadSessions();
   };
 
   return (
@@ -238,42 +239,6 @@ export const ProfilePage: React.FC = () => {
         </div>
       </PanelCard>
 
-      {/* Referral Program */}
-      <PanelCard
-        title="Refer a Friend & Earn ₹500"
-        subtitle="Share your link with fellow business owners. When they subscribe, both of you get ₹500 billing credit."
-        action={
-          <div className="flex items-center gap-1.5 text-xs text-indigo-600 dark:text-indigo-400 font-semibold bg-indigo-50 dark:bg-indigo-950/60 px-2.5 py-1 rounded-full">
-            <Gift className="h-3.5 w-3.5" />
-            <span>₹1,500 Credits Earned</span>
-          </div>
-        }
-      >
-        <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-            <div className="flex-1 bg-muted/60 px-4 py-2.5 rounded-lg border border-border flex items-center justify-between">
-              <span className="font-mono text-xs sm:text-sm font-bold text-foreground">
-                {brandUrl('www', '/signup')}
-              </span>
-            </div>
-            <Button
-              variant="outline"
-              onClick={() => {
-                navigator.clipboard.writeText(brandUrl('www', '/signup'));
-                alert('Referral link copied to clipboard!');
-              }}
-              className="gap-2 shrink-0"
-            >
-              <Copy className="h-4 w-4" />
-              Copy Link
-            </Button>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            3 businesses onboarded using your link. Credits automatically deduct from your next monthly or annual subscription bill.
-          </p>
-        </div>
-      </PanelCard>
-
       {/* Danger Zone: Account Deletion (Apple App Store Guideline 5.1.1(v)) */}
       <PanelCard
         title="Danger Zone & Account Deletion"
@@ -296,16 +261,13 @@ export const ProfilePage: React.FC = () => {
             onClick={async () => {
               if (window.confirm('Are you absolutely sure you want to delete your account? This action is permanent and cannot be undone.')) {
                 try {
-                  const res = await fetch('/api/auth/account/delete', {
+                  const res = await fetch('/api/auth/account', {
                     method: 'DELETE',
-                    headers: {
-                      'X-Requested-With': 'gexpro',
-                      Authorization: `Bearer ${(window as any).__gexpro_token || ''}`,
-                    },
+                    headers: { 'X-Requested-With': 'gexpro' },
                   });
                   if (res.ok) {
                     alert('Your account has been deleted. You will now be redirected.');
-                    window.location.href = '/auth/login';
+                    window.location.href = '/login';
                   } else {
                     alert('Unable to delete account at this time.');
                   }

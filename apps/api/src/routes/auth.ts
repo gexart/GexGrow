@@ -392,6 +392,14 @@ authRoutes.get('/sessions', requireAuth, async (c) => {
   return c.json({ sessions: results });
 });
 
+/** Sign out one of the user's own devices. */
+authRoutes.delete('/sessions/:id', requireAuth, async (c) => {
+  await c.env.DB.prepare('UPDATE sessions SET revoked_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL')
+    .bind(new Date().toISOString(), c.req.param('id'), c.get('userId'))
+    .run();
+  return c.json({ success: true });
+});
+
 /** Current user + companies (each with role, modules, subscription state). */
 authRoutes.get('/me', requireAuth, async (c) => {
   const overview = await getAccountOverview(c.env, c.get('userId')!);
