@@ -1,5 +1,6 @@
-import { newId } from '@gexpro/shared';
-import { GstProvider, EInvoicePayload, EwbPayload } from './gst-provider';
+import { newId, EInvoicePayload, EwbPayload } from '@gexpro/shared';
+import { GstProvider } from './gst/gst-provider';
+import { DevGstProvider } from './gst/dev-gst-provider';
 
 export interface TransportDetails {
   transMode: '1' | '2' | '3' | '4'; // 1: Road, 2: Rail, 3: Air, 4: Ship
@@ -12,10 +13,14 @@ export interface TransportDetails {
 }
 
 export class EInvoiceService {
+  private gstProvider: GstProvider;
+
   constructor(
     private sql: any,
-    private gstProvider: GstProvider,
-  ) {}
+    gstProvider?: GstProvider,
+  ) {
+    this.gstProvider = gstProvider || new DevGstProvider();
+  }
 
   /**
    * Helper: Formats ISO date 'YYYY-MM-DD' into GSTN standard 'DD/MM/YYYY'

@@ -3,6 +3,7 @@ import { newId } from '@gexpro/shared';
 export interface CreateEmployeeInput {
   name: string;
   phone: string;
+  employeeCode?: string;
   email?: string;
   pan?: string;
   joiningDate: string;
@@ -27,8 +28,8 @@ export interface RecordAttendanceInput {
   checkInTime?: string;
   checkOutTime?: string;
   selfieR2Key?: string;
-  latitude?: number;
-  longitude?: number;
+  latitude?: number | string;
+  longitude?: number | string;
   status?: 'PRESENT' | 'ABSENT' | 'HALF_DAY' | 'ON_LEAVE';
   overtimeMinutes?: number;
 }

@@ -12,7 +12,7 @@ export interface CreateBomInput {
   name: string;
   code?: string;
   finishedItemId: string;
-  outputQuantityThousandths: number; // e.g. 1000 = 1 unit produced
+  outputQuantityThousandths?: number; // e.g. 1000 = 1 unit produced
   scrapPercentBasisPoints?: number;
   labourCostPaise?: number;
   overheadCostPaise?: number;
@@ -26,7 +26,10 @@ export interface IssueMaterialInput {
 }
 
 export class MfgService {
-  constructor(private sql: any) {}
+  constructor(
+    private sql: any,
+    private postingService?: any,
+  ) {}
 
   // ==========================================
   // 1. BILL OF MATERIALS (BOM) (5.1)
@@ -138,7 +141,7 @@ export class MfgService {
     let r = linesCursor.next();
     while (!r.done && r.value) {
       lines.push(r.value);
-      r = cursor.next();
+      r = linesCursor.next();
     }
     return { ...bom, lines };
   }
