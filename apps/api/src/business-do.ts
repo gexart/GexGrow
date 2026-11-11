@@ -165,13 +165,11 @@ export class BusinessDO extends DurableObject {
 
     return (this.ctx.storage as any).transactionSync(() => {
       // Find matching series
-      let query = `SELECT id, prefix, next_number, padding, financial_year FROM document_series WHERE doc_type = '${docType}'`;
-      if (branchId) {
-        query += ` AND branch_id = '${branchId}'`;
-      }
-      query += ' ORDER BY is_default DESC LIMIT 1';
+      const query = `SELECT id, prefix, next_number, padding, financial_year FROM document_series WHERE doc_type = ?${
+        branchId ? ' AND branch_id = ?' : ''
+      } ORDER BY is_default DESC LIMIT 1`;
 
-      const cursor = sql.exec(query);
+      const cursor = branchId ? sql.exec(query, docType, branchId) : sql.exec(query, docType);
       const row = cursor.next();
 
       if (row.done || !row.value) {
@@ -189,7 +187,11 @@ export class BusinessDO extends DurableObject {
       const docNumber = `${prefix}${formattedNum}`;
 
       // Increment atomically
-      sql.exec(`UPDATE document_series SET next_number = ${num + 1}, updated_at = '${new Date().toISOString()}' WHERE id = '${id}'`);
+      sql.exec(
+        `UPDATE document_series SET next_number = next_number + 1, updated_at = ? WHERE id = ?`,
+        new Date().toISOString(),
+        id,
+      );
 
       return {
         docNumber,

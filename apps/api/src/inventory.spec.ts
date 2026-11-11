@@ -461,13 +461,13 @@ class MockInventorySqlite {
     };
   }
 
-  exec(statement: string): { next: () => { done: boolean; value?: any } } {
+  exec(statement: string, ...bindings: any[]): { next: () => { done: boolean; value?: any } } {
     const trimmed = statement.trim().replace(/\s+/g, ' ');
 
     // SELECT accounts by code
     if (trimmed.includes('FROM accounts WHERE code =')) {
-      const match = trimmed.match(/WHERE code = '([^']+)'/);
-      const acc = this.accounts.find((a) => match && a.code === match[1]);
+      const code = bindings.length > 0 ? bindings[0] : trimmed.match(/WHERE code = '([^']+)'/)?.[1];
+      const acc = this.accounts.find((a) => a.code === code);
       let done = false;
       return {
         next: () => {
@@ -482,8 +482,8 @@ class MockInventorySqlite {
 
     // SELECT accounts by id
     if (trimmed.includes('FROM accounts WHERE id =')) {
-      const match = trimmed.match(/WHERE id = '([^']+)'/);
-      const acc = this.accounts.find((a) => match && a.id === match[1]);
+      const id = bindings.length > 0 ? bindings[0] : trimmed.match(/WHERE id = '([^']+)'/)?.[1];
+      const acc = this.accounts.find((a) => a.id === id);
       let done = false;
       return {
         next: () => {
@@ -494,6 +494,51 @@ class MockInventorySqlite {
           return { done: true };
         },
       };
+    }
+
+    // INSERT INTO journal_entries
+    if (trimmed.startsWith('INSERT INTO journal_entries')) {
+      if (bindings.length >= 8) {
+        this.journalEntries.push({
+          id: bindings[0],
+          entry_no: bindings[1],
+          date: bindings[2],
+          doc_type: bindings[3],
+          doc_id: bindings[4],
+          narration: bindings[5],
+          branch_id: bindings[6],
+          created_at: bindings[7],
+        });
+      }
+      return { next: () => ({ done: true }) };
+    }
+
+    // INSERT INTO journal_lines
+    if (trimmed.startsWith('INSERT INTO journal_lines')) {
+      if (bindings.length >= 8) {
+        this.journalLines.push({
+          id: bindings[0],
+          entry_id: bindings[1],
+          account_id: bindings[2],
+          party_id: bindings[3],
+          branch_id: bindings[4],
+          debit_paise: Number(bindings[5] || 0),
+          credit_paise: Number(bindings[6] || 0),
+          narration: bindings[7],
+        });
+      }
+      return { next: () => ({ done: true }) };
+    }
+
+    // UPDATE accounts SET balance_paise = balance_paise +
+    if (trimmed.startsWith('UPDATE accounts SET balance_paise = balance_paise +')) {
+      if (bindings.length >= 3) {
+        const delta = Number(bindings[0]);
+        const accId = bindings[2];
+        const acc = this.accounts.find((a) => a.id === accId);
+        if (acc) acc.balance_paise += delta;
+      }
+      return { next: () => ({ done: true }) };
     }
 
     // SELECT document_series

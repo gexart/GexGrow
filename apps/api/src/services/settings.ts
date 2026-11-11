@@ -1,4 +1,4 @@
-import { hashPassword } from '@gexpro/shared';
+import { hashPassword, newId } from '@gexpro/shared';
 import { brandEmail } from '@gexpro/shared';
 
 export interface BranchInput {
@@ -60,36 +60,68 @@ export class SettingsService {
 
   async createBranch(input: BranchInput): Promise<any> {
     const rawSql = this.getSql();
-    const id = `br_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const id = newId();
     const now = new Date().toISOString();
+    const currentFy = '26-27';
 
     if (rawSql?.exec) {
       rawSql.exec(
         `INSERT INTO branches (id, name, code, gstin, state_code, address, phone, is_default, created_at, updated_at) ` +
-          `VALUES ('${id}', '${input.name.replace(/'/g, "''")}', '${input.code}', '${input.gstin || ''}', '${input.stateCode}', '${input.address.replace(/'/g, "''")}', '${input.phone}', ${input.isDefault ? 1 : 0}, '${now}', '${now}')`,
+          `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id,
+        input.name,
+        input.code,
+        input.gstin || null,
+        input.stateCode,
+        input.address,
+        input.phone,
+        input.isDefault ? 1 : 0,
+        now,
+        now,
       );
 
       // Create default warehouse for this branch
-      const whId = `wh_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+      const whId = newId();
       rawSql.exec(
         `INSERT INTO warehouses (id, branch_id, name, is_default, created_at, updated_at) ` +
-          `VALUES ('${whId}', '${id}', '${input.name} Main Warehouse', 1, '${now}', '${now}')`,
+          `VALUES (?, ?, ?, 1, ?, ?)`,
+        whId,
+        id,
+        `${input.name} Main Warehouse`,
+        now,
+        now,
       );
 
-      // Create standard document series for this branch
+      // Create standard document series for this branch matching all types from seed
       const seriesList = [
         { type: 'INVOICE', prefix: `${input.code}/INV/26-27/` },
-        { type: 'PO', prefix: `${input.code}/PO/26-27/` },
-        { type: 'BILL', prefix: `${input.code}/BILL/26-27/` },
-        { type: 'KOT', prefix: `${input.code}/KOT/` },
+        { type: 'POS_BILL', prefix: `${input.code}/POS/26-27/` },
+        { type: 'QUOTATION', prefix: `${input.code}/QT/26-27/` },
+        { type: 'SALES_ORDER', prefix: `${input.code}/SO/26-27/` },
+        { type: 'PROFORMA', prefix: `${input.code}/PI/26-27/` },
+        { type: 'DELIVERY_CHALLAN', prefix: `${input.code}/DC/26-27/` },
+        { type: 'PACKING_LIST', prefix: `${input.code}/PL/26-27/` },
+        { type: 'CREDIT_NOTE', prefix: `${input.code}/CN/26-27/` },
         { type: 'PAYMENT_IN', prefix: `${input.code}/RCPT/26-27/` },
+        { type: 'PAYMENT_OUT', prefix: `${input.code}/PAY/26-27/` },
+        { type: 'PURCHASE_ORDER', prefix: `${input.code}/PO/26-27/` },
+        { type: 'PURCHASE_BILL', prefix: `${input.code}/BILL/26-27/` },
+        { type: 'DEBIT_NOTE', prefix: `${input.code}/DN/26-27/` },
+        { type: 'EXPENSE', prefix: `${input.code}/EXP/26-27/` },
+        { type: 'KOT', prefix: `${input.code}/KOT/` },
       ];
 
       for (const s of seriesList) {
-        const sId = `ds_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+        const sId = newId();
         rawSql.exec(
-          `INSERT INTO document_series (id, branch_id, doc_type, prefix, next_number, padding, financial_year, is_default, created_at, updated_at) ` +
-            `VALUES ('${sId}', '${id}', '${s.type}', '${s.prefix}', 1, 4, '26-27', 1, '${now}', '${now}')`,
+          `INSERT INTO document_series (id, branch_id, doc_type, prefix, next_number, fy_suffix_enabled, financial_year, padding, is_default, updated_at) ` +
+            `VALUES (?, ?, ?, ?, 1, 1, ?, 4, 1, ?)`,
+          sId,
+          id,
+          s.type,
+          s.prefix,
+          currentFy,
+          now,
         );
       }
     }
@@ -101,7 +133,7 @@ export class SettingsService {
   async getSetting(key: string, defaultValue: any = null): Promise<any> {
     const rawSql = this.getSql();
     if (rawSql?.exec) {
-      const cur = rawSql.exec(`SELECT value_json FROM settings WHERE key = '${key}' LIMIT 1`);
+      const cur = rawSql.exec(`SELECT value_json FROM settings WHERE key = ? LIMIT 1`, key);
       const row = cur.next();
       if (!row.done && row.value?.value_json) {
         try {
@@ -118,12 +150,15 @@ export class SettingsService {
     const rawSql = this.getSql();
     const now = new Date().toISOString();
     const valJson = JSON.stringify(value);
-    const escaped = valJson.replace(/'/g, "''");
 
     if (rawSql?.exec) {
       rawSql.exec(
-        `INSERT INTO settings (id, key, value_json, updated_at) VALUES ('set_${key}', '${key}', '${escaped}', '${now}') ` +
-          `ON CONFLICT(key) DO UPDATE SET value_json = '${escaped}', updated_at = '${now}'`,
+        `INSERT INTO settings (id, key, value_json, updated_at) VALUES (?, ?, ?, ?) ` +
+          `ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
+        `set_${key}`,
+        key,
+        valJson,
+        now,
       );
     }
   }

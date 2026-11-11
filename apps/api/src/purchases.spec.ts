@@ -158,7 +158,7 @@ class MockPurchasesSqlite {
     });
   }
 
-  exec(statement: string): { next: () => { done: boolean; value?: any } } {
+  exec(statement: string, ...bindings: any[]): { next: () => { done: boolean; value?: any } } {
     const trimmed = statement.trim();
 
     // SELECT branches
@@ -234,8 +234,24 @@ class MockPurchasesSqlite {
 
     // SELECT accounts by code
     if (trimmed.includes('FROM accounts WHERE code =')) {
-      const match = trimmed.match(/WHERE code = '([^']+)'/);
-      const acc = this.accounts.find((a) => match && a.code === match[1]);
+      const code = bindings.length > 0 ? bindings[0] : trimmed.match(/WHERE code = '([^']+)'/)?.[1];
+      const acc = this.accounts.find((a) => a.code === code);
+      let done = false;
+      return {
+        next: () => {
+          if (!done && acc) {
+            done = true;
+            return { done: false, value: acc };
+          }
+          return { done: true };
+        },
+      };
+    }
+
+    // SELECT accounts by id
+    if (trimmed.includes('FROM accounts WHERE id =')) {
+      const id = bindings.length > 0 ? bindings[0] : trimmed.match(/WHERE id = '([^']+)'/)?.[1];
+      const acc = this.accounts.find((a) => a.id === id);
       let done = false;
       return {
         next: () => {
@@ -414,45 +430,78 @@ class MockPurchasesSqlite {
 
     // INSERT INTO journal_entries
     if (trimmed.startsWith('INSERT INTO journal_entries')) {
-      const valStr = trimmed.substring(trimmed.indexOf('VALUES (') + 8, trimmed.lastIndexOf(')'));
-      const parts = splitSqlValues(valStr);
-      this.journalEntries.push({
-        id: parts[0]?.replace(/'/g, ''),
-        entry_no: parts[1]?.replace(/'/g, ''),
-        date: parts[2]?.replace(/'/g, ''),
-        doc_type: parts[3]?.replace(/'/g, ''),
-        doc_id: parts[4]?.replace(/'/g, ''),
-        narration: parts[5]?.replace(/'/g, ''),
-        branch_id: parts[6]?.replace(/'/g, ''),
-        created_at: parts[7]?.replace(/'/g, ''),
-      });
+      if (bindings.length >= 8) {
+        this.journalEntries.push({
+          id: bindings[0],
+          entry_no: bindings[1],
+          date: bindings[2],
+          doc_type: bindings[3],
+          doc_id: bindings[4],
+          narration: bindings[5],
+          branch_id: bindings[6],
+          created_at: bindings[7],
+        });
+      } else {
+        const valStr = trimmed.substring(trimmed.indexOf('VALUES (') + 8, trimmed.lastIndexOf(')'));
+        const parts = splitSqlValues(valStr);
+        this.journalEntries.push({
+          id: parts[0]?.replace(/'/g, ''),
+          entry_no: parts[1]?.replace(/'/g, ''),
+          date: parts[2]?.replace(/'/g, ''),
+          doc_type: parts[3]?.replace(/'/g, ''),
+          doc_id: parts[4]?.replace(/'/g, ''),
+          narration: parts[5]?.replace(/'/g, ''),
+          branch_id: parts[6]?.replace(/'/g, ''),
+          created_at: parts[7]?.replace(/'/g, ''),
+        });
+      }
       return { next: () => ({ done: true }) };
     }
 
     // INSERT INTO journal_lines
     if (trimmed.startsWith('INSERT INTO journal_lines')) {
-      const valStr = trimmed.substring(trimmed.indexOf('VALUES (') + 8, trimmed.lastIndexOf(')'));
-      const parts = splitSqlValues(valStr);
-      this.journalLines.push({
-        id: parts[0]?.replace(/'/g, ''),
-        entry_id: parts[1]?.replace(/'/g, ''),
-        account_id: parts[2]?.replace(/'/g, ''),
-        party_id: parts[3]?.replace(/'/g, ''),
-        branch_id: parts[4]?.replace(/'/g, ''),
-        debit_paise: Number(parts[5] || 0),
-        credit_paise: Number(parts[6] || 0),
-        narration: parts[7]?.replace(/'/g, ''),
-      });
+      if (bindings.length >= 8) {
+        this.journalLines.push({
+          id: bindings[0],
+          entry_id: bindings[1],
+          account_id: bindings[2],
+          party_id: bindings[3],
+          branch_id: bindings[4],
+          debit_paise: Number(bindings[5] || 0),
+          credit_paise: Number(bindings[6] || 0),
+          narration: bindings[7],
+        });
+      } else {
+        const valStr = trimmed.substring(trimmed.indexOf('VALUES (') + 8, trimmed.lastIndexOf(')'));
+        const parts = splitSqlValues(valStr);
+        this.journalLines.push({
+          id: parts[0]?.replace(/'/g, ''),
+          entry_id: parts[1]?.replace(/'/g, ''),
+          account_id: parts[2]?.replace(/'/g, ''),
+          party_id: parts[3]?.replace(/'/g, ''),
+          branch_id: parts[4]?.replace(/'/g, ''),
+          debit_paise: Number(parts[5] || 0),
+          credit_paise: Number(parts[6] || 0),
+          narration: parts[7]?.replace(/'/g, ''),
+        });
+      }
       return { next: () => ({ done: true }) };
     }
 
     // UPDATE accounts balance_paise
     if (trimmed.startsWith('UPDATE accounts SET balance_paise = balance_paise +')) {
-      const amtMatch = trimmed.match(/balance_paise \+ (-?\d+)/);
-      const idMatch = trimmed.match(/WHERE id = '([^']+)'/);
-      if (amtMatch && idMatch) {
-        const acc = this.accounts.find((a) => a.id === idMatch[1]);
-        if (acc) acc.balance_paise += Number(amtMatch[1]);
+      if (bindings.length >= 3) {
+        const delta = Number(bindings[0]);
+        const accId = bindings[2];
+        const acc = this.accounts.find((a) => a.id === accId);
+        if (acc) acc.balance_paise += delta;
+      } else {
+        const amtMatch = trimmed.match(/balance_paise \+ (-?\d+)/);
+        const idMatch = trimmed.match(/WHERE id = '([^']+)'/);
+        if (amtMatch && idMatch) {
+          const acc = this.accounts.find((a) => a.id === idMatch[1]);
+          if (acc) acc.balance_paise += Number(amtMatch[1]);
+        }
       }
       return { next: () => ({ done: true }) };
     }

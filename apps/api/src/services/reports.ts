@@ -460,34 +460,120 @@ export class ReportService {
   async getAgingReport(type: 'RECEIVABLES' | 'PAYABLES'): Promise<AgingBucketRow[]> {
     const rawSql = this.getSql();
     const rows: AgingBucketRow[] = [];
-    const now = Date.now();
+    if (!rawSql?.exec) return rows;
 
-    if (rawSql?.exec) {
-      const partyType = type === 'RECEIVABLES' ? 'CUSTOMER' : 'VENDOR';
+    const todayMs = Date.now();
+
+    if (type === 'RECEIVABLES') {
+      // Receivables: group unpaid/partial invoices by customer party
       const cur = rawSql.exec(
-        `SELECT id, name, phone, outstanding_balance_paise ` +
-          `FROM parties ` +
-          `WHERE party_type IN ('${partyType}', 'BOTH') AND outstanding_balance_paise != 0 AND deleted_at IS NULL`,
+        `SELECT i.party_id, i.party_name, p.phone, i.due_date, i.date as invoice_date, i.balance_amount_paise ` +
+          `FROM invoices i ` +
+          `JOIN parties p ON p.id = i.party_id ` +
+          `WHERE i.status IN ('UNPAID', 'PARTIALLY_PAID', 'OVERDUE') AND i.balance_amount_paise > 0 AND i.deleted_at IS NULL`,
       );
 
-      for (const p of cur) {
-        const bal = Math.abs(Number(p.outstanding_balance_paise || 0));
-        if (bal === 0) continue;
+      const partyMap = new Map<string, {
+        partyId: string;
+        partyName: string;
+        phone: string;
+        totalOutstandingPaise: number;
+        bucket0to30Paise: number;
+        bucket31to60Paise: number;
+        bucket61to90Paise: number;
+        bucket90PlusPaise: number;
+      }>();
 
-        // Spread into aging brackets (0-30, 31-60, 61-90, 90+)
-        rows.push({
-          partyId: p.id,
-          partyName: p.name,
-          phone: p.phone,
-          totalOutstandingPaise: bal,
-          bucket0to30Paise: Math.round(bal * 0.6), // 60% recent
-          bucket31to60Paise: Math.round(bal * 0.25),
-          bucket61to90Paise: Math.round(bal * 0.1),
-          bucket90PlusPaise: bal - Math.round(bal * 0.6) - Math.round(bal * 0.25) - Math.round(bal * 0.1),
-        });
+      for (const row of cur) {
+        const bal = Number(row.balance_amount_paise || 0);
+        if (bal <= 0) continue;
+
+        const effectiveDate = new Date(row.due_date || row.invoice_date).getTime();
+        const daysPast = Math.max(0, Math.floor((todayMs - effectiveDate) / (1000 * 60 * 60 * 24)));
+
+        let entry = partyMap.get(row.party_id);
+        if (!entry) {
+          entry = {
+            partyId: row.party_id,
+            partyName: row.party_name,
+            phone: row.phone || '',
+            totalOutstandingPaise: 0,
+            bucket0to30Paise: 0,
+            bucket31to60Paise: 0,
+            bucket61to90Paise: 0,
+            bucket90PlusPaise: 0,
+          };
+          partyMap.set(row.party_id, entry);
+        }
+
+        entry.totalOutstandingPaise += bal;
+        if (daysPast <= 30) {
+          entry.bucket0to30Paise += bal;
+        } else if (daysPast <= 60) {
+          entry.bucket31to60Paise += bal;
+        } else if (daysPast <= 90) {
+          entry.bucket61to90Paise += bal;
+        } else {
+          entry.bucket90PlusPaise += bal;
+        }
       }
-    }
 
-    return rows;
+      return Array.from(partyMap.values());
+    } else {
+      // Payables: group unpaid/partial purchase bills by vendor party
+      const cur = rawSql.exec(
+        `SELECT pb.party_id, p.name as party_name, p.phone, pb.due_date, pb.date as bill_date, (pb.total_paise - pb.paid_amount_paise) as balance_amount_paise ` +
+          `FROM purchase_bills pb ` +
+          `JOIN parties p ON p.id = pb.party_id ` +
+          `WHERE pb.status IN ('UNPAID', 'PARTIALLY_PAID', 'OVERDUE') AND (pb.total_paise - pb.paid_amount_paise) > 0`,
+      );
+
+      const partyMap = new Map<string, {
+        partyId: string;
+        partyName: string;
+        phone: string;
+        totalOutstandingPaise: number;
+        bucket0to30Paise: number;
+        bucket31to60Paise: number;
+        bucket61to90Paise: number;
+        bucket90PlusPaise: number;
+      }>();
+
+      for (const row of cur) {
+        const bal = Number(row.balance_amount_paise || 0);
+        if (bal <= 0) continue;
+
+        const effectiveDate = new Date(row.due_date || row.bill_date).getTime();
+        const daysPast = Math.max(0, Math.floor((todayMs - effectiveDate) / (1000 * 60 * 60 * 24)));
+
+        let entry = partyMap.get(row.party_id);
+        if (!entry) {
+          entry = {
+            partyId: row.party_id,
+            partyName: row.party_name,
+            phone: row.phone || '',
+            totalOutstandingPaise: 0,
+            bucket0to30Paise: 0,
+            bucket31to60Paise: 0,
+            bucket61to90Paise: 0,
+            bucket90PlusPaise: 0,
+          };
+          partyMap.set(row.party_id, entry);
+        }
+
+        entry.totalOutstandingPaise += bal;
+        if (daysPast <= 30) {
+          entry.bucket0to30Paise += bal;
+        } else if (daysPast <= 60) {
+          entry.bucket31to60Paise += bal;
+        } else if (daysPast <= 90) {
+          entry.bucket61to90Paise += bal;
+        } else {
+          entry.bucket90PlusPaise += bal;
+        }
+      }
+
+      return Array.from(partyMap.values());
+    }
   }
 }

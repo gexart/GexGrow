@@ -96,23 +96,23 @@ class MockAdvancedAccountingSql {
     });
   }
 
-  exec(statement: string): { next: () => { done: boolean; value?: any }; [Symbol.iterator]: () => any } {
+  exec(statement: string, ...bindings: any[]): { next: () => { done: boolean; value?: any }; [Symbol.iterator]: () => any } {
     const trimmed = statement.replace(/\s+/g, ' ').trim();
 
-    // 1. SELECT FROM accounts WHERE code = '...'
+    // 1. SELECT FROM accounts WHERE code = '...' or ?
     if (trimmed.startsWith('SELECT id, code, name, type FROM accounts WHERE code =')) {
-      const match = trimmed.match(/WHERE code = '([^']+)'/);
-      if (match) {
-        const found = this.accounts.find((a) => a.code === match[1]);
+      const code = bindings.length > 0 ? bindings[0] : trimmed.match(/WHERE code = '([^']+)'/)?.[1];
+      if (code) {
+        const found = this.accounts.find((a) => a.code === code);
         return this.cursor(found ? [found] : []);
       }
     }
 
-    // 2. SELECT FROM accounts WHERE id = '...'
+    // 2. SELECT FROM accounts WHERE id = '...' or ?
     if (trimmed.startsWith('SELECT id, code, name, type FROM accounts WHERE id =')) {
-      const match = trimmed.match(/WHERE id = '([^']+)'/);
-      if (match) {
-        const found = this.accounts.find((a) => a.id === match[1]);
+      const id = bindings.length > 0 ? bindings[0] : trimmed.match(/WHERE id = '([^']+)'/)?.[1];
+      if (id) {
+        const found = this.accounts.find((a) => a.id === id);
         return this.cursor(found ? [found] : []);
       }
     }
@@ -153,54 +153,87 @@ class MockAdvancedAccountingSql {
 
     // 6. INSERT INTO journal_entries
     if (trimmed.startsWith('INSERT INTO journal_entries')) {
-      const valPart = trimmed.match(/VALUES\s*\((.*)\)/);
-      if (valPart && valPart[1]) {
-        const p = splitSqlValues(valPart[1]);
+      if (bindings.length >= 8) {
         this.journalEntries.push({
-          id: p[0]?.replace(/'/g, ''),
-          entry_no: p[1]?.replace(/'/g, ''),
-          date: p[2]?.replace(/'/g, ''),
-          doc_type: p[3]?.replace(/'/g, ''),
-          doc_id: p[4]?.replace(/'/g, ''),
-          narration: p[5]?.replace(/'/g, ''),
-          branch_id: p[6]?.replace(/'/g, ''),
-          created_at: p[7]?.replace(/'/g, ''),
+          id: bindings[0],
+          entry_no: bindings[1],
+          date: bindings[2],
+          doc_type: bindings[3],
+          doc_id: bindings[4],
+          narration: bindings[5],
+          branch_id: bindings[6],
+          created_at: bindings[7],
         });
+      } else {
+        const valPart = trimmed.match(/VALUES\s*\((.*)\)/);
+        if (valPart && valPart[1]) {
+          const p = splitSqlValues(valPart[1]);
+          this.journalEntries.push({
+            id: p[0]?.replace(/'/g, ''),
+            entry_no: p[1]?.replace(/'/g, ''),
+            date: p[2]?.replace(/'/g, ''),
+            doc_type: p[3]?.replace(/'/g, ''),
+            doc_id: p[4]?.replace(/'/g, ''),
+            narration: p[5]?.replace(/'/g, ''),
+            branch_id: p[6]?.replace(/'/g, ''),
+            created_at: p[7]?.replace(/'/g, ''),
+          });
+        }
       }
       return this.cursor([]);
     }
 
     // 7. INSERT INTO journal_lines
     if (trimmed.startsWith('INSERT INTO journal_lines')) {
-      const valPart = trimmed.match(/VALUES\s*\((.*)\)/);
-      if (valPart && valPart[1]) {
-        const p = splitSqlValues(valPart[1]);
+      if (bindings.length >= 8) {
         this.journalLines.push({
-          id: p[0]?.replace(/'/g, ''),
-          entry_id: p[1]?.replace(/'/g, ''),
-          account_id: p[2]?.replace(/'/g, ''),
-          party_id: p[3] === 'NULL' ? null : p[3]?.replace(/'/g, ''),
-          branch_id: p[4]?.replace(/'/g, ''),
-          debit_paise: Number(p[5]),
-          credit_paise: Number(p[6]),
-          narration: p[7] === 'NULL' ? null : p[7]?.replace(/'/g, ''),
+          id: bindings[0],
+          entry_id: bindings[1],
+          account_id: bindings[2],
+          party_id: bindings[3] || null,
+          branch_id: bindings[4],
+          debit_paise: Number(bindings[5] || 0),
+          credit_paise: Number(bindings[6] || 0),
+          narration: bindings[7] || null,
         });
+      } else {
+        const valPart = trimmed.match(/VALUES\s*\((.*)\)/);
+        if (valPart && valPart[1]) {
+          const p = splitSqlValues(valPart[1]);
+          this.journalLines.push({
+            id: p[0]?.replace(/'/g, ''),
+            entry_id: p[1]?.replace(/'/g, ''),
+            account_id: p[2]?.replace(/'/g, ''),
+            party_id: p[3] === 'NULL' ? null : p[3]?.replace(/'/g, ''),
+            branch_id: p[4]?.replace(/'/g, ''),
+            debit_paise: Number(p[5]),
+            credit_paise: Number(p[6]),
+            narration: p[7] === 'NULL' ? null : p[7]?.replace(/'/g, ''),
+          });
+        }
       }
       return this.cursor([]);
     }
 
     // 8. UPDATE accounts balance
     if (trimmed.startsWith('UPDATE accounts SET balance_paise = balance_paise +')) {
-      const deltaMatch = trimmed.match(/balance_paise \+ (-?\d+)/);
-      const idMatch = trimmed.match(/WHERE id = '([^']+)'/);
-      const codeMatch = trimmed.match(/WHERE code = '([^']+)'/);
-      const delta = deltaMatch ? Number(deltaMatch[1]) : 0;
-      if (idMatch) {
-        const acc = this.accounts.find((a) => a.id === idMatch[1]);
+      if (bindings.length >= 3) {
+        const delta = Number(bindings[0]);
+        const accId = bindings[2];
+        const acc = this.accounts.find((a) => a.id === accId);
         if (acc) acc.balance_paise += delta;
-      } else if (codeMatch) {
-        const acc = this.accounts.find((a) => a.code === codeMatch[1]);
-        if (acc) acc.balance_paise += delta;
+      } else {
+        const deltaMatch = trimmed.match(/balance_paise \+ (-?\d+)/);
+        const idMatch = trimmed.match(/WHERE id = '([^']+)'/);
+        const codeMatch = trimmed.match(/WHERE code = '([^']+)'/);
+        const delta = deltaMatch ? Number(deltaMatch[1]) : 0;
+        if (idMatch) {
+          const acc = this.accounts.find((a) => a.id === idMatch[1]);
+          if (acc) acc.balance_paise += delta;
+        } else if (codeMatch) {
+          const acc = this.accounts.find((a) => a.code === codeMatch[1]);
+          if (acc) acc.balance_paise += delta;
+        }
       }
       return this.cursor([]);
     }

@@ -154,7 +154,7 @@ export class PostingService {
    * Helper to find an account by code (e.g. "1001", "1100", "4001")
    */
   getAccountByCode(code: string): { id: string; code: string; name: string; type: string } {
-    const cursor = this.sql.exec(`SELECT id, code, name, type FROM accounts WHERE code = '${code}'`);
+    const cursor = this.sql.exec(`SELECT id, code, name, type FROM accounts WHERE code = ?`, code);
     const row = cursor.next();
     if (row.done || !row.value) {
       throw new Error(`Account code '${code}' not found in Chart of Accounts`);
@@ -171,7 +171,7 @@ export class PostingService {
    * Helper to find an account by ID
    */
   getAccountById(id: string): { id: string; code: string; name: string; type: string } {
-    const cursor = this.sql.exec(`SELECT id, code, name, type FROM accounts WHERE id = '${id}'`);
+    const cursor = this.sql.exec(`SELECT id, code, name, type FROM accounts WHERE id = ?`, id);
     const row = cursor.next();
     if (row.done || !row.value) {
       throw new Error(`Account ID '${id}' not found in Chart of Accounts`);
@@ -219,22 +219,33 @@ export class PostingService {
     // 1. Insert Journal Entry Header
     this.sql.exec(
       `INSERT INTO journal_entries (id, entry_no, date, doc_type, doc_id, narration, branch_id, created_at)
-       VALUES ('${entryId}', '${params.entryNo}', '${params.date}', '${params.docType}', '${params.docId}', '${params.narration.replace(
-         /'/g,
-         "''",
-       )}', '${params.branchId}', '${now}')`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      entryId,
+      params.entryNo,
+      params.date,
+      params.docType,
+      params.docId,
+      params.narration,
+      params.branchId,
+      now,
     );
 
     // 2. Insert Journal Lines & Update Account Balances
     for (const line of params.lines) {
       if (line.debitPaise === 0 && line.creditPaise === 0) continue;
       const lineId = newId();
-      const partyVal = line.partyId ? `'${line.partyId}'` : 'NULL';
-      const narrVal = line.narration ? `'${line.narration.replace(/'/g, "''")}'` : 'NULL';
 
       this.sql.exec(
         `INSERT INTO journal_lines (id, entry_id, account_id, party_id, branch_id, debit_paise, credit_paise, narration)
-         VALUES ('${lineId}', '${entryId}', '${line.accountId}', ${partyVal}, '${params.branchId}', ${line.debitPaise}, ${line.creditPaise}, ${narrVal})`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        lineId,
+        entryId,
+        line.accountId,
+        line.partyId || null,
+        params.branchId,
+        line.debitPaise,
+        line.creditPaise,
+        line.narration || null,
       );
 
       // Update account cached balance:
@@ -247,7 +258,10 @@ export class PostingService {
         : line.creditPaise - line.debitPaise;
 
       this.sql.exec(
-        `UPDATE accounts SET balance_paise = balance_paise + ${netDelta}, updated_at = '${now}' WHERE id = '${line.accountId}'`,
+        `UPDATE accounts SET balance_paise = balance_paise + ?, updated_at = ? WHERE id = ?`,
+        netDelta,
+        now,
+        line.accountId,
       );
     }
 
@@ -263,7 +277,9 @@ export class PostingService {
    */
   reverseDocument(docType: string, docId: string, narrationPrefix = 'Reversal of'): boolean {
     const cursor = this.sql.exec(
-      `SELECT * FROM journal_entries WHERE doc_type = '${docType}' AND doc_id = '${docId}'`,
+      `SELECT * FROM journal_entries WHERE doc_type = ? AND doc_id = ?`,
+      docType,
+      docId,
     );
 
     const entries: any[] = [];
@@ -278,7 +294,8 @@ export class PostingService {
     for (const ent of entries) {
       // Find lines
       const lineCursor = this.sql.exec(
-        `SELECT * FROM journal_lines WHERE entry_id = '${ent.id}'`,
+        `SELECT * FROM journal_lines WHERE entry_id = ?`,
+        ent.id,
       );
       const reverseLines: JournalLineDraft[] = [];
       let lRow = lineCursor.next();
@@ -1020,8 +1037,6 @@ export class PostingService {
     totalCreditPaise: number;
     differencePaise: number;
   } {
-    const dateClause = asOfDate ? `AND je.date <= '${asOfDate}'` : '';
-
     const query = `
       SELECT 
         a.id,
@@ -1033,12 +1048,12 @@ export class PostingService {
         COALESCE(SUM(jl.credit_paise), 0) as total_credit
       FROM accounts a
       LEFT JOIN journal_lines jl ON jl.account_id = a.id
-      LEFT JOIN journal_entries je ON je.id = jl.entry_id ${dateClause}
+      LEFT JOIN journal_entries je ON je.id = jl.entry_id ${asOfDate ? 'AND je.date <= ?' : ''}
       GROUP BY a.id, a.code, a.name, a.type, a.subtype
       ORDER BY a.code ASC
     `;
 
-    const cursor = this.sql.exec(query);
+    const cursor = asOfDate ? this.sql.exec(query, asOfDate) : this.sql.exec(query);
     const rows: TrialBalanceRow[] = [];
     let grandTotalDebit = 0;
     let grandTotalCredit = 0;
