@@ -18,6 +18,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { parseBankStatementCsv } from '@gexpro/shared';
+import { parseGstr2bJson } from '../../lib/gstr2b';
 
 interface Account {
   id: string;
@@ -865,38 +866,33 @@ export function AccountingPage({
                   <FileText className="h-4 w-4 mr-1.5" />
                   GSTR-3B Summary
                 </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={async () => {
-                    const sample2b = [
-                      {
-                        supplierGstin: '19AAACG1234F1Z5',
-                        invoiceNo: 'INV-SAMPLE-01',
-                        invoiceDate: `${gstMonth}-05`,
-                        invoiceValuePaise: 118000,
-                        taxableValuePaise: 100000,
-                        cgstPaise: 9000,
-                        sgstPaise: 9000,
-                        igstPaise: 0,
-                        cessPaise: 0,
-                        itcAvailable: true,
-                      },
-                    ];
-                    const res = await fetch(`/api/accounting/gst/gstr-2b/reconcile`, {
-                      method: 'POST',
-                      headers: { ...getHeaders(), 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ month: gstMonth, records: sample2b }),
-                    });
-                    if (res.ok) {
-                      const data = await res.json();
-                      setGstr2bRecon(data.reconciliation);
-                    }
-                  }}
-                >
+                <label className="inline-flex items-center h-9 px-3 rounded-lg border border-border text-sm font-medium cursor-pointer hover:bg-muted">
                   <RefreshCw className="h-4 w-4 mr-1.5" />
-                  Reconcile GSTR-2B
-                </Button>
+                  Reconcile GSTR-2B (upload portal JSON)
+                  <input
+                    type="file"
+                    accept="application/json,.json"
+                    className="sr-only"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      try {
+                        const records = parseGstr2bJson(await file.text());
+                        const res = await fetch(`/api/accounting/gst/gstr-2b/reconcile`, {
+                          method: 'POST',
+                          headers: { ...getHeaders(), 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ month: gstMonth, records }),
+                        });
+                        if (!res.ok) throw new Error('Reconciliation failed');
+                        const data = await res.json();
+                        setGstr2bRecon(data.reconciliation);
+                      } catch (err) {
+                        window.alert(err instanceof Error ? err.message : 'Could not read the file');
+                      }
+                    }}
+                  />
+                </label>
               </div>
             </div>
 

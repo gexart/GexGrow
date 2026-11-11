@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   KpiCard,
   PanelCard,
@@ -18,13 +18,13 @@ import {
   AlertTriangle,
   Layers,
   UtensilsCrossed,
-  Plus,
   Search,
   ShoppingCart,
   Warehouse,
   Calendar,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { api, reportLoadError } from '../../lib/api';
 
 interface StockItem {
   id: string;
@@ -65,84 +65,36 @@ export function InventoryPage() {
   const [adjQty, setAdjQty] = useState('2');
   const [adjSuccess, setAdjSuccess] = useState(false);
 
-  // Sample data (matches seeded database)
-  const [stockItems, setStockItems] = useState<StockItem[]>([
-    {
-      id: 'item_1',
-      sku: 'RICE-01',
-      name: 'Daawat Basmati Rice (1kg)',
-      category: 'Grains & Pulses',
-      unit: 'KG',
-      warehouseId: 'wh_main',
-      warehouseName: 'Central Warehouse',
-      currentQty: 180,
-      minStock: 50,
-      purchasePricePaise: 9500, // ₹95.00
-      sellingPricePaise: 13500, // ₹135.00
-      valuationPaise: 180 * 9500, // ₹17,100.00
-      isLowStock: false,
-    },
-    {
-      id: 'item_2',
-      sku: 'OIL-01',
-      name: 'Fortune Sunflower Oil (1L)',
-      category: 'Edible Oils',
-      unit: 'LTR',
-      warehouseId: 'wh_main',
-      warehouseName: 'Central Warehouse',
-      currentQty: 12,
-      minStock: 25,
-      purchasePricePaise: 11000, // ₹110.00
-      sellingPricePaise: 14500, // ₹145.00
-      valuationPaise: 12 * 11000, // ₹1,320.00
-      isLowStock: true,
-    },
-    {
-      id: 'item_3',
-      sku: 'ATT-01',
-      name: 'Aashirvaad Shudh Chakki Atta (5kg)',
-      category: 'Flour & Grains',
-      unit: 'BAG',
-      warehouseId: 'wh_main',
-      warehouseName: 'Central Warehouse',
-      currentQty: 85,
-      minStock: 20,
-      purchasePricePaise: 21500, // ₹215.00
-      sellingPricePaise: 27500, // ₹275.00
-      valuationPaise: 85 * 21500, // ₹18,275.00
-      isLowStock: false,
-    },
-    {
-      id: 'item_4',
-      sku: 'PAN-01',
-      name: 'Fresh Malai Paneer',
-      category: 'Dairy',
-      unit: 'KG',
-      warehouseId: 'wh_kitchen',
-      warehouseName: 'Kitchen Store',
-      currentQty: 4,
-      minStock: 10,
-      purchasePricePaise: 32000, // ₹320.00
-      sellingPricePaise: 42000, // ₹420.00
-      valuationPaise: 4 * 32000, // ₹1,280.00
-      isLowStock: true,
-    },
-    {
-      id: 'item_5',
-      sku: 'DAIRY-01',
-      name: 'Amul Taaza Toned Milk (1L)',
-      category: 'Dairy',
-      unit: 'PKT',
-      warehouseId: 'wh_kitchen',
-      warehouseName: 'Kitchen Store',
-      currentQty: 48,
-      minStock: 15,
-      purchasePricePaise: 5400, // ₹54.00
-      sellingPricePaise: 6400, // ₹64.00
-      valuationPaise: 48 * 5400, // ₹2,592.00
-      isLowStock: false,
-    },
-  ]);
+  const [stockItems, setStockItems] = useState<StockItem[]>([]);
+  const [batches, setBatches] = useState<{ id?: string; itemId: string; itemName: string; batchNo: string; mfgDate?: string; expiryDate?: string; quantityThousandths: number }[]>([]);
+  useEffect(() => {
+    api<{ batches: typeof batches }>('/api/inventory/batches')
+      .then((r) => setBatches(r.batches))
+      .catch(() => setBatches([]));
+  }, []);
+  useEffect(() => {
+    api<{ summary: { itemId: string; itemCode: string; itemName: string; category: string; unit: string; warehouseId: string; warehouseName: string; currentQtyThousandths: number; minStockAlertThousandths: number; purchasePricePaise: number; sellingPricePaise: number; valuationPaise: number; isLowStock: boolean }[] }>('/api/inventory/summary')
+      .then((r) =>
+        setStockItems(
+          r.summary.map((x) => ({
+            id: x.itemId,
+            sku: x.itemCode,
+            name: x.itemName,
+            category: x.category,
+            unit: x.unit,
+            warehouseId: x.warehouseId,
+            warehouseName: x.warehouseName,
+            currentQty: x.currentQtyThousandths / 1000,
+            minStock: x.minStockAlertThousandths / 1000,
+            purchasePricePaise: x.purchasePricePaise,
+            sellingPricePaise: x.sellingPricePaise,
+            valuationPaise: x.valuationPaise,
+            isLowStock: x.isLowStock,
+          })),
+        ),
+      )
+      .catch(() => reportLoadError());
+  }, []);
 
   // Handle Transfer
   const handleTransferSubmit = (e: React.FormEvent) => {
@@ -464,28 +416,30 @@ export function InventoryPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                <tr className="hover:bg-muted/30">
-                  <td className="px-4 py-3 font-mono font-medium text-foreground">BATCH-2026-P01</td>
-                  <td className="px-4 py-3 text-foreground">Fresh Malai Paneer</td>
-                  <td className="px-4 py-3 text-muted-foreground">2026-11-01</td>
-                  <td className="px-4 py-3 font-semibold text-amber-600 dark:text-amber-400">
-                    2026-11-25 (in 15 days)
-                  </td>
-                  <td className="px-4 py-3 text-right font-medium">4 KG</td>
-                  <td className="px-4 py-3 text-center">
-                    <StatusPill variant="warning" label="Expiring in 15d" />
-                  </td>
-                </tr>
-                <tr className="hover:bg-muted/30">
-                  <td className="px-4 py-3 font-mono font-medium text-foreground">BATCH-2026-A02</td>
-                  <td className="px-4 py-3 text-foreground">Aashirvaad Chakki Atta</td>
-                  <td className="px-4 py-3 text-muted-foreground">2026-10-15</td>
-                  <td className="px-4 py-3 text-muted-foreground">2027-04-15 (in 156 days)</td>
-                  <td className="px-4 py-3 text-right font-medium">85 BAG</td>
-                  <td className="px-4 py-3 text-center">
-                    <StatusPill variant="success" label="Active" />
-                  </td>
-                </tr>
+                {batches.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-8 text-center text-sm text-muted-foreground">
+                      No batches yet. Batches are created when you record a purchase for a batch-tracked item.
+                    </td>
+                  </tr>
+                )}
+                {batches.map((b) => {
+                  const days = b.expiryDate ? Math.ceil((new Date(b.expiryDate).getTime() - Date.now()) / 86400000) : null;
+                  const variant = days === null ? 'neutral' : days < 0 ? 'danger' : days <= 30 ? 'warning' : 'success';
+                  const label = days === null ? 'No expiry' : days < 0 ? 'Expired' : days <= 30 ? `Expiring in ${days}d` : 'Active';
+                  return (
+                    <tr key={b.id ?? `${b.itemId}-${b.batchNo}`} className="hover:bg-muted/30">
+                      <td className="px-4 py-3 font-mono font-medium text-foreground">{b.batchNo}</td>
+                      <td className="px-4 py-3 text-foreground">{b.itemName}</td>
+                      <td className="px-4 py-3 text-muted-foreground">{b.mfgDate ?? '—'}</td>
+                      <td className="px-4 py-3 text-muted-foreground">{b.expiryDate ?? '—'}</td>
+                      <td className="px-4 py-3 text-right font-medium tabular-nums">{(b.quantityThousandths / 1000).toLocaleString('en-IN')}</td>
+                      <td className="px-4 py-3 text-center">
+                        <StatusPill variant={variant} label={label} />
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -494,69 +448,12 @@ export function InventoryPage() {
 
       {/* Tab 3: Recipes & Food Cost */}
       {activeTab === 'recipes' && (
-        <PanelCard
-          title="Restaurant Recipes & Bill of Materials"
-          subtitle="Automatic raw material consumption upon sale with live Food Cost % calculations"
-          action={
-            <Button size="sm" className="gap-2">
-              <Plus className="h-4 w-4" />
-              Add Recipe
-            </Button>
-          }
-        >
-          <div className="p-4 space-y-4">
-            <div className="rounded-xl border border-border p-4 bg-muted/10 space-y-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h4 className="font-bold text-base text-foreground">Paneer Dum Biryani (Classic)</h4>
-                  <p className="text-xs text-muted-foreground">Yield: 1 Portion • Menu Selling Price: ₹250.00</p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <div className="text-right">
-                    <div className="text-xs text-muted-foreground">Food Cost</div>
-                    <div className="text-sm font-bold text-emerald-600 dark:text-emerald-400">24.4%</div>
-                  </div>
-                  <StatusPill variant="success" label="Healthy Margin" />
-                </div>
-              </div>
-
-              <div className="overflow-x-auto rounded-lg border border-border">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-muted/50 font-semibold text-muted-foreground">
-                    <tr>
-                      <th className="px-3 py-2">Raw Ingredient</th>
-                      <th className="px-3 py-2 text-right">Portion Qty</th>
-                      <th className="px-3 py-2 text-right">Cost Rate</th>
-                      <th className="px-3 py-2 text-right">Ingredient Cost</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    <tr>
-                      <td className="px-3 py-2 font-medium text-foreground">Daawat Basmati Rice</td>
-                      <td className="px-3 py-2 text-right text-muted-foreground">0.200 KG</td>
-                      <td className="px-3 py-2 text-right text-muted-foreground">₹80.00 / KG</td>
-                      <td className="px-3 py-2 text-right font-medium text-foreground">₹16.00</td>
-                    </tr>
-                    <tr>
-                      <td className="px-3 py-2 font-medium text-foreground">Fresh Malai Paneer</td>
-                      <td className="px-3 py-2 text-right text-muted-foreground">0.150 KG</td>
-                      <td className="px-3 py-2 text-right text-muted-foreground">₹300.00 / KG</td>
-                      <td className="px-3 py-2 text-right font-medium text-foreground">₹45.00</td>
-                    </tr>
-                  </tbody>
-                  <tfoot className="border-t border-border bg-muted/20 font-semibold">
-                    <tr>
-                      <td colSpan={3} className="px-3 py-2 text-foreground">
-                        Total Raw Material Cost
-                      </td>
-                      <td className="px-3 py-2 text-right font-bold text-primary">₹61.00</td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
-            </div>
-          </div>
-        </PanelCard>
+        <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center">
+          <p className="text-base font-semibold text-foreground">Recipes & food costing</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Create recipes from Restaurant → Menu (per dish) or Manufacturing → Bill of Materials. Stock is consumed automatically on every sale.
+          </p>
+        </div>
       )}
 
       {/* Transfer Stock Modal */}

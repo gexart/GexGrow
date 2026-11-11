@@ -36,47 +36,7 @@ export function KitchenDisplayPage() {
   const [stationFilter, setStationFilter] = useState<string>('All');
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
 
-  const [orders, setOrders] = useState<KdsOrder[]>([
-    {
-      id: 'kot_101',
-      kotNo: 'KOT-0012',
-      tokenNo: 12,
-      tableNo: 'T-01',
-      orderType: 'DINE_IN',
-      elapsedMinutes: 4,
-      kitchenNotes: 'Fast service requested',
-      status: 'PREPARING',
-      items: [
-        { id: 'ki_1', name: 'Butter Chicken', quantityThousandths: 1000, station: 'Kitchen', notes: 'Medium spice', status: 'PREPARING' },
-        { id: 'ki_2', name: 'Garlic Naan', quantityThousandths: 2000, station: 'Kitchen', status: 'PREPARING' },
-      ],
-    },
-    {
-      id: 'kot_102',
-      kotNo: 'KOT-0013',
-      tokenNo: 13,
-      tableNo: 'T-02',
-      orderType: 'DINE_IN',
-      elapsedMinutes: 14,
-      status: 'PREPARING',
-      items: [
-        { id: 'ki_3', name: 'Paneer Tikka', quantityThousandths: 1000, station: 'Tandoor', notes: 'Crispy', status: 'PREPARING' },
-        { id: 'ki_4', name: 'Craft Draught Beer', quantityThousandths: 2000, station: 'Bar', notes: 'Chilled mugs', status: 'PREPARING' },
-      ],
-    },
-    {
-      id: 'kot_103',
-      kotNo: 'KOT-0014',
-      tokenNo: 14,
-      tableNo: 'Takeaway #4',
-      orderType: 'TAKEAWAY',
-      elapsedMinutes: 22,
-      status: 'PREPARING',
-      items: [
-        { id: 'ki_5', name: 'Chicken Biryani (Full)', quantityThousandths: 1000, station: 'Kitchen', notes: 'Extra raita', status: 'PREPARING' },
-      ],
-    },
-  ]);
+  const [orders, setOrders] = useState<KdsOrder[]>([]);
 
   // Fetch KDS orders from API
   useEffect(() => {

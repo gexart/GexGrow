@@ -38,28 +38,7 @@ interface Floor {
 }
 
 export function RestaurantTablesPage() {
-  const [floors, setFloors] = useState<Floor[]>([
-    {
-      id: 'fl_main',
-      name: 'Main Dining Hall',
-      tables: [
-        { id: 'tbl_1', floorId: 'fl_main', tableNo: 'T-01', capacity: 4, status: 'RUNNING', currentOrderId: 'ord_1', orderNo: 'RO-0001', guestCount: 2, subtotalPaise: 44000, activeSince: new Date(Date.now() - 25 * 60000).toISOString() },
-        { id: 'tbl_2', floorId: 'fl_main', tableNo: 'T-02', capacity: 2, status: 'KOT_PRINTED', currentOrderId: 'ord_2', orderNo: 'RO-0002', guestCount: 2, subtotalPaise: 76000, activeSince: new Date(Date.now() - 40 * 60000).toISOString() },
-        { id: 'tbl_3', floorId: 'fl_main', tableNo: 'T-03', capacity: 6, status: 'BILLED', currentOrderId: 'ord_3', orderNo: 'RO-0003', guestCount: 4, subtotalPaise: 125000, activeSince: new Date(Date.now() - 65 * 60000).toISOString() },
-        { id: 'tbl_4', floorId: 'fl_main', tableNo: 'T-04', capacity: 4, status: 'VACANT', currentOrderId: null },
-        { id: 'tbl_5', floorId: 'fl_main', tableNo: 'T-05', capacity: 4, status: 'VACANT', currentOrderId: null },
-        { id: 'tbl_6', floorId: 'fl_main', tableNo: 'T-06', capacity: 8, status: 'VACANT', currentOrderId: null },
-      ],
-    },
-    {
-      id: 'fl_ac',
-      name: 'AC Family Lounge',
-      tables: [
-        { id: 'tbl_7', floorId: 'fl_ac', tableNo: 'AC-01', capacity: 4, status: 'VACANT', currentOrderId: null },
-        { id: 'tbl_8', floorId: 'fl_ac', tableNo: 'AC-02', capacity: 6, status: 'RUNNING', currentOrderId: 'ord_4', orderNo: 'RO-0004', guestCount: 5, subtotalPaise: 89000, activeSince: new Date(Date.now() - 15 * 60000).toISOString() },
-      ],
-    },
-  ]);
+  const [floors, setFloors] = useState<Floor[]>([]);
 
   const [activeFloorId, setActiveFloorId] = useState<string>('fl_main');
   const [selectedTable, setSelectedTable] = useState<Table | null>(null);
@@ -67,13 +46,15 @@ export function RestaurantTablesPage() {
   const [stewardInput, setStewardInput] = useState<string>('Rahul');
 
   // Menu items for punching orders
-  const sampleMenu = [
-    { id: 'dish_bc', name: 'Butter Chicken', pricePaise: 38000, station: 'Kitchen', isVeg: false },
-    { id: 'dish_naan', name: 'Garlic Naan', pricePaise: 6000, station: 'Kitchen', isVeg: true },
-    { id: 'dish_paneer', name: 'Paneer Tikka', pricePaise: 29000, station: 'Tandoor', isVeg: true },
-    { id: 'dish_beer', name: 'Craft Draught Beer', pricePaise: 25000, station: 'Bar', isVeg: true },
-    { id: 'dish_cola', name: 'Fresh Lime Soda', pricePaise: 8000, station: 'Bar', isVeg: true },
-  ];
+  const [quickMenu, setQuickMenu] = useState<{ id: string; name: string; pricePaise: number; station: string; isVeg: boolean }[]>([]);
+  useEffect(() => {
+    fetch('/api/restaurant/menu')
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then((d: { categories?: { items: { id: string; name: string; pricePaise: number; station: string; isVeg: boolean; isAvailable: boolean }[] }[] }) =>
+        setQuickMenu((d.categories ?? []).flatMap((c) => c.items).filter((i) => i.isAvailable).slice(0, 24)),
+      )
+      .catch(() => setQuickMenu([]));
+  }, []);
 
   const [cart, setCart] = useState<Array<{ id: string; name: string; pricePaise: number; quantity: number; station: string; notes?: string }>>([]);
   const [isSettleModalOpen, setIsSettleModalOpen] = useState(false);
@@ -401,7 +382,7 @@ export function RestaurantTablesPage() {
                     Quick Punch Items
                   </h4>
                   <div className="grid grid-cols-2 gap-2">
-                    {sampleMenu.map((m) => (
+                    {quickMenu.map((m) => (
                       <button
                         key={m.id}
                         onClick={() => {

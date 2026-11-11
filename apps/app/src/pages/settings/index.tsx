@@ -1,4 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { getStateByCode } from '@gexpro/shared';
+import { api, reportLoadError } from '../../lib/api';
+import { useSession } from '../../lib/session';
 import {
   Settings,
   Building2,
@@ -21,62 +24,51 @@ export function SettingsPage() {
   const [savedBanner, setSavedBanner] = useState<string | null>(null);
 
   // 1. Branches state
-  const [branches, setBranches] = useState([
-    {
-      id: 'br_main',
-      name: 'Kolkata HQ & Central Mart',
-      code: 'MAIN',
-      gstin: '19AABCU9603R1ZK',
-      stateCode: '19-West Bengal',
-      address: 'Rajarhat, New Town, Kolkata - 700135',
-      phone: '+91 8274872626',
-      isDefault: true,
-    },
-    {
-      id: 'br_blr',
-      name: 'Bangalore Tech Park Branch',
-      code: 'BLR-01',
-      gstin: '29AABCU9603R1Z5',
-      stateCode: '29-Karnataka',
-      address: 'Indiranagar, Bangalore - 560038',
-      phone: '+91 80 2525 0000',
-      isDefault: false,
-    },
-  ]);
-
-  // 2. Team & Roles state
-  const [teamMembers, setTeamMembers] = useState([
-    {
-      id: 'tm_1',
-      name: 'Priyankar Gexart',
-      role: 'Business Owner',
-      roleKey: 'owner',
-      phone: '+91 8274872626',
-      branches: 'All Branches (*)',
-      posPinSet: true,
-      status: 'ACTIVE',
-    },
-    {
-      id: 'tm_2',
-      name: 'Rahul Sen',
-      role: 'Restaurant Captain',
-      roleKey: 'waiter',
-      phone: '+91 98300 11111',
-      branches: 'Kolkata HQ',
-      posPinSet: true,
-      status: 'ACTIVE',
-    },
-    {
-      id: 'tm_3',
-      name: 'Amit Sharma',
-      role: 'POS Cashier',
-      roleKey: 'cashier',
-      phone: '+91 98300 22222',
-      branches: 'Bangalore Tech Park',
-      posPinSet: true,
-      status: 'ACTIVE',
-    },
-  ]);
+  const { company } = useSession();
+  const [branches, setBranches] = useState<
+    { id: string; name: string; code: string; gstin: string; stateCode: string; address: string; phone: string; isDefault: boolean }[]
+  >([]);
+  const [teamMembers, setTeamMembers] = useState<
+    { id: string; name: string; role: string; roleKey: string; phone: string; branches: string; posPinSet: boolean; status: string }[]
+  >([]);
+  useEffect(() => {
+    if (!company) return;
+    api<{ branches: Record<string, unknown>[] }>('/api/settings/branches')
+      .then((r) =>
+        setBranches(
+          r.branches.map((b) => ({
+            id: String(b.id),
+            name: String(b.name ?? ''),
+            code: String(b.code ?? ''),
+            gstin: String(b.gstin ?? ''),
+            stateCode: getStateByCode(String(b.state_code ?? ''))?.name ?? String(b.state_code ?? ''),
+            address: String(b.address ?? ''),
+            phone: String(b.phone ?? ''),
+            isDefault: Boolean(b.is_default),
+          })),
+        ),
+      )
+      .catch(() => reportLoadError());
+    api<{ members: { id: string; name: string; role_key: string; phone: string; branch_ids: string; has_pin: number; status: string }[] }>(
+      `/api/account/companies/${company.id}/members`,
+      { noBusiness: true },
+    )
+      .then((r) =>
+        setTeamMembers(
+          r.members.map((m) => ({
+            id: m.id,
+            name: m.name,
+            role: m.role_key.charAt(0).toUpperCase() + m.role_key.slice(1),
+            roleKey: m.role_key,
+            phone: m.phone,
+            branches: m.branch_ids.includes('*') ? 'All branches' : 'Selected branches',
+            posPinSet: Boolean(m.has_pin),
+            status: m.status,
+          })),
+        ),
+      )
+      .catch(() => reportLoadError());
+  }, [company]);
 
   // 3. Settings Form State
   const [profile, setProfile] = useState({

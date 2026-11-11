@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Utensils,
   Flame,
@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { Button, Input, PanelCard } from '@gexpro/ui';
 import { formatIndianCurrency, paiseToRupees } from '@gexpro/shared';
+import { api, reportLoadError } from '../../lib/api';
 
 const formatPaise = (paise: number) => formatIndianCurrency(paiseToRupees(paise));
 
@@ -33,36 +34,12 @@ interface MenuCategory {
 }
 
 export function RestaurantMenuPage() {
-  const [categories, setCategories] = useState<MenuCategory[]>([
-    {
-      id: 'cat_starters',
-      name: 'Starters & Appetizers',
-      sortOrder: 1,
-      items: [
-        { id: 'mi_1', itemId: 'it_paneer', categoryId: 'cat_starters', name: 'Paneer Tikka', shortCode: 'PT', isVeg: true, spiceLevel: 2, prepTimeMinutes: 15, station: 'Tandoor', pricePaise: 29000, isAvailable: true },
-        { id: 'mi_2', itemId: 'it_chilli', categoryId: 'cat_starters', name: 'Chilli Chicken Dry', shortCode: 'CCD', isVeg: false, spiceLevel: 3, prepTimeMinutes: 12, station: 'Kitchen', pricePaise: 32000, isAvailable: true },
-      ],
-    },
-    {
-      id: 'cat_mains',
-      name: 'Main Course & Breads',
-      sortOrder: 2,
-      items: [
-        { id: 'mi_3', itemId: 'it_bc', categoryId: 'cat_mains', name: 'Butter Chicken (Boneless)', shortCode: 'BC', isVeg: false, spiceLevel: 2, prepTimeMinutes: 20, station: 'Kitchen', pricePaise: 38000, isAvailable: true },
-        { id: 'mi_4', itemId: 'it_naan', categoryId: 'cat_mains', name: 'Butter Garlic Naan', shortCode: 'BGN', isVeg: true, spiceLevel: 1, prepTimeMinutes: 5, station: 'Kitchen', pricePaise: 6000, isAvailable: true },
-        { id: 'mi_5', itemId: 'it_dal', categoryId: 'cat_mains', name: 'Dal Makhani', shortCode: 'DM', isVeg: true, spiceLevel: 1, prepTimeMinutes: 15, station: 'Kitchen', pricePaise: 24000, isAvailable: true },
-      ],
-    },
-    {
-      id: 'cat_bar',
-      name: 'Bar & Beverages',
-      sortOrder: 3,
-      items: [
-        { id: 'mi_6', itemId: 'it_beer', categoryId: 'cat_bar', name: 'Craft Draught Beer (Pint)', shortCode: 'CDB', isVeg: true, spiceLevel: 1, prepTimeMinutes: 2, station: 'Bar', pricePaise: 25000, isAvailable: true },
-        { id: 'mi_7', itemId: 'it_soda', categoryId: 'cat_bar', name: 'Fresh Lime Soda', shortCode: 'FLS', isVeg: true, spiceLevel: 1, prepTimeMinutes: 5, station: 'Bar', pricePaise: 8000, isAvailable: true },
-      ],
-    },
-  ]);
+  const [categories, setCategories] = useState<MenuCategory[]>([]);
+  useEffect(() => {
+    api<{ categories: MenuCategory[] }>('/api/restaurant/menu')
+      .then((r) => setCategories(r.categories))
+      .catch(() => reportLoadError());
+  }, []);
 
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');

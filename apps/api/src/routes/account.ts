@@ -433,6 +433,20 @@ accountRoutes.post('/companies/:id/modules/next-period', async (c) => {
   return c.json({ company: await getCompanyForUser(c.env, c.get('userId')!, co.id) });
 });
 
+/** Team members of a company (from D1 memberships — the source of truth for access). */
+accountRoutes.get('/companies/:id/members', async (c) => {
+  const co = await companyOr404(c);
+  if (co instanceof Response) return co;
+  const { results } = await c.env.DB.prepare(
+    `SELECT m.id, m.role_key, m.status, m.branch_ids, m.pos_pin_hash IS NOT NULL AS has_pin, m.created_at, u.name, u.phone, u.email
+     FROM memberships m JOIN users u ON u.id = m.user_id
+     WHERE m.business_id = ? AND m.status IN ('ACTIVE', 'INVITED') ORDER BY m.created_at ASC`,
+  )
+    .bind(co.id)
+    .all();
+  return c.json({ members: results });
+});
+
 accountRoutes.get('/companies/:id/invoices', async (c) => {
   const co = await companyOr404(c);
   if (co instanceof Response) return co;

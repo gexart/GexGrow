@@ -92,18 +92,9 @@ export function CrmPage({ defaultTab = 'OVERVIEW' }: { defaultTab?: string }) {
     },
   ]);
 
-  const [deals, setDeals] = useState<any[]>([
-    { id: 'deal-1', title: 'Sharma Hardware POS + Barcode Setup', stage: 'PROPOSAL_SENT', valuePaise: 3500000, probabilityPercent: 75 },
-    { id: 'deal-2', title: 'Sen Bakeries 2-Branch Restaurant License', stage: 'DEMO_SCHEDULED', valuePaise: 5000000, probabilityPercent: 60 },
-    { id: 'deal-3', title: 'Bengal Sweets ERP & Inventory Migration', stage: 'NEGOTIATION', valuePaise: 8200000, probabilityPercent: 90 },
-    { id: 'deal-4', title: 'Kolkata Mart Retail Upgrade', stage: 'WON', valuePaise: 6500000, probabilityPercent: 100 },
-  ]);
+  const [deals, setDeals] = useState<any[]>([]);
 
-  const [feedbacks, setFeedbacks] = useState<any[]>([
-    { id: 'fb-1', customer_name: 'Vikram Seth', customer_phone: '9830099881', rating: 5, comment: 'Outstanding billing speed and thermal print layout!', google_review_clicked: true },
-    { id: 'fb-2', customer_name: 'Priyanka Ghosh', customer_phone: '9831155443', rating: 4, comment: 'Very seamless UPI QR code payment.', google_review_clicked: false },
-    { id: 'fb-3', customer_name: 'Amitabh Roy', customer_phone: '9832277665', rating: 5, comment: 'Best grocery supermarket billing software in Kolkata.', google_review_clicked: true },
-  ]);
+  const [feedbacks, setFeedbacks] = useState<any[]>([]);
 
   // Lead modal state
   const [isAddLeadModalOpen, setIsAddLeadModalOpen] = useState(false);

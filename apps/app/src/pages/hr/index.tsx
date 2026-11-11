@@ -73,33 +73,11 @@ export function HrPage({ defaultTab = 'EMPLOYEES' }: { defaultTab?: string }) {
     },
   ]);
 
-  const [attendance, setAttendance] = useState<any[]>([
-    { id: 'att-1', emp_name: 'Ramesh Das', date: new Date().toISOString().substring(0, 10), check_in: '09:02 AM', status: 'PRESENT', overtime: 0 },
-    { id: 'att-2', emp_name: 'Priyanka Sen', date: new Date().toISOString().substring(0, 10), check_in: '09:15 AM', status: 'PRESENT', overtime: 0 },
-    { id: 'att-3', emp_name: 'Bikram Mondal', date: new Date().toISOString().substring(0, 10), check_in: '08:50 AM', status: 'PRESENT', overtime: 45 },
-  ]);
+  const [attendance, setAttendance] = useState<any[]>([]);
 
-  const [leaves, setLeaves] = useState<any[]>([
-    { id: 'lvr-1', emp_name: 'Ramesh Das', type: 'Casual Leave (CL)', start_date: '2026-05-18', end_date: '2026-05-19', days: 2, status: 'APPROVED', reason: 'Personal family event' },
-    { id: 'lvr-2', emp_name: 'Bikram Mondal', type: 'Sick Leave (SL)', start_date: '2026-05-25', end_date: '2026-05-25', days: 1, status: 'PENDING', reason: 'Fever and medical rest' },
-  ]);
+  const [leaves, setLeaves] = useState<any[]>([]);
 
-  const [payrollRuns, setPayrollRuns] = useState<any[]>([
-    {
-      id: 'payrun_2604',
-      financial_year: '26-27',
-      month: 4,
-      year: 2026,
-      status: 'FINALIZED',
-      total_gross_paise: 8700000,
-      total_deductions_paise: 955000,
-      total_net_paise: 7745000,
-      total_pf_paise: 576000,
-      total_esi_paise: 15000,
-      total_pt_paise: 49000,
-      finalized_at: '2026-04-30T18:00:00Z',
-    },
-  ]);
+  const [payrollRuns, setPayrollRuns] = useState<any[]>([]);
 
   // Modals
   const [isAddEmpModalOpen, setIsAddEmpModalOpen] = useState(false);

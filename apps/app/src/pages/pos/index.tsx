@@ -19,6 +19,7 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useSession } from '../../lib/session';
 
 interface PosItem {
   id: string;
@@ -47,6 +48,7 @@ interface HeldBill {
 }
 
 export function PosRegisterPage() {
+  const { company } = useSession();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -79,91 +81,48 @@ export function PosRegisterPage() {
   // Barcode Scanner input ref (always kept focused for USB handheld scanners)
   const barcodeInputRef = useRef<HTMLInputElement>(null);
 
-  // Sample items
-  const catalogItems: PosItem[] = [
-    {
-      id: 'item_1',
-      sku: 'RICE-01',
-      barcode: '8901234560001',
-      name: 'Daawat Basmati Rice (1kg)',
-      category: 'Grains',
-      pricePaise: 13500, // ₹135.00
-      stockQty: 85,
-      unit: 'KG',
-    },
-    {
-      id: 'item_2',
-      sku: 'OIL-01',
-      barcode: '8901234560002',
-      name: 'Fortune Sunflower Oil (1L)',
-      category: 'Oils',
-      pricePaise: 14500, // ₹145.00
-      stockQty: 42,
-      unit: 'LTR',
-    },
-    {
-      id: 'item_3',
-      sku: 'ATTA-01',
-      barcode: '8901234560003',
-      name: 'Aashirvaad Chakki Atta (5kg)',
-      category: 'Grains',
-      pricePaise: 27500, // ₹275.00
-      stockQty: 60,
-      unit: 'BAG',
-    },
-    {
-      id: 'item_4',
-      sku: 'PANEER-01',
-      barcode: '2100004005001', // Scale barcode 500g
-      name: 'Fresh Malai Paneer',
-      category: 'Dairy',
-      pricePaise: 21000, // ₹210.00
-      stockQty: 18,
-      unit: 'KG',
-    },
-    {
-      id: 'item_5',
-      sku: 'MILK-01',
-      barcode: '8901234560005',
-      name: 'Amul Taaza Milk (1L)',
-      category: 'Dairy',
-      pricePaise: 6400, // ₹64.00
-      stockQty: 90,
-      unit: 'PKT',
-    },
-    {
-      id: 'item_6',
-      sku: 'CHIPS-01',
-      barcode: '8901234560006',
-      name: 'Lay’s Magic Masala (50g)',
-      category: 'Snacks',
-      pricePaise: 2000, // ₹20.00
-      stockQty: 120,
-      unit: 'PCS',
-    },
-    {
-      id: 'item_7',
-      sku: 'COLA-01',
-      barcode: '8901234560007',
-      name: 'Coca Cola Bottle (750ml)',
-      category: 'Beverages',
-      pricePaise: 4000, // ₹40.00
-      stockQty: 55,
-      unit: 'BOT',
-    },
-    {
-      id: 'item_8',
-      sku: 'BISCUIT-01',
-      barcode: '8901234560008',
-      name: 'Parle-G Gold (1kg)',
-      category: 'Snacks',
-      pricePaise: 11000, // ₹110.00
-      stockQty: 75,
-      unit: 'PKT',
-    },
-  ];
+  // Live catalogue: products marked "show in POS" + stock from inventory (when the Inventory module is on).
+  const [catalogItems, setCatalogItems] = useState<PosItem[]>([]);
+  useEffect(() => {
+    let alive = true;
+    Promise.all([
+      fetch('/api/masters/items?limit=500').then((r) => (r.ok ? r.json() : Promise.reject(r.status))),
+      fetch('/api/inventory/summary')
+        .then((r) => (r.ok ? r.json() : { summary: [] }))
+        .catch(() => ({ summary: [] })),
+    ])
+      .then(([itemsRes, stockRes]: [
+        { items?: { id: string; name: string; sku?: string; barcode?: string; salePricePaise: number; showInPos: boolean; isActive: boolean }[] },
+        { summary?: { itemId: string; category: string; unit: string; currentQtyThousandths: number }[] },
+      ]) => {
+        if (!alive) return;
+        const stock = new Map<string, { category: string; unit: string; qty: number }>();
+        for (const s of stockRes.summary ?? []) {
+          const prev = stock.get(s.itemId);
+          stock.set(s.itemId, { category: s.category, unit: s.unit, qty: (prev?.qty ?? 0) + s.currentQtyThousandths / 1000 });
+        }
+        setCatalogItems(
+          (itemsRes.items ?? [])
+            .filter((i) => i.isActive && i.showInPos)
+            .map((i) => ({
+              id: i.id,
+              sku: i.sku ?? '',
+              barcode: i.barcode ?? '',
+              name: i.name,
+              category: stock.get(i.id)?.category ?? 'General',
+              pricePaise: i.salePricePaise,
+              stockQty: stock.get(i.id)?.qty ?? 0,
+              unit: stock.get(i.id)?.unit ?? 'PCS',
+            })),
+        );
+      })
+      .catch(() => alive && setCatalogItems([]));
+    return () => {
+      alive = false;
+    };
+  }, []);
 
-  const categories = ['All', 'Grains', 'Dairy', 'Snacks', 'Beverages', 'Oils'];
+  const categories = ['All', ...Array.from(new Set(catalogItems.map((i) => i.category))).sort()];
 
   // Keep scanner focused
   useEffect(() => {
@@ -651,7 +610,7 @@ export function PosRegisterPage() {
                   Scan to Pay ₹{(cartTotalPaise / 100).toFixed(2)}
                 </div>
                 <div className="text-[11px] font-mono text-muted-foreground">
-                  UPI ID: gexpro.mart@icici
+                  Scan the UPI QR at the counter
                 </div>
               </div>
             )}
@@ -709,7 +668,7 @@ export function PosRegisterPage() {
 
           {lastReceipt && (
             <div className="rounded-lg border border-dashed border-border p-4 font-mono text-xs bg-muted/10 space-y-2">
-              <div className="text-center font-bold text-sm">GEXGROW MART</div>
+              <div className="text-center font-bold text-sm uppercase">{company?.name ?? ''}</div>
               <div className="text-center text-[10px] text-muted-foreground">
                 Park Street, Kolkata - 700016
                 <br />

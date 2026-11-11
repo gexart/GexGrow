@@ -1,3 +1,4 @@
+import * as React from 'react';
 import { useState } from 'react';
 import {
   Bell,
@@ -8,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { api } from '../../lib/api';
 
 export interface NotificationItem {
   id: string;
@@ -21,44 +23,12 @@ export interface NotificationItem {
 
 export function NotificationPopover() {
   const [isOpen, setIsOpen] = useState(false);
-  const [notifications, setNotifications] = useState<NotificationItem[]>([
-    {
-      id: 'notif_1',
-      title: 'Low Stock Alert',
-      message: 'Basmati Rice (10kg) is below minimum reorder level (3 units left in Kolkata HQ).',
-      type: 'WARNING',
-      isRead: false,
-      link: '/inventory',
-      createdAt: '15m ago',
-    },
-    {
-      id: 'notif_2',
-      title: 'Payment Received',
-      message: 'Payment of ₹14,750.00 received via UPI QR for Invoice GX/25/26-27/0042.',
-      type: 'SUCCESS',
-      isRead: false,
-      link: '/sales',
-      createdAt: '1h ago',
-    },
-    {
-      id: 'notif_3',
-      title: '14-Day Free Trial Active',
-      message: '11 days remaining in your free trial. Upgrade now to lock in 17% annual savings.',
-      type: 'INFO',
-      isRead: false,
-      link: '/settings/subscription',
-      createdAt: '3h ago',
-    },
-    {
-      id: 'notif_4',
-      title: 'Shift Register Closed',
-      message: 'Cash drawer shift #12 closed with exactly ₹0.00 cash discrepancy.',
-      type: 'SUCCESS',
-      isRead: true,
-      link: '/pos',
-      createdAt: '6h ago',
-    },
-  ]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  React.useEffect(() => {
+    api<NotificationItem[] | { notifications: NotificationItem[] }>('/api/notifications')
+      .then((r) => setNotifications(Array.isArray(r) ? r : r.notifications ?? []))
+      .catch(() => setNotifications([]));
+  }, []);
 
   const navigate = useNavigate();
   const unreadCount = notifications.filter((n) => !n.isRead).length;

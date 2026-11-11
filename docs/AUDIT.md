@@ -21,6 +21,8 @@ without a session). Every module is shown to everyone. There are also **critical
 | A6 | Login never stores the access token / business; nothing in the app reads a session. Unauthenticated visitor lands on the dashboard. | `pages/login.tsx`, `App.tsx` |
 | A7 | JWT fallback secret `dev-fallback-secret-gexpro-key` used when `JWT_SECRET` missing (should fail closed outside dev). | `middleware/auth.ts` |
 
+| A8 | **SQL built by string interpolation** in BusinessDO services: ~690 interpolated values (accounting 74, crm 73, hr 50, restaurant 48, mfg 46, invoice 43, einvoice 41, ecommerce 38, online-ordering 37, item 37, purchase 32, party 28, …). Tenant isolation limits blast radius to one business, but public endpoints (storefront, online-order webhooks, table-QR orders) and staff input reach these queries. **Must be converted to bound parameters.** Fixed so far: business seed (2026-11-11). | `apps/api/src/services/*.ts` |
+
 ## B. Fake / placeholder / hard-coded data (violates AGENTS.md "no fake data")
 - Dashboard is the CRM screenshot copied: "Good evening, Sakchham", Accounts/Contacts/Prospects KPIs, "Team-wide figures from live CRM records". No sales/receivable/payable KPIs.
 - `biz_default` hard-coded in **19 files / 29 call sites**; each page builds its own `fetch` + headers (no API client, no TanStack Query in use).
@@ -70,3 +72,8 @@ super-admin API, Astro marketing site, PWA config, offline sync engine.
 5. **Billing depth** – generic sales/purchase document engine (quotation, proforma, SO, DC, packing list, CN, PO, DN…)
    with conversions, plus payments, vendors, projects, integrations, insights, document settings.
 6. **Company management**, quality pass, remove sample fallbacks, seeded demo businesses, final tests/screenshots.
+
+## Status update (2026-11-11, end of day)
+Fixed: A1–A7 (auth bypasses, entitlements, unguarded routers, SaaS verify, seed endpoint, login session, JWT fallback);
+all fake/sample data removed from app pages (dashboard, lists, detail pages, reports, GSTR-1, inventory, POS catalogue,
+restaurant menu/tables/KDS, HR, CRM, settings, profile, subscription, notifications). Open: **A8 SQL interpolation**.
