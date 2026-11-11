@@ -20,6 +20,7 @@ import {
   DialogTitle,
 } from '@gexpro/ui';
 import { syncEngine, type SyncEngineStatus } from '../../offline/sync-engine';
+import { getCurrentBusinessId } from '../../lib/api';
 
 export function OfflineSettingsPage() {
   const [syncStatus, setSyncStatus] = React.useState<SyncEngineStatus>({
@@ -45,7 +46,7 @@ export function OfflineSettingsPage() {
   const fetchOfflineData = React.useCallback(async () => {
     setIsLoading(true);
     try {
-      const headers = { 'X-Business-Id': 'biz_default' };
+      const headers = { 'X-Business-Id': getCurrentBusinessId() ?? '' };
       const [devRes, confRes] = await Promise.all([
         fetch('/api/offline/devices', { headers }).then((r) => r.json()).catch(() => ({ data: [] })),
         fetch('/api/offline/conflicts', { headers }).then((r) => r.json()).catch(() => ({ data: [] })),
@@ -66,7 +67,7 @@ export function OfflineSettingsPage() {
     try {
       const res = await fetch('/api/offline/devices', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Business-Id': 'biz_default' },
+        headers: { 'Content-Type': 'application/json', 'X-Business-Id': getCurrentBusinessId() ?? '' },
         body: JSON.stringify({
           branchId: 'branch_main',
           deviceCode,

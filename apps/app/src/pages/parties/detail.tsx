@@ -32,7 +32,7 @@ export function PartyDetailPage() {
     const fetchLedger = async () => {
       setLoading(true);
       const token = sessionStorage.getItem('gexpro_access_token');
-      const bizId = sessionStorage.getItem('gexpro_business_id') || 'biz_default';
+      const bizId = sessionStorage.getItem('gexpro_business_id') || '';
       const headers: Record<string, string> = {
         'X-Requested-With': 'gexpro',
         'X-Business-Id': bizId,

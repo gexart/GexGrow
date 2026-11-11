@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Sparkles, Send, Bot, User, X, ArrowRight, TrendingUp } from 'lucide-react';
 import { Button, Input } from '@gexpro/ui';
+import { getCurrentBusinessId } from '../../lib/api';
 
 interface AiMessage {
   id: string;
@@ -48,7 +49,7 @@ export function AskGexGrowDrawer({ isOpen, onClose }: { isOpen: boolean; onClose
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-Business-Id': 'biz_default',
+          'X-Business-Id': getCurrentBusinessId() ?? '',
         },
         body: JSON.stringify({ question: q }),
       });

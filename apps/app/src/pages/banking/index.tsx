@@ -51,7 +51,7 @@ export function BankingPage() {
   const fetchAccounts = async () => {
     setLoading(true);
     const token = sessionStorage.getItem('gexpro_access_token');
-    const bizId = sessionStorage.getItem('gexpro_business_id') || 'biz_default';
+    const bizId = sessionStorage.getItem('gexpro_business_id') || '';
     const headers: Record<string, string> = {
       'X-Requested-With': 'gexpro',
       'X-Business-Id': bizId,
@@ -111,7 +111,7 @@ export function BankingPage() {
     setError(null);
 
     const token = sessionStorage.getItem('gexpro_access_token');
-    const bizId = sessionStorage.getItem('gexpro_business_id') || 'biz_default';
+    const bizId = sessionStorage.getItem('gexpro_business_id') || '';
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       'X-Requested-With': 'gexpro',

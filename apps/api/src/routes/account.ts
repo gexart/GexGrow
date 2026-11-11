@@ -212,7 +212,9 @@ const checkoutSchema = z.object({
 });
 
 function paymentsConfigured(env: Env) {
-  return Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
+  const id = env.RAZORPAY_KEY_ID ?? '';
+  const secret = env.RAZORPAY_KEY_SECRET ?? '';
+  return Boolean(id && secret && !/placeholder/i.test(id + secret));
 }
 
 /**

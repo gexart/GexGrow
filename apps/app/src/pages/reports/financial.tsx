@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { Button, PanelCard } from '@gexpro/ui';
 import { formatIndianCurrency, paiseToRupees } from '@gexpro/shared';
+import { getCurrentBusinessId } from '../../lib/api';
 
 const formatPaise = (paise: number) => formatIndianCurrency(paiseToRupees(paise));
 
@@ -78,14 +79,14 @@ export function FinancialReportsPage() {
 
   // Load from API if available
   useEffect(() => {
-    fetch('/api/reports/profit-loss', { headers: { 'X-Business-Id': 'biz_default' } })
+    fetch('/api/reports/profit-loss', { headers: { 'X-Business-Id': getCurrentBusinessId() ?? '' } })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data && data.netProfitPaise !== undefined) setPlData(data);
       })
       .catch(() => {});
 
-    fetch('/api/reports/balance-sheet', { headers: { 'X-Business-Id': 'biz_default' } })
+    fetch('/api/reports/balance-sheet', { headers: { 'X-Business-Id': getCurrentBusinessId() ?? '' } })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data && data.isReconciled !== undefined) setBsData(data);

@@ -21,8 +21,12 @@ import {
   KpiCard,
   PanelCard,
 } from '@gexpro/ui';
+import { useSession } from '../lib/session';
 
 export const DashboardPage: React.FC = () => {
+  const { user } = useSession();
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const navigate = useNavigate();
   const [period, setPeriod] = React.useState('This month');
   const [showChecklist, setShowChecklist] = React.useState(() => {
@@ -72,7 +76,7 @@ export const DashboardPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-            Good evening, Sakchham
+            {greeting}, {user?.name.split(' ')[0] ?? ''}
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
             Team-wide figures from live CRM records

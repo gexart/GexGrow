@@ -9,6 +9,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { Button } from '@gexpro/ui';
+import { getCurrentBusinessId } from '../../lib/api';
 
 interface KdsItem {
   id: string;
@@ -85,7 +86,7 @@ export function KitchenDisplayPage() {
           ? '/api/restaurant/kds'
           : `/api/restaurant/kds?station=${encodeURIComponent(stationFilter)}`;
 
-      fetch(url, { headers: { 'X-Business-Id': 'biz_default' } })
+      fetch(url, { headers: { 'X-Business-Id': getCurrentBusinessId() ?? '' } })
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (data?.orders && data.orders.length > 0) {

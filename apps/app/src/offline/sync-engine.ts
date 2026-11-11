@@ -1,5 +1,6 @@
 import { offlineDb } from './db';
 import { newId } from '@gexpro/shared';
+import { getCurrentBusinessId } from '../lib/api';
 
 export type SyncState = 'ONLINE' | 'OFFLINE' | 'SYNCING';
 
@@ -68,7 +69,7 @@ export class SyncEngine {
   async downloadMasterCache(branchId: string, deviceCode?: string) {
     try {
       const res = await fetch(`/api/offline/cache?branchId=${branchId}${deviceCode ? `&deviceCode=${deviceCode}` : ''}`, {
-        headers: { 'X-Business-Id': 'biz_default' },
+        headers: { 'X-Business-Id': getCurrentBusinessId() ?? '' },
       });
       const json = await res.json();
       if (json.success && json.data) {
@@ -142,7 +143,7 @@ export class SyncEngine {
 
       const res = await fetch('/api/offline/sync', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Business-Id': 'biz_default' },
+        headers: { 'Content-Type': 'application/json', 'X-Business-Id': getCurrentBusinessId() ?? '' },
         body: JSON.stringify({ deviceId, mutations }),
       });
 

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Button, Input, StatusPill } from '@gexpro/ui';
 import { formatIndianCurrency, paiseToRupees } from '@gexpro/shared';
+import { getCurrentBusinessId } from '../../lib/api';
 
 const formatPaise = (paise: number) => formatIndianCurrency(paiseToRupees(paise));
 
@@ -81,7 +82,7 @@ export function RestaurantTablesPage() {
   // Load floors & tables from API if available
   useEffect(() => {
     fetch('/api/restaurant/tables', {
-      headers: { 'X-Business-Id': 'biz_default' },
+      headers: { 'X-Business-Id': getCurrentBusinessId() ?? '' },
     })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {

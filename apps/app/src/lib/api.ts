@@ -114,3 +114,23 @@ export async function logout() {
   await fetch('/api/auth/logout', { method: 'POST', credentials: 'include', headers: { 'X-Requested-With': 'gexpro' } }).catch(() => undefined);
   setAccessToken(null);
 }
+
+/**
+ * Legacy pages call `fetch('/api/...')` directly. This interceptor makes every same-origin /api request
+ * carry the signed-in user's token and the CURRENT company (overriding any hard-coded X-Business-Id),
+ * so no page can talk to the wrong company. Installed once in main.tsx.
+ */
+export function installFetchAuth() {
+  const original = window.fetch.bind(window);
+  window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const sameOriginApi = url.startsWith('/api/') || url.startsWith(`${window.location.origin}/api/`);
+    if (!sameOriginApi || url.includes('/api/auth/refresh')) return original(input, init);
+    const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+    if (accessToken && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${accessToken}`);
+    if (businessId) headers.set('X-Business-Id', businessId);
+    else headers.delete('X-Business-Id');
+    if (!headers.has('X-Requested-With')) headers.set('X-Requested-With', 'gexpro');
+    return original(input, { ...init, headers, credentials: init?.credentials ?? 'include' });
+  };
+}

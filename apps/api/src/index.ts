@@ -68,6 +68,12 @@ app.use(
   }),
 );
 
+// Never leak internals: log server-side, return a generic error.
+app.onError((err, c) => {
+  console.error('[api error]', c.req.method, c.req.path, err instanceof Error ? err.stack ?? err.message : err);
+  return c.json({ error: 'Something went wrong. Please try again.', code: 'INTERNAL_ERROR' }, 500);
+});
+
 // Health check endpoint
 const healthHandler = async (c: any) => {
   let d1Status: 'ok' | 'error' = 'ok';

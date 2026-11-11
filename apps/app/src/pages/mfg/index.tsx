@@ -23,6 +23,7 @@ import {
   DialogTitle,
 } from '@gexpro/ui';
 import { formatIndianCurrency } from '@gexpro/shared';
+import { getCurrentBusinessId } from '../../lib/api';
 
 export interface MfgPageProps {
   defaultTab?: 'BOMS' | 'ORDERS' | 'JOB_WORK' | 'MRP_LITE' | 'COSTING' | 'MENU_MATRIX';
@@ -63,7 +64,7 @@ export function MfgPage({ defaultTab = 'BOMS' }: MfgPageProps) {
   const fetchMfgData = React.useCallback(async () => {
     setIsLoading(true);
     try {
-      const headers = { 'X-Business-Id': 'biz_default' };
+      const headers = { 'X-Business-Id': getCurrentBusinessId() ?? '' };
 
       const [bomsRes, ordersRes, jobWorkRes, mrpRes, costingRes, matrixRes] = await Promise.all([
         fetch('/api/mfg/boms', { headers }).then((r) => r.json()).catch(() => ({ data: [] })),
@@ -94,7 +95,7 @@ export function MfgPage({ defaultTab = 'BOMS' }: MfgPageProps) {
     try {
       const res = await fetch('/api/mfg/boms', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Business-Id': 'biz_default' },
+        headers: { 'Content-Type': 'application/json', 'X-Business-Id': getCurrentBusinessId() ?? '' },
         body: JSON.stringify({
           name: newBomName,
           finishedItemId: newBomFinishedItem || 'item_finished_sample',
@@ -122,7 +123,7 @@ export function MfgPage({ defaultTab = 'BOMS' }: MfgPageProps) {
     try {
       const res = await fetch('/api/mfg/production-orders', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Business-Id': 'biz_default' },
+        headers: { 'Content-Type': 'application/json', 'X-Business-Id': getCurrentBusinessId() ?? '' },
         body: JSON.stringify({
           bomId: selectedBomId,
           plannedQuantityThousandths: Number(orderPlannedQty) * 1000,
@@ -142,7 +143,7 @@ export function MfgPage({ defaultTab = 'BOMS' }: MfgPageProps) {
     try {
       await fetch(`/api/mfg/production-orders/${orderId}/issue`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Business-Id': 'biz_default' },
+        headers: { 'Content-Type': 'application/json', 'X-Business-Id': getCurrentBusinessId() ?? '' },
         body: JSON.stringify({}),
       });
       fetchMfgData();
@@ -155,7 +156,7 @@ export function MfgPage({ defaultTab = 'BOMS' }: MfgPageProps) {
     try {
       await fetch(`/api/mfg/production-orders/${orderId}/complete`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Business-Id': 'biz_default' },
+        headers: { 'Content-Type': 'application/json', 'X-Business-Id': getCurrentBusinessId() ?? '' },
         body: JSON.stringify({}),
       });
       fetchMfgData();
@@ -169,7 +170,7 @@ export function MfgPage({ defaultTab = 'BOMS' }: MfgPageProps) {
     try {
       const res = await fetch('/api/mfg/wastage', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Business-Id': 'biz_default' },
+        headers: { 'Content-Type': 'application/json', 'X-Business-Id': getCurrentBusinessId() ?? '' },
         body: JSON.stringify({
           branchId: 'branch_main',
           itemId: wasteItem || 'item_sample_waste',

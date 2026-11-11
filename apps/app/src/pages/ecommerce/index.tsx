@@ -22,6 +22,7 @@ import {
 } from '@gexpro/ui';
 import { formatIndianCurrency } from '@gexpro/shared';
 import { brandUrl } from '../../lib/brand';
+import { getCurrentBusinessId } from '../../lib/api';
 
 export interface EcommercePageProps {
   defaultTab?: 'ORDERS' | 'CATALOG' | 'SETTINGS' | 'COUPONS' | 'ABANDONED_CARTS';
@@ -58,7 +59,7 @@ export function EcommercePage({ defaultTab = 'ORDERS' }: EcommercePageProps) {
   const fetchEcommerceData = React.useCallback(async () => {
     setIsLoading(true);
     try {
-      const headers = { 'X-Business-Id': 'biz_default' };
+      const headers = { 'X-Business-Id': getCurrentBusinessId() ?? '' };
       const [ordRes, catRes, setRes] = await Promise.all([
         fetch('/api/ecommerce/orders', { headers }).then((r) => r.json()).catch(() => ({ data: [] })),
         fetch('/api/ecommerce/catalog', { headers }).then((r) => r.json()).catch(() => ({ data: [] })),
@@ -88,7 +89,7 @@ export function EcommercePage({ defaultTab = 'ORDERS' }: EcommercePageProps) {
     try {
       const res = await fetch('/api/ecommerce/catalog', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Business-Id': 'biz_default' },
+        headers: { 'Content-Type': 'application/json', 'X-Business-Id': getCurrentBusinessId() ?? '' },
         body: JSON.stringify({
           itemId: publishItemId || 'item_featured_product',
           slug: publishSlug || `item-${Date.now()}`,
@@ -110,7 +111,7 @@ export function EcommercePage({ defaultTab = 'ORDERS' }: EcommercePageProps) {
     try {
       const res = await fetch('/api/ecommerce/coupons', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Business-Id': 'biz_default' },
+        headers: { 'Content-Type': 'application/json', 'X-Business-Id': getCurrentBusinessId() ?? '' },
         body: JSON.stringify({
           code: couponCode,
           discountType: 'PERCENT',
@@ -132,7 +133,7 @@ export function EcommercePage({ defaultTab = 'ORDERS' }: EcommercePageProps) {
     try {
       const res = await fetch('/api/ecommerce/settings', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Business-Id': 'biz_default' },
+        headers: { 'Content-Type': 'application/json', 'X-Business-Id': getCurrentBusinessId() ?? '' },
         body: JSON.stringify({
           businessSlug: storeSlug || 'mystore',
           storeName: storeName || 'My Online Store',
@@ -152,7 +153,7 @@ export function EcommercePage({ defaultTab = 'ORDERS' }: EcommercePageProps) {
     try {
       await fetch(`/api/ecommerce/orders/${orderId}/status`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Business-Id': 'biz_default' },
+        headers: { 'Content-Type': 'application/json', 'X-Business-Id': getCurrentBusinessId() ?? '' },
         body: JSON.stringify({ status }),
       });
       fetchEcommerceData();

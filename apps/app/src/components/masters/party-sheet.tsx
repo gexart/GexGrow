@@ -96,7 +96,7 @@ export function PartySheet({
     setError(null);
 
     const token = sessionStorage.getItem('gexpro_access_token');
-    const bizId = sessionStorage.getItem('gexpro_business_id') || 'biz_default';
+    const bizId = sessionStorage.getItem('gexpro_business_id') || '';
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       'X-Requested-With': 'gexpro',

@@ -121,11 +121,13 @@ export function seedBusinessDatabase(sql: any, options: SeedBusinessOptions): vo
   const now = new Date().toISOString();
   const currentFy = '26-27'; // 1 April 2026 - 31 March 2027
 
+  // All values are bound parameters (never interpolated) — names like "Owner's Capital" and user-entered
+  // addresses must not break or inject SQL.
   // 1. Seed Units
   for (const u of SEED_UNITS) {
     sql.exec(
-      `INSERT OR IGNORE INTO units (id, name, code, symbol, is_decimal_allowed, is_default, created_at)
-       VALUES ('${newId()}', '${u.name}', '${u.code}', '${u.symbol}', ${u.isDecimalAllowed ? 1 : 0}, ${u.isDefault ? 1 : 0}, '${now}')`,
+      `INSERT OR IGNORE INTO units (id, name, code, symbol, is_decimal_allowed, is_default, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      newId(), u.name, u.code, u.symbol, u.isDecimalAllowed ? 1 : 0, u.isDefault ? 1 : 0, now,
     );
   }
 
@@ -133,7 +135,8 @@ export function seedBusinessDatabase(sql: any, options: SeedBusinessOptions): vo
   for (const t of SEED_TAX_RATES) {
     sql.exec(
       `INSERT OR IGNORE INTO tax_rates (id, name, rate_basis_points, igst_basis_points, cgst_basis_points, sgst_basis_points, cess_basis_points, is_active, is_default, created_at)
-       VALUES ('${newId()}', '${t.name}', ${t.rateBasisPoints}, ${t.igstBasisPoints}, ${t.cgstBasisPoints}, ${t.sgstBasisPoints}, ${t.cessBasisPoints}, ${t.isActive ? 1 : 0}, ${t.isDefault ? 1 : 0}, '${now}')`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      newId(), t.name, t.rateBasisPoints, t.igstBasisPoints, t.cgstBasisPoints, t.sgstBasisPoints, t.cessBasisPoints, t.isActive ? 1 : 0, t.isDefault ? 1 : 0, now,
     );
   }
 
@@ -141,7 +144,8 @@ export function seedBusinessDatabase(sql: any, options: SeedBusinessOptions): vo
   for (const a of SEED_CHART_OF_ACCOUNTS) {
     sql.exec(
       `INSERT OR IGNORE INTO accounts (id, code, name, type, subtype, parent_id, is_system, party_id, balance_paise, created_at, updated_at)
-       VALUES ('${newId()}', '${a.code}', '${a.name}', '${a.type}', '${a.subtype}', NULL, ${a.isSystem ? 1 : 0}, NULL, 0, '${now}', '${now}')`,
+       VALUES (?, ?, ?, ?, ?, NULL, ?, NULL, 0, ?, ?)`,
+      newId(), a.code, a.name, a.type, a.subtype, a.isSystem ? 1 : 0, now, now,
     );
   }
 
@@ -149,14 +153,15 @@ export function seedBusinessDatabase(sql: any, options: SeedBusinessOptions): vo
   const defaultBranchId = newId();
   sql.exec(
     `INSERT OR IGNORE INTO branches (id, name, code, gstin, state_code, address, phone, is_default, created_at, updated_at)
-     VALUES ('${defaultBranchId}', 'Main Branch', 'MAIN', ${options.gstin ? `'${options.gstin}'` : 'NULL'}, '${options.stateCode}', '${options.address.replace(/'/g, "''")}', '${options.phone}', 1, '${now}', '${now}')`,
+     VALUES (?, 'Main Branch', 'MAIN', ?, ?, ?, ?, 1, ?, ?)`,
+    defaultBranchId, options.gstin ?? null, options.stateCode, options.address, options.phone, now, now,
   );
 
   // 5. Default Warehouse ("Main Warehouse")
   const defaultWarehouseId = newId();
   sql.exec(
-    `INSERT OR IGNORE INTO warehouses (id, branch_id, name, is_default, created_at, updated_at)
-     VALUES ('${defaultWarehouseId}', '${defaultBranchId}', 'Main Warehouse', 1, '${now}', '${now}')`,
+    `INSERT OR IGNORE INTO warehouses (id, branch_id, name, is_default, created_at, updated_at) VALUES (?, ?, 'Main Warehouse', 1, ?, ?)`,
+    defaultWarehouseId, defaultBranchId, now, now,
   );
 
   // 6. Default Document Series
@@ -173,12 +178,17 @@ export function seedBusinessDatabase(sql: any, options: SeedBusinessOptions): vo
     { type: 'DEBIT_NOTE', prefix: 'DN/26-27/', next: 1 },
     { type: 'EXPENSE', prefix: 'EXP/26-27/', next: 1 },
     { type: 'KOT', prefix: 'KOT/26-27/', next: 1 },
+    { type: 'SALES_ORDER', prefix: 'SO/26-27/', next: 1 },
+    { type: 'PROFORMA', prefix: 'PI/26-27/', next: 1 },
+    { type: 'DELIVERY_CHALLAN', prefix: 'DC/26-27/', next: 1 },
+    { type: 'PACKING_LIST', prefix: 'PL/26-27/', next: 1 },
   ];
 
   for (const s of seriesDefinitions) {
     sql.exec(
       `INSERT OR IGNORE INTO document_series (id, branch_id, doc_type, prefix, next_number, fy_suffix_enabled, financial_year, padding, is_default, updated_at)
-       VALUES ('${newId()}', '${defaultBranchId}', '${s.type}', '${s.prefix}', ${s.next}, 1, '${currentFy}', 4, 1, '${now}')`,
+       VALUES (?, ?, ?, ?, ?, 1, ?, 4, 1, ?)`,
+      newId(), defaultBranchId, s.type, s.prefix, s.next, currentFy, now,
     );
   }
 }

@@ -25,6 +25,7 @@ import {
   DialogTitle,
 } from '@gexpro/ui';
 import { formatIndianCurrency } from '@gexpro/shared';
+import { getCurrentBusinessId } from '../../lib/api';
 
 export interface OnlineOrdersPageProps {
   defaultTab?: 'LIVE_FEED' | 'MENU_PRICING' | 'PAYOUT_RECON' | 'TABLE_QR' | 'CONFIG';
@@ -63,7 +64,7 @@ export function OnlineOrdersPage({ defaultTab = 'LIVE_FEED' }: OnlineOrdersPageP
   const fetchOrders = React.useCallback(async () => {
     setIsLoading(true);
     try {
-      const headers = { 'X-Business-Id': 'biz_default' };
+      const headers = { 'X-Business-Id': getCurrentBusinessId() ?? '' };
       const [ordRes, menuRes, reconRes, cfgRes] = await Promise.all([
         fetch('/api/online-orders/orders?branchId=branch_main', { headers }).then((r) => r.json()).catch(() => ({ data: [] })),
         fetch('/api/online-orders/menu-mappings?branchId=branch_main', { headers }).then((r) => r.json()).catch(() => ({ data: [] })),
@@ -88,7 +89,7 @@ export function OnlineOrdersPage({ defaultTab = 'LIVE_FEED' }: OnlineOrdersPageP
     try {
       await fetch(`/api/online-orders/orders/${orderId}/accept`, {
         method: 'POST',
-        headers: { 'X-Business-Id': 'biz_default' },
+        headers: { 'X-Business-Id': getCurrentBusinessId() ?? '' },
       });
       fetchOrders();
     } catch (err) {
@@ -100,7 +101,7 @@ export function OnlineOrdersPage({ defaultTab = 'LIVE_FEED' }: OnlineOrdersPageP
     try {
       await fetch(`/api/online-orders/orders/${orderId}/reject`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Business-Id': 'biz_default' },
+        headers: { 'Content-Type': 'application/json', 'X-Business-Id': getCurrentBusinessId() ?? '' },
         body: JSON.stringify({ reason: 'Kitchen capacity full' }),
       });
       fetchOrders();
@@ -113,7 +114,7 @@ export function OnlineOrdersPage({ defaultTab = 'LIVE_FEED' }: OnlineOrdersPageP
     try {
       await fetch(`/api/online-orders/orders/${orderId}/ready`, {
         method: 'POST',
-        headers: { 'X-Business-Id': 'biz_default' },
+        headers: { 'X-Business-Id': getCurrentBusinessId() ?? '' },
       });
       fetchOrders();
     } catch (err) {
@@ -125,7 +126,7 @@ export function OnlineOrdersPage({ defaultTab = 'LIVE_FEED' }: OnlineOrdersPageP
     try {
       await fetch(`/api/online-orders/orders/${orderId}/dispatched`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Business-Id': 'biz_default' },
+        headers: { 'Content-Type': 'application/json', 'X-Business-Id': getCurrentBusinessId() ?? '' },
         body: JSON.stringify({ name: 'Rahul Sharma (Delivery Partner)', phone: '9876543210' }),
       });
       fetchOrders();
@@ -138,7 +139,7 @@ export function OnlineOrdersPage({ defaultTab = 'LIVE_FEED' }: OnlineOrdersPageP
     try {
       await fetch('/api/online-orders/item-toggle', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Business-Id': 'biz_default' },
+        headers: { 'Content-Type': 'application/json', 'X-Business-Id': getCurrentBusinessId() ?? '' },
         body: JSON.stringify({
           branchId: 'branch_main',
           itemId,
@@ -156,7 +157,7 @@ export function OnlineOrdersPage({ defaultTab = 'LIVE_FEED' }: OnlineOrdersPageP
     try {
       const res = await fetch('/api/online-orders/table-qr', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Business-Id': 'biz_default' },
+        headers: { 'Content-Type': 'application/json', 'X-Business-Id': getCurrentBusinessId() ?? '' },
         body: JSON.stringify({ branchId: 'branch_main', tableId: qrTableId }),
       });
       const data = await res.json();
@@ -173,7 +174,7 @@ export function OnlineOrdersPage({ defaultTab = 'LIVE_FEED' }: OnlineOrdersPageP
     try {
       const res = await fetch('/api/online-orders/menu-mappings', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Business-Id': 'biz_default' },
+        headers: { 'Content-Type': 'application/json', 'X-Business-Id': getCurrentBusinessId() ?? '' },
         body: JSON.stringify({
           branchId: 'branch_main',
           itemId: priceItemName || 'item_biryani',
@@ -196,7 +197,7 @@ export function OnlineOrdersPage({ defaultTab = 'LIVE_FEED' }: OnlineOrdersPageP
     try {
       const res = await fetch('/api/online-orders/config', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Business-Id': 'biz_default' },
+        headers: { 'Content-Type': 'application/json', 'X-Business-Id': getCurrentBusinessId() ?? '' },
         body: JSON.stringify({
           branchId: 'branch_main',
           provider: 'URBANPIPER',
