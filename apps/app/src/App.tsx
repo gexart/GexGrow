@@ -39,6 +39,8 @@ import { HrPage } from './pages/hr';
 import { MfgPage } from './pages/mfg';
 import { EcommercePage } from './pages/ecommerce';
 import { EmptyState } from '@gexpro/ui';
+import { RequireWorkspace, SessionProvider } from './lib/session';
+import { UpgradePage } from './pages/upgrade';
 
 function ModulePlaceholder({ title, description }: { title: string; description: string }) {
   return (
@@ -57,27 +59,31 @@ export function App() {
   return (
     <ThemeProvider defaultTheme="light">
       <BrowserRouter>
+        <SessionProvider>
         <Routes>
           {/* Unauthenticated / Dedicated Full-screen Routes */}
+          <Route path="/login" element={<LoginPage />} />
           <Route path="/auth/login" element={<LoginPage />} />
           <Route path="/auth/signup" element={<SignupPage />} />
           <Route path="/signup" element={<SignupPage />} />
           <Route path="/onboarding" element={<OnboardingWizardPage />} />
           <Route path="/i/:token" element={<PublicInvoiceViewPage />} />
-          <Route path="/pos/display" element={<CustomerDisplayPage />} />
-          <Route path="/pos" element={<PosRegisterPage />} />
-          <Route path="/pos/*" element={<PosRegisterPage />} />
-          <Route path="/kds" element={<KitchenDisplayPage />} />
-          <Route path="/kds/*" element={<KitchenDisplayPage />} />
+          <Route path="/pos/display" element={<RequireWorkspace><CustomerDisplayPage /></RequireWorkspace>} />
+          <Route path="/pos" element={<RequireWorkspace><PosRegisterPage /></RequireWorkspace>} />
+          <Route path="/pos/*" element={<RequireWorkspace><PosRegisterPage /></RequireWorkspace>} />
+          <Route path="/kds" element={<RequireWorkspace><KitchenDisplayPage /></RequireWorkspace>} />
+          <Route path="/kds/*" element={<RequireWorkspace><KitchenDisplayPage /></RequireWorkspace>} />
 
           {/* Authenticated Routes wrapped in AppShell */}
           <Route
             path="/*"
             element={
+              <RequireWorkspace>
               <AppShell>
                 <Routes>
                   <Route path="/" element={<DashboardPage />} />
-                  <Route path="/dev/ui" element={<DevUiPage />} />
+                  <Route path="/upgrade/:module" element={<UpgradePage />} />
+                  {import.meta.env.DEV && <Route path="/dev/ui" element={<DevUiPage />} />}
                   <Route path="/settings/profile" element={<ProfilePage />} />
                   <Route path="/parties" element={<PartiesPage />} />
                   <Route path="/parties/:id" element={<PartyDetailPage />} />
@@ -189,9 +195,11 @@ export function App() {
                   />
                 </Routes>
               </AppShell>
+              </RequireWorkspace>
             }
           />
         </Routes>
+        </SessionProvider>
       </BrowserRouter>
     </ThemeProvider>
   );

@@ -11,11 +11,15 @@ import {
 import * as React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Logo } from '@gexpro/ui';
+import { setAccessToken } from '../lib/api';
+import { useSession } from '../lib/session';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
 
   // Mode: 'otp-request' | 'otp-verify' | 'password'
+  const { reload } = useSession();
+  const nextPath = new URLSearchParams(window.location.search).get('next')?.startsWith('/') ? new URLSearchParams(window.location.search).get('next')! : '/';
   const [mode, setMode] = React.useState<'otp-request' | 'otp-verify' | 'password'>('otp-request');
   const [channel, setChannel] = React.useState<'SMS' | 'EMAIL'>('SMS');
   const [target, setTarget] = React.useState('');
@@ -102,6 +106,7 @@ export const LoginPage: React.FC = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           target: formattedTarget,
+          channel,
           code,
         }),
       });
@@ -111,11 +116,9 @@ export const LoginPage: React.FC = () => {
         throw new Error(data.error || 'Invalid verification code');
       }
 
-      // Store in memory access token and redirect
-      if (data.accessToken) {
-        (window as any).__gexpro_token = data.accessToken;
-      }
-      navigate('/');
+      setAccessToken(data.accessToken);
+      await reload();
+      navigate(nextPath, { replace: true });
     } catch (err: any) {
       setError(err.message || 'Verification failed. Please check the code.');
     } finally {
@@ -149,10 +152,9 @@ export const LoginPage: React.FC = () => {
         throw new Error(data.error || 'Invalid credentials');
       }
 
-      if (data.accessToken) {
-        (window as any).__gexpro_token = data.accessToken;
-      }
-      navigate('/');
+      setAccessToken(data.accessToken);
+      await reload();
+      navigate(nextPath, { replace: true });
     } catch (err: any) {
       setError(err.message || 'Login failed. Please check your password.');
     } finally {

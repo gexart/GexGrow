@@ -41,6 +41,7 @@ import {
 } from '@gexpro/ui';
 import { useTheme } from '../../context/theme-context';
 import { brandUrl } from '../../lib/brand';
+import { useSession } from '../../lib/session';
 
 export interface TopBarProps {
   onToggleSidebar?: () => void;
@@ -51,6 +52,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleSidebar,
   onOpenCommandPalette,
 }) => {
+  const { user } = useSession();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
@@ -307,20 +309,20 @@ export const TopBar: React.FC<TopBarProps> = ({
               className="flex items-center gap-2 pl-1 pr-1.5 py-1 rounded-xl hover:bg-muted transition-colors group cursor-pointer focus:outline-none"
             >
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#111C2E] text-xs font-semibold text-white tracking-wider ring-2 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700">
-                SK
+                {(user?.name ?? '').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()}
               </div>
               <span className="hidden xl:inline text-xs font-medium text-foreground group-hover:text-foreground/80">
-                Sakchham Kapoor
+                {user?.name ?? ''}
               </span>
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56 p-1.5 shadow-xl">
             <div className="flex items-center gap-2.5 px-2 py-2">
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#111C2E] text-xs font-semibold text-white">
-                SK
+                {(user?.name ?? '').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()}
               </div>
               <div className="flex flex-col">
-                <span className="text-xs font-semibold">Sakchham Kapoor</span>
+                <span className="text-xs font-semibold">{user?.name ?? ''}</span>
                 <span className="text-[11px] text-muted-foreground">Owner</span>
               </div>
             </div>
