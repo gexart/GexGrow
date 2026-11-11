@@ -18,11 +18,11 @@ interface Party {
   openingBalanceType: 'RECEIVE' | 'PAY';
 }
 
-export function PartiesPage() {
+export function PartiesPage({ defaultType = 'ALL' }: { defaultType?: 'ALL' | 'CUSTOMER' | 'VENDOR' } = {}) {
   const navigate = useNavigate();
   const [parties, setParties] = useState<Party[]>([]);
   const [search, setSearch] = useState('');
-  const [activeTab, setActiveTab] = useState<'ALL' | 'CUSTOMER' | 'VENDOR'>('ALL');
+  const [activeTab, setActiveTab] = useState<'ALL' | 'CUSTOMER' | 'VENDOR'>(defaultType);
   const [loading, setLoading] = useState(true);
   const [sheetOpen, setSheetOpen] = useState(false);
 

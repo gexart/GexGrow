@@ -87,6 +87,8 @@ export function App() {
                   <Route path="/settings/profile" element={<ProfilePage />} />
                   <Route path="/parties" element={<PartiesPage />} />
                   <Route path="/parties/:id" element={<PartyDetailPage />} />
+                  <Route path="/customers" element={<PartiesPage defaultType="CUSTOMER" />} />
+                  <Route path="/vendors" element={<PartiesPage defaultType="VENDOR" />} />
                   <Route path="/items" element={<ItemsPage />} />
                   <Route path="/inventory/items" element={<ItemsPage />} />
                   <Route path="/items/import" element={<ItemsImportPage />} />
@@ -115,15 +117,6 @@ export function App() {
                   <Route path="/purchases/*" element={<PurchasesListPage />} />
                   <Route path="/expenses" element={<ExpensesPage />} />
                   <Route path="/expenses/*" element={<ExpensesPage />} />
-                  <Route
-                    path="/items"
-                    element={
-                      <ModulePlaceholder
-                        title="Products & Services Catalog"
-                        description="Goods, services, barcodes, and HSN/SAC master active in Step 6."
-                      />
-                    }
-                  />
                   <Route path="/inventory" element={<InventoryPage />} />
                   <Route path="/inventory/*" element={<InventoryPage />} />
                   <Route path="/mfg" element={<MfgPage />} />
@@ -141,15 +134,6 @@ export function App() {
                   <Route path="/ecommerce/coupons" element={<EcommercePage defaultTab="COUPONS" />} />
                   <Route path="/ecommerce/abandoned-carts" element={<EcommercePage defaultTab="ABANDONED_CARTS" />} />
                   <Route path="/ecommerce/*" element={<EcommercePage />} />
-                  <Route
-                    path="/parties/*"
-                    element={
-                      <ModulePlaceholder
-                        title="Parties & CRM"
-                        description="Customer and vendor master with ledger statements active in Step 6."
-                      />
-                    }
-                  />
                   <Route path="/crm" element={<CrmPage />} />
                   <Route path="/crm/pipeline" element={<CrmPage defaultTab="PIPELINE" />} />
                   <Route path="/crm/leads" element={<CrmPage defaultTab="LEADS" />} />
