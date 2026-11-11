@@ -77,3 +77,14 @@ super-admin API, Astro marketing site, PWA config, offline sync engine.
 Fixed: A1–A7 (auth bypasses, entitlements, unguarded routers, SaaS verify, seed endpoint, login session, JWT fallback);
 all fake/sample data removed from app pages (dashboard, lists, detail pages, reports, GSTR-1, inventory, POS catalogue,
 restaurant menu/tables/KDS, HR, CRM, settings, profile, subscription, notifications). Open: **A8 SQL interpolation**.
+
+### A8 progress (SQL interpolation) — 2026-11-11
+Converted to bound parameters, specs moved to real SQLite (`test-utils/business-db.ts`): **ecommerce, online-ordering,
+item, invoice, hardware-payments, business seed**. All public/unauthenticated entry points are now safe
+(storefront orders, aggregator webhook [now HMAC-signed], table-QR orders, invoice share links; UPI webhook made non-public).
+Real-SQLite tests also exposed and fixed production bugs: invoice payments, walk-in invoices, web-order payment
+confirmation, online-order KOTs, storefront catalogue column, case-sensitive SKU search, client-side pricing.
+
+Remaining (authenticated staff input only, ~450 sites): accounting 74, crm 73, hr 50, restaurant 48, mfg 46, einvoice 41,
+purchase 32, party 28, offline-sync 24, platform 22, admin-growth 18, posting 13, bank 10, settings 6, others 6.
+Each needs its spec moved off the hand-written SQL mock at the same time — expect more hidden schema bugs (as above).
