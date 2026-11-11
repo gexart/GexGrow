@@ -163,8 +163,8 @@ class MockPurchasesSqlite {
 
     // SELECT branches
     if (trimmed.startsWith('SELECT id, state_code FROM branches') || trimmed.startsWith('SELECT state_code FROM branches')) {
-      const match = trimmed.match(/WHERE id = '([^']+)'/);
-      const b = this.branches.find((x) => !match || x.id === match[1]) || this.branches[0];
+      const id = bindings.length > 0 ? bindings[0] : trimmed.match(/WHERE id = '([^']+)'/)?.[1];
+      const b = this.branches.find((x) => !id || x.id === id) || this.branches[0];
       let done = false;
       return {
         next: () => {
@@ -179,8 +179,8 @@ class MockPurchasesSqlite {
 
     // SELECT parties
     if (trimmed.startsWith('SELECT id, name, state_code, gstin FROM parties WHERE id =')) {
-      const match = trimmed.match(/WHERE id = '([^']+)'/);
-      const p = this.parties.find((x) => match && x.id === match[1]);
+      const id = bindings.length > 0 ? bindings[0] : trimmed.match(/WHERE id = '([^']+)'/)?.[1];
+      const p = this.parties.find((x) => id && x.id === id);
       let done = false;
       return {
         next: () => {
@@ -195,8 +195,8 @@ class MockPurchasesSqlite {
 
     // SELECT items
     if (trimmed.startsWith('SELECT purchase_price_paise, average_cost_paise FROM items WHERE id =')) {
-      const match = trimmed.match(/WHERE id = '([^']+)'/);
-      const item = this.items.find((x) => match && x.id === match[1]);
+      const id = bindings.length > 0 ? bindings[0] : trimmed.match(/WHERE id = '([^']+)'/)?.[1];
+      const item = this.items.find((x) => id && x.id === id);
       let done = false;
       return {
         next: () => {
@@ -211,14 +211,23 @@ class MockPurchasesSqlite {
 
     // SELECT stock_balances
     if (trimmed.startsWith('SELECT current_qty_thousandths FROM stock_balances WHERE branch_id =')) {
-      const bMatch = trimmed.match(/branch_id = '([^']+)'/);
-      const wMatch = trimmed.match(/warehouse_id = '([^']+)'/);
-      const iMatch = trimmed.match(/item_id = '([^']+)'/);
+      let bId: string | undefined;
+      let wId: string | undefined;
+      let iId: string | undefined;
+      if (bindings.length >= 3) {
+        bId = bindings[0];
+        wId = bindings[1];
+        iId = bindings[2];
+      } else {
+        bId = trimmed.match(/branch_id = '([^']+)'/)?.[1];
+        wId = trimmed.match(/warehouse_id = '([^']+)'/)?.[1];
+        iId = trimmed.match(/item_id = '([^']+)'/)?.[1];
+      }
       const sb = this.stockBalances.find(
         (x) =>
-          (!bMatch || x.branch_id === bMatch[1]) &&
-          (!wMatch || x.warehouse_id === wMatch[1]) &&
-          (!iMatch || x.item_id === iMatch[1]),
+          (!bId || x.branch_id === bId) &&
+          (!wId || x.warehouse_id === wId) &&
+          (!iId || x.item_id === iId),
       );
       let done = false;
       return {
@@ -282,12 +291,19 @@ class MockPurchasesSqlite {
 
     // SELECT document_series
     if (trimmed.includes('FROM document_series')) {
-      const docTypeMatch = trimmed.match(/doc_type = '([^']+)'/);
-      const branchMatch = trimmed.match(/branch_id = '([^']+)'/);
+      let docType: string | undefined;
+      let branchId: string | undefined;
+      if (bindings.length >= 1) {
+        docType = bindings[0];
+        branchId = bindings[1];
+      } else {
+        docType = trimmed.match(/doc_type = '([^']+)'/)?.[1];
+        branchId = trimmed.match(/branch_id = '([^']+)'/)?.[1];
+      }
       const s = this.documentSeries.find(
         (x) =>
-          (!docTypeMatch || x.doc_type === docTypeMatch[1]) &&
-          (!branchMatch || x.branch_id === branchMatch[1]),
+          (!docType || x.doc_type === docType) &&
+          (!branchId || x.branch_id === branchId),
       );
       let done = false;
       return {
@@ -311,119 +327,214 @@ class MockPurchasesSqlite {
 
     // INSERT INTO purchase_bills
     if (trimmed.startsWith('INSERT INTO purchase_bills')) {
-      const valStr = trimmed.substring(trimmed.indexOf('VALUES (') + 8, trimmed.lastIndexOf(')'));
-      const parts = splitSqlValues(valStr);
-      this.purchaseBills.push({
-        id: parts[0]?.replace(/'/g, ''),
-        bill_no: parts[1]?.replace(/'/g, ''),
-        vendor_bill_no: parts[2]?.replace(/'/g, ''),
-        vendor_invoice_date: parts[3]?.replace(/'/g, ''),
-        branch_id: parts[4]?.replace(/'/g, ''),
-        warehouse_id: parts[5]?.replace(/'/g, ''),
-        party_id: parts[6]?.replace(/'/g, ''),
-        date: parts[7]?.replace(/'/g, ''),
-        due_date: parts[8]?.replace(/'/g, ''),
-        subtotal_paise: Number(parts[9] || 0),
-        cgst_paise: Number(parts[10] || 0),
-        sgst_paise: Number(parts[11] || 0),
-        igst_paise: Number(parts[12] || 0),
-        tax_total_paise: Number(parts[13] || 0),
-        total_paise: Number(parts[14] || 0),
-        paid_amount_paise: Number(parts[15] || 0),
-        rcm_applicable: Number(parts[16] || 0),
-        itc_eligibility: parts[17]?.replace(/'/g, ''),
-        status: parts[18]?.replace(/'/g, ''),
-        notes: parts[19]?.replace(/'/g, ''),
-        receipt_file_key: parts[20]?.replace(/'/g, ''),
-        created_at: parts[21]?.replace(/'/g, ''),
-        updated_at: parts[22]?.replace(/'/g, ''),
-      });
+      if (bindings.length >= 23) {
+        this.purchaseBills.push({
+          id: bindings[0],
+          bill_no: bindings[1],
+          vendor_bill_no: bindings[2],
+          vendor_invoice_date: bindings[3],
+          branch_id: bindings[4],
+          warehouse_id: bindings[5],
+          party_id: bindings[6],
+          date: bindings[7],
+          due_date: bindings[8],
+          subtotal_paise: Number(bindings[9] || 0),
+          cgst_paise: Number(bindings[10] || 0),
+          sgst_paise: Number(bindings[11] || 0),
+          igst_paise: Number(bindings[12] || 0),
+          tax_total_paise: Number(bindings[13] || 0),
+          total_paise: Number(bindings[14] || 0),
+          paid_amount_paise: Number(bindings[15] || 0),
+          rcm_applicable: Number(bindings[16] || 0),
+          itc_eligibility: bindings[17],
+          status: bindings[18],
+          notes: bindings[19],
+          receipt_file_key: bindings[20],
+          created_at: bindings[21],
+          updated_at: bindings[22],
+        });
+      } else {
+        const valStr = trimmed.substring(trimmed.indexOf('VALUES (') + 8, trimmed.lastIndexOf(')'));
+        const parts = splitSqlValues(valStr);
+        this.purchaseBills.push({
+          id: parts[0]?.replace(/'/g, ''),
+          bill_no: parts[1]?.replace(/'/g, ''),
+          vendor_bill_no: parts[2]?.replace(/'/g, ''),
+          vendor_invoice_date: parts[3]?.replace(/'/g, ''),
+          branch_id: parts[4]?.replace(/'/g, ''),
+          warehouse_id: parts[5]?.replace(/'/g, ''),
+          party_id: parts[6]?.replace(/'/g, ''),
+          date: parts[7]?.replace(/'/g, ''),
+          due_date: parts[8]?.replace(/'/g, ''),
+          subtotal_paise: Number(parts[9] || 0),
+          cgst_paise: Number(parts[10] || 0),
+          sgst_paise: Number(parts[11] || 0),
+          igst_paise: Number(parts[12] || 0),
+          tax_total_paise: Number(parts[13] || 0),
+          total_paise: Number(parts[14] || 0),
+          paid_amount_paise: Number(parts[15] || 0),
+          rcm_applicable: Number(parts[16] || 0),
+          itc_eligibility: parts[17]?.replace(/'/g, ''),
+          status: parts[18]?.replace(/'/g, ''),
+          notes: parts[19]?.replace(/'/g, ''),
+          receipt_file_key: parts[20]?.replace(/'/g, ''),
+          created_at: parts[21]?.replace(/'/g, ''),
+          updated_at: parts[22]?.replace(/'/g, ''),
+        });
+      }
       return { next: () => ({ done: true }) };
     }
 
     // INSERT INTO purchase_bill_lines
     if (trimmed.startsWith('INSERT INTO purchase_bill_lines')) {
-      const valStr = trimmed.substring(trimmed.indexOf('VALUES (') + 8, trimmed.lastIndexOf(')'));
-      const parts = splitSqlValues(valStr);
-      this.purchaseBillLines.push({
-        id: parts[0]?.replace(/'/g, ''),
-        bill_id: parts[1]?.replace(/'/g, ''),
-        item_id: parts[2]?.replace(/'/g, ''),
-        quantity_thousandths: Number(parts[3] || 0),
-        unit_price_paise: Number(parts[4] || 0),
-        tax_rate_basis_points: Number(parts[5] || 0),
-        taxable_amount_paise: Number(parts[6] || 0),
-        tax_amount_paise: Number(parts[7] || 0),
-        discount_paise: Number(parts[8] || 0),
-        line_total_paise: Number(parts[9] || 0),
-      });
+      if (bindings.length >= 10) {
+        this.purchaseBillLines.push({
+          id: bindings[0],
+          bill_id: bindings[1],
+          item_id: bindings[2],
+          quantity_thousandths: Number(bindings[3] || 0),
+          unit_price_paise: Number(bindings[4] || 0),
+          tax_rate_basis_points: Number(bindings[5] || 0),
+          taxable_amount_paise: Number(bindings[6] || 0),
+          tax_amount_paise: Number(bindings[7] || 0),
+          discount_paise: Number(bindings[8] || 0),
+          line_total_paise: Number(bindings[9] || 0),
+        });
+      } else {
+        const valStr = trimmed.substring(trimmed.indexOf('VALUES (') + 8, trimmed.lastIndexOf(')'));
+        const parts = splitSqlValues(valStr);
+        this.purchaseBillLines.push({
+          id: parts[0]?.replace(/'/g, ''),
+          bill_id: parts[1]?.replace(/'/g, ''),
+          item_id: parts[2]?.replace(/'/g, ''),
+          quantity_thousandths: Number(parts[3] || 0),
+          unit_price_paise: Number(parts[4] || 0),
+          tax_rate_basis_points: Number(parts[5] || 0),
+          taxable_amount_paise: Number(parts[6] || 0),
+          tax_amount_paise: Number(parts[7] || 0),
+          discount_paise: Number(parts[8] || 0),
+          line_total_paise: Number(parts[9] || 0),
+        });
+      }
       return { next: () => ({ done: true }) };
     }
 
     // INSERT INTO stock_ledgers
     if (trimmed.startsWith('INSERT INTO stock_ledgers')) {
-      const valStr = trimmed.substring(trimmed.indexOf('VALUES (') + 8, trimmed.lastIndexOf(')'));
-      const parts = splitSqlValues(valStr);
-      this.stockLedgers.push({
-        id: parts[0]?.replace(/'/g, ''),
-        date: parts[1]?.replace(/'/g, ''),
-        branch_id: parts[2]?.replace(/'/g, ''),
-        warehouse_id: parts[3]?.replace(/'/g, ''),
-        item_id: parts[4]?.replace(/'/g, ''),
-        doc_type: parts[5]?.replace(/'/g, ''),
-        doc_id: parts[6]?.replace(/'/g, ''),
-        doc_no: parts[7]?.replace(/'/g, ''),
-        qty_in_thousandths: Number(parts[8] || 0),
-        qty_out_thousandths: Number(parts[9] || 0),
-        rate_paise: Number(parts[10] || 0),
-        balance_qty_thousandths: Number(parts[11] || 0),
-        created_at: parts[12]?.replace(/'/g, ''),
-      });
+      if (bindings.length >= 11) {
+        this.stockLedgers.push({
+          id: bindings[0],
+          date: bindings[1],
+          branch_id: bindings[2],
+          warehouse_id: bindings[3],
+          item_id: bindings[4],
+          doc_type: trimmed.includes("'DEBIT_NOTE'") ? 'DEBIT_NOTE' : 'BILL',
+          doc_id: bindings[5],
+          doc_no: bindings[6],
+          qty_in_thousandths: Number(bindings[7] || 0),
+          qty_out_thousandths: trimmed.includes("'DEBIT_NOTE'") ? Number(bindings[7] || 0) : 0,
+          rate_paise: Number(bindings[8] || 0),
+          balance_qty_thousandths: Number(bindings[9] || 0),
+          created_at: bindings[10],
+        });
+      } else {
+        const valStr = trimmed.substring(trimmed.indexOf('VALUES (') + 8, trimmed.lastIndexOf(')'));
+        const parts = splitSqlValues(valStr);
+        this.stockLedgers.push({
+          id: parts[0]?.replace(/'/g, ''),
+          date: parts[1]?.replace(/'/g, ''),
+          branch_id: parts[2]?.replace(/'/g, ''),
+          warehouse_id: parts[3]?.replace(/'/g, ''),
+          item_id: parts[4]?.replace(/'/g, ''),
+          doc_type: parts[5]?.replace(/'/g, ''),
+          doc_id: parts[6]?.replace(/'/g, ''),
+          doc_no: parts[7]?.replace(/'/g, ''),
+          qty_in_thousandths: Number(parts[8] || 0),
+          qty_out_thousandths: Number(parts[9] || 0),
+          rate_paise: Number(parts[10] || 0),
+          balance_qty_thousandths: Number(parts[11] || 0),
+          created_at: parts[12]?.replace(/'/g, ''),
+        });
+      }
       return { next: () => ({ done: true }) };
     }
 
     // INSERT / UPDATE stock_balances
     if (trimmed.startsWith('INSERT INTO stock_balances')) {
-      const valStr = trimmed.substring(trimmed.indexOf('VALUES (') + 8, trimmed.lastIndexOf(')'));
-      const parts = splitSqlValues(valStr);
-      this.stockBalances.push({
-        id: parts[0]?.replace(/'/g, ''),
-        branch_id: parts[1]?.replace(/'/g, ''),
-        warehouse_id: parts[2]?.replace(/'/g, ''),
-        item_id: parts[3]?.replace(/'/g, ''),
-        current_qty_thousandths: Number(parts[4] || 0),
-        reserved_qty_thousandths: 0,
-        updated_at: parts[5]?.replace(/'/g, ''),
-      });
+      if (bindings.length >= 6) {
+        this.stockBalances.push({
+          id: bindings[0],
+          branch_id: bindings[1],
+          warehouse_id: bindings[2],
+          item_id: bindings[3],
+          current_qty_thousandths: Number(bindings[4] || 0),
+          reserved_qty_thousandths: 0,
+          updated_at: bindings[5],
+        });
+      } else {
+        const valStr = trimmed.substring(trimmed.indexOf('VALUES (') + 8, trimmed.lastIndexOf(')'));
+        const parts = splitSqlValues(valStr);
+        this.stockBalances.push({
+          id: parts[0]?.replace(/'/g, ''),
+          branch_id: parts[1]?.replace(/'/g, ''),
+          warehouse_id: parts[2]?.replace(/'/g, ''),
+          item_id: parts[3]?.replace(/'/g, ''),
+          current_qty_thousandths: Number(parts[4] || 0),
+          reserved_qty_thousandths: 0,
+          updated_at: parts[5]?.replace(/'/g, ''),
+        });
+      }
       return { next: () => ({ done: true }) };
     }
 
     if (trimmed.startsWith('UPDATE stock_balances SET current_qty_thousandths =')) {
-      const qMatch = trimmed.match(/current_qty_thousandths = (\d+)/);
-      const bMatch = trimmed.match(/branch_id = '([^']+)'/);
-      const wMatch = trimmed.match(/warehouse_id = '([^']+)'/);
-      const iMatch = trimmed.match(/item_id = '([^']+)'/);
-      const sb = this.stockBalances.find(
-        (x) =>
-          (!bMatch || x.branch_id === bMatch[1]) &&
-          (!wMatch || x.warehouse_id === wMatch[1]) &&
-          (!iMatch || x.item_id === iMatch[1]),
-      );
-      if (sb && qMatch) {
-        sb.current_qty_thousandths = Number(qMatch[1]);
+      if (bindings.length >= 4) {
+        const qty = Number(bindings[0]);
+        const bId = bindings[1];
+        const wId = bindings[2];
+        const iId = bindings[3];
+        const sb = this.stockBalances.find(
+          (x) => x.branch_id === bId && x.warehouse_id === wId && x.item_id === iId,
+        );
+        if (sb) sb.current_qty_thousandths = qty;
+      } else {
+        const qMatch = trimmed.match(/current_qty_thousandths = (\d+)/);
+        const bMatch = trimmed.match(/branch_id = '([^']+)'/);
+        const wMatch = trimmed.match(/warehouse_id = '([^']+)'/);
+        const iMatch = trimmed.match(/item_id = '([^']+)'/);
+        const sb = this.stockBalances.find(
+          (x) =>
+            (!bMatch || x.branch_id === bMatch[1]) &&
+            (!wMatch || x.warehouse_id === wMatch[1]) &&
+            (!iMatch || x.item_id === iMatch[1]),
+        );
+        if (sb && qMatch) {
+          sb.current_qty_thousandths = Number(qMatch[1]);
+        }
       }
       return { next: () => ({ done: true }) };
     }
 
     // UPDATE items (weighted average cost)
     if (trimmed.startsWith('UPDATE items SET purchase_price_paise =')) {
-      const pMatch = trimmed.match(/purchase_price_paise = (\d+)/);
-      const aMatch = trimmed.match(/average_cost_paise = (\d+)/);
-      const iMatch = trimmed.match(/WHERE id = '([^']+)'/);
-      const item = this.items.find((x) => iMatch && x.id === iMatch[1]);
-      if (item) {
-        if (pMatch) item.purchase_price_paise = Number(pMatch[1]);
-        if (aMatch) item.average_cost_paise = Number(aMatch[1]);
+      if (bindings.length >= 3) {
+        const pPrice = Number(bindings[0]);
+        const aCost = Number(bindings[1]);
+        const id = bindings[2];
+        const item = this.items.find((x) => x.id === id);
+        if (item) {
+          item.purchase_price_paise = pPrice;
+          item.average_cost_paise = aCost;
+        }
+      } else {
+        const pMatch = trimmed.match(/purchase_price_paise = (\d+)/);
+        const aMatch = trimmed.match(/average_cost_paise = (\d+)/);
+        const iMatch = trimmed.match(/WHERE id = '([^']+)'/);
+        const item = this.items.find((x) => iMatch && x.id === iMatch[1]);
+        if (item) {
+          if (pMatch) item.purchase_price_paise = Number(pMatch[1]);
+          if (aMatch) item.average_cost_paise = Number(aMatch[1]);
+        }
       }
       return { next: () => ({ done: true }) };
     }
@@ -527,8 +638,8 @@ class MockPurchasesSqlite {
 
     // SELECT FROM purchase_bills (for getPurchaseBill)
     if (trimmed.includes('FROM purchase_bills pb') && trimmed.includes('WHERE pb.id =')) {
-      const match = trimmed.match(/WHERE pb\.id = '([^']+)'/);
-      const bill = this.purchaseBills.find((b) => match && b.id === match[1]);
+      const id = bindings.length > 0 ? bindings[0] : trimmed.match(/WHERE pb\.id = '([^']+)'/)?.[1];
+      const bill = this.purchaseBills.find((b) => id && b.id === id);
       let done = false;
       return {
         next: () => {
@@ -556,8 +667,8 @@ class MockPurchasesSqlite {
 
     // SELECT FROM purchase_bills by id (simple query)
     if (trimmed.startsWith('SELECT * FROM purchase_bills WHERE id =')) {
-      const match = trimmed.match(/WHERE id = '([^']+)'/);
-      const bill = this.purchaseBills.find((b) => match && b.id === match[1]);
+      const id = bindings.length > 0 ? bindings[0] : trimmed.match(/WHERE id = '([^']+)'/)?.[1];
+      const bill = this.purchaseBills.find((b) => id && b.id === id);
       let done = false;
       return {
         next: () => {
@@ -572,22 +683,33 @@ class MockPurchasesSqlite {
 
     // UPDATE purchase_bills
     if (trimmed.startsWith('UPDATE purchase_bills SET paid_amount_paise =')) {
-      const pMatch = trimmed.match(/paid_amount_paise = (\d+)/);
-      const sMatch = trimmed.match(/status = '([^']+)'/);
-      const idMatch = trimmed.match(/WHERE id = '([^']+)'/);
-      const bill = this.purchaseBills.find((b) => idMatch && b.id === idMatch[1]);
-      if (bill) {
-        if (pMatch) bill.paid_amount_paise = Number(pMatch[1]);
-        if (sMatch) bill.status = sMatch[1];
+      if (bindings.length >= 4) {
+        const pPaid = Number(bindings[0]);
+        const status = bindings[1];
+        const id = bindings[3];
+        const bill = this.purchaseBills.find((b) => b.id === id);
+        if (bill) {
+          bill.paid_amount_paise = pPaid;
+          bill.status = status;
+        }
+      } else {
+        const pMatch = trimmed.match(/paid_amount_paise = (\d+)/);
+        const sMatch = trimmed.match(/status = '([^']+)'/);
+        const idMatch = trimmed.match(/WHERE id = '([^']+)'/);
+        const bill = this.purchaseBills.find((b) => idMatch && b.id === idMatch[1]);
+        if (bill) {
+          if (pMatch) bill.paid_amount_paise = Number(pMatch[1]);
+          if (sMatch) bill.status = sMatch[1];
+        }
       }
       return { next: () => ({ done: true }) };
     }
 
     // SELECT purchase_bill_lines
     if (trimmed.includes('FROM purchase_bill_lines pbl') && trimmed.includes('WHERE pbl.bill_id =')) {
-      const match = trimmed.match(/WHERE pbl\.bill_id = '([^']+)'/);
+      const id = bindings.length > 0 ? bindings[0] : trimmed.match(/WHERE pbl\.bill_id = '([^']+)'/)?.[1];
       const lines = this.purchaseBillLines
-        .filter((l) => match && l.bill_id === match[1])
+        .filter((l) => id && l.bill_id === id)
         .map((l) => {
           const item = this.items.find((i) => i.id === l.item_id);
           return {

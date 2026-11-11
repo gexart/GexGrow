@@ -72,8 +72,8 @@ export class PurchaseService {
     this.postingService = postingService || new PostingService(sql);
   }
 
-  private query<T>(statement: string): T[] {
-    const cursor = this.sql.exec(statement);
+  private query<T>(statement: string, ...bindings: any[]): T[] {
+    const cursor = this.sql.exec(statement, ...bindings);
     const rows: T[] = [];
     let row = cursor.next();
     while (!row.done) {
@@ -83,24 +83,25 @@ export class PurchaseService {
     return rows;
   }
 
-  private queryOne<T>(statement: string): T | null {
-    const cursor = this.sql.exec(statement);
+  private queryOne<T>(statement: string, ...bindings: any[]): T | null {
+    const cursor = this.sql.exec(statement, ...bindings);
     const row = cursor.next();
     return !row.done && row.value ? (row.value as T) : null;
   }
 
-  private run(statement: string): void {
-    this.sql.exec(statement);
+  private run(statement: string, ...bindings: any[]): void {
+    this.sql.exec(statement, ...bindings);
   }
 
   private nextDocNumber(branchId: string, docType: string): string {
-    let query = `SELECT * FROM document_series WHERE doc_type = '${docType}'`;
-    if (branchId) {
-      query += ` AND branch_id = '${branchId}'`;
-    }
-    query += ' ORDER BY is_default DESC LIMIT 1';
+    const query = `SELECT * FROM document_series WHERE doc_type = ?${
+      branchId ? ' AND branch_id = ?' : ''
+    } ORDER BY is_default DESC LIMIT 1`;
 
-    const row = this.queryOne<any>(query);
+    const row = branchId
+      ? this.queryOne<any>(query, docType, branchId)
+      : this.queryOne<any>(query, docType);
+
     if (!row) {
       const prefix =
         docType === 'BILL'
@@ -115,7 +116,7 @@ export class PurchaseService {
 
     const padded = String(row.next_number || 1).padStart(Number(row.padding || 4), '0');
     const docNo = `${row.prefix}${padded}`;
-    this.run(`UPDATE document_series SET next_number = next_number + 1 WHERE id = '${row.id}'`);
+    this.run(`UPDATE document_series SET next_number = next_number + 1 WHERE id = ?`, row.id);
     return docNo;
   }
 
@@ -137,14 +138,16 @@ export class PurchaseService {
 
     // 1. Fetch Party to determine GST and Place of Supply
     const party = this.queryOne<{ id: string; name: string; state_code: string; gstin?: string }>(
-      `SELECT id, name, state_code, gstin FROM parties WHERE id = '${input.partyId}'`,
+      `SELECT id, name, state_code, gstin FROM parties WHERE id = ?`,
+      input.partyId,
     );
     if (!party) {
       throw new Error(`Party ${input.partyId} not found`);
     }
 
     const branch = this.queryOne<{ id: string; state_code: string }>(
-      `SELECT id, state_code FROM branches WHERE id = '${input.branchId}'`,
+      `SELECT id, state_code FROM branches WHERE id = ?`,
+      input.branchId,
     );
     const branchState = branch?.state_code || '19';
     const isInterState = party.state_code ? party.state_code !== branchState : false;
@@ -184,7 +187,30 @@ export class PurchaseService {
         date, due_date, subtotal_paise, cgst_paise, sgst_paise, igst_paise, tax_total_paise,
         total_paise, paid_amount_paise, rcm_applicable, itc_eligibility, status, notes,
         receipt_file_key, created_at, updated_at
-      ) VALUES ('${billId}', '${billNo}', '${input.vendorBillNo || ''}', '${input.vendorInvoiceDate || ''}', '${input.branchId}', '${input.warehouseId}', '${input.partyId}', '${billDate}', '${dueDate}', ${subtotalPaise}, ${cgstPaise}, ${sgstPaise}, ${igstPaise}, ${taxTotalPaise}, ${totalPaise}, ${paidAmountPaise}, ${input.rcmApplicable ? 1 : 0}, '${itcEligibility}', '${status}', '${input.notes || ''}', '${input.receiptFileKey || ''}', '${now}', '${now}')`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      billId,
+      billNo,
+      input.vendorBillNo || null,
+      input.vendorInvoiceDate || null,
+      input.branchId,
+      input.warehouseId,
+      input.partyId,
+      billDate,
+      dueDate,
+      subtotalPaise,
+      cgstPaise,
+      sgstPaise,
+      igstPaise,
+      taxTotalPaise,
+      totalPaise,
+      paidAmountPaise,
+      input.rcmApplicable ? 1 : 0,
+      itcEligibility,
+      status,
+      input.notes || null,
+      input.receiptFileKey || null,
+      now,
+      now,
     );
 
     // 5. Insert lines and update inventory + weighted-average cost
@@ -200,12 +226,25 @@ export class PurchaseService {
           id, bill_id, item_id, quantity_thousandths, unit_price_paise,
           tax_rate_basis_points, taxable_amount_paise, tax_amount_paise,
           discount_paise, line_total_paise
-        ) VALUES ('${lineId}', '${billId}', '${line.itemId}', ${line.quantityThousandths}, ${line.unitPricePaise}, ${line.taxRateBasisPoints}, ${lineTaxablePaise}, ${lineTaxPaise}, ${line.discountPaise || 0}, ${lineTotalPaise})`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        lineId,
+        billId,
+        line.itemId,
+        line.quantityThousandths,
+        line.unitPricePaise,
+        line.taxRateBasisPoints,
+        lineTaxablePaise,
+        lineTaxPaise,
+        line.discountPaise || 0,
+        lineTotalPaise,
       );
 
       // Inventory Inward: Append stock_ledgers
       const stockBalance = this.queryOne<{ current_qty_thousandths: number }>(
-        `SELECT current_qty_thousandths FROM stock_balances WHERE branch_id = '${input.branchId}' AND warehouse_id = '${input.warehouseId}' AND item_id = '${line.itemId}'`,
+        `SELECT current_qty_thousandths FROM stock_balances WHERE branch_id = ? AND warehouse_id = ? AND item_id = ?`,
+        input.branchId,
+        input.warehouseId,
+        line.itemId,
       );
 
       const currentQty = stockBalance ? stockBalance.current_qty_thousandths : 0;
@@ -215,19 +254,41 @@ export class PurchaseService {
         `INSERT INTO stock_ledgers (
           id, date, branch_id, warehouse_id, item_id, doc_type, doc_id, doc_no,
           qty_in_thousandths, qty_out_thousandths, rate_paise, balance_qty_thousandths, created_at
-        ) VALUES ('${newId()}', '${billDate}', '${input.branchId}', '${input.warehouseId}', '${line.itemId}', 'BILL', '${billId}', '${billNo}', ${line.quantityThousandths}, 0, ${line.unitPricePaise}, ${newQty}, '${now}')`,
+        ) VALUES (?, ?, ?, ?, ?, 'BILL', ?, ?, ?, 0, ?, ?, ?)`,
+        newId(),
+        billDate,
+        input.branchId,
+        input.warehouseId,
+        line.itemId,
+        billId,
+        billNo,
+        line.quantityThousandths,
+        line.unitPricePaise,
+        newQty,
+        now,
       );
 
       // Upsert stock_balances cache
       if (stockBalance) {
         this.run(
-          `UPDATE stock_balances SET current_qty_thousandths = ${newQty}, updated_at = '${now}' WHERE branch_id = '${input.branchId}' AND warehouse_id = '${input.warehouseId}' AND item_id = '${line.itemId}'`,
+          `UPDATE stock_balances SET current_qty_thousandths = ?, updated_at = ? WHERE branch_id = ? AND warehouse_id = ? AND item_id = ?`,
+          newQty,
+          now,
+          input.branchId,
+          input.warehouseId,
+          line.itemId,
         );
       } else {
         this.run(
           `INSERT INTO stock_balances (
             id, branch_id, warehouse_id, item_id, current_qty_thousandths, reserved_qty_thousandths, updated_at
-          ) VALUES ('${newId()}', '${input.branchId}', '${input.warehouseId}', '${line.itemId}', ${newQty}, '${now}')`,
+          ) VALUES (?, ?, ?, ?, ?, 0, ?)`,
+          newId(),
+          input.branchId,
+          input.warehouseId,
+          line.itemId,
+          newQty,
+          now,
         );
       }
 
@@ -236,7 +297,8 @@ export class PurchaseService {
         purchase_price_paise: number;
         average_cost_paise: number;
       }>(
-        `SELECT purchase_price_paise, average_cost_paise FROM items WHERE id = '${line.itemId}'`,
+        `SELECT purchase_price_paise, average_cost_paise FROM items WHERE id = ?`,
+        line.itemId,
       );
 
       if (itemRecord) {
@@ -251,7 +313,10 @@ export class PurchaseService {
         }
 
         this.run(
-          `UPDATE items SET purchase_price_paise = ${line.unitPricePaise}, average_cost_paise = ${newAvg} WHERE id = '${line.itemId}'`,
+          `UPDATE items SET purchase_price_paise = ?, average_cost_paise = ? WHERE id = ?`,
+          line.unitPricePaise,
+          newAvg,
+          line.itemId,
         );
       }
     });
@@ -288,7 +353,17 @@ export class PurchaseService {
         `INSERT INTO payments (
           id, payment_no, branch_id, party_id, type, mode, amount_paise, date,
           account_id, notes, created_by_id, created_at
-        ) VALUES ('${paymentId}', '${paymentNo}', '${input.branchId}', '${input.partyId}', 'OUT', '${input.paymentMode || 'CASH'}', ${paidAmountPaise}, '${billDate}', '${accountId}', 'Payment for bill ${billNo}', 'system', '${now}')`,
+        ) VALUES (?, ?, ?, ?, 'OUT', ?, ?, ?, ?, ?, 'system', ?)`,
+        paymentId,
+        paymentNo,
+        input.branchId,
+        input.partyId,
+        input.paymentMode || 'CASH',
+        paidAmountPaise,
+        billDate,
+        accountId,
+        `Payment for bill ${billNo}`,
+        now,
       );
 
       this.postingService.postPaymentOut({
@@ -317,7 +392,8 @@ export class PurchaseService {
        FROM purchase_bills pb
        JOIN parties p ON p.id = pb.party_id
        JOIN warehouses w ON w.id = pb.warehouse_id
-       WHERE pb.id = '${id}'`,
+       WHERE pb.id = ?`,
+      id,
     );
 
     if (!bill) return null;
@@ -327,7 +403,8 @@ export class PurchaseService {
        FROM purchase_bill_lines pbl
        JOIN items i ON i.id = pbl.item_id
        LEFT JOIN units u ON u.id = i.unit_id
-       WHERE pbl.bill_id = '${id}'`,
+       WHERE pbl.bill_id = ?`,
+      id,
     );
 
     return {
@@ -347,30 +424,38 @@ export class PurchaseService {
       JOIN warehouses w ON w.id = pb.warehouse_id
       WHERE 1=1
     `;
+    const bindings: any[] = [];
 
     if (params.branchId) {
-      query += ` AND pb.branch_id = '${params.branchId}'`;
+      query += ` AND pb.branch_id = ?`;
+      bindings.push(params.branchId);
     }
     if (params.partyId) {
-      query += ` AND pb.party_id = '${params.partyId}'`;
+      query += ` AND pb.party_id = ?`;
+      bindings.push(params.partyId);
     }
     if (params.status && params.status !== 'ALL') {
-      query += ` AND pb.status = '${params.status}'`;
+      query += ` AND pb.status = ?`;
+      bindings.push(params.status);
     }
     if (params.search) {
-      query += ` AND (pb.bill_no LIKE '%${params.search}%' OR pb.vendor_bill_no LIKE '%${params.search}%' OR p.name LIKE '%${params.search}%')`;
+      query += ` AND (pb.bill_no LIKE ? OR pb.vendor_bill_no LIKE ? OR p.name LIKE ?)`;
+      const s = `%${params.search}%`;
+      bindings.push(s, s, s);
     }
 
-    query += ` ORDER BY pb.created_at DESC LIMIT ${params.limit || 50}`;
+    const limit = params.limit || 50;
+    query += ` ORDER BY pb.created_at DESC LIMIT ?`;
+    bindings.push(limit);
 
-    return this.query<any>(query);
+    return this.query<any>(query, ...bindings);
   }
 
   /**
    * 4. Record Payment Out against a Purchase Bill
    */
   recordPaymentOut(billId: string, input: RecordPurchasePaymentInput) {
-    const bill = this.queryOne<any>(`SELECT * FROM purchase_bills WHERE id = '${billId}'`);
+    const bill = this.queryOne<any>(`SELECT * FROM purchase_bills WHERE id = ?`, billId);
     if (!bill) throw new Error(`Purchase bill ${billId} not found`);
 
     const balancePaise = bill.total_paise - bill.paid_amount_paise;
@@ -386,7 +471,11 @@ export class PurchaseService {
 
     // 1. Update purchase_bills
     this.run(
-      `UPDATE purchase_bills SET paid_amount_paise = ${newPaidPaise}, status = '${newStatus}' WHERE id = '${billId}'`,
+      `UPDATE purchase_bills SET paid_amount_paise = ?, status = ?, updated_at = ? WHERE id = ?`,
+      newPaidPaise,
+      newStatus,
+      now,
+      billId,
     );
 
     // 2. Insert Payment Record
@@ -398,7 +487,16 @@ export class PurchaseService {
       `INSERT INTO payments (
         id, payment_no, branch_id, party_id, type, mode, amount_paise, date,
         account_id, notes
-      ) VALUES ('${paymentId}', '${paymentNo}', '${bill.branch_id}', '${bill.party_id}', 'OUT', '${input.paymentMode}', ${payAmountPaise}, '${payDate}', '${accountId}', '${input.notes || `Payment for bill ${bill.bill_no}`}')`,
+      ) VALUES (?, ?, ?, ?, 'OUT', ?, ?, ?, ?, ?)`,
+      paymentId,
+      paymentNo,
+      bill.branch_id,
+      bill.party_id,
+      input.paymentMode,
+      payAmountPaise,
+      payDate,
+      accountId,
+      input.notes || `Payment for bill ${bill.bill_no}`,
     );
 
     // 3. Post Double-Entry Journal: Dr. Sundry Creditors, Cr. Payment Account
@@ -426,12 +524,14 @@ export class PurchaseService {
       `SELECT pb.*, p.state_code AS party_state_code
        FROM purchase_bills pb
        JOIN parties p ON p.id = pb.party_id
-       WHERE pb.id = '${input.billId}'`,
+       WHERE pb.id = ?`,
+      input.billId,
     );
     if (!bill) throw new Error(`Purchase bill ${input.billId} not found`);
 
     const branch = this.queryOne<{ state_code: string }>(
-      `SELECT state_code FROM branches WHERE id = '${bill.branch_id}'`,
+      `SELECT state_code FROM branches WHERE id = ?`,
+      bill.branch_id,
     );
     const branchState = branch?.state_code || '19';
     const isInterState = bill.party_state_code ? bill.party_state_code !== branchState : false;
@@ -466,13 +566,30 @@ export class PurchaseService {
       `INSERT INTO debit_notes (
         id, note_no, bill_id, branch_id, warehouse_id, party_id, date,
         taxable_amount_paise, cgst_paise, sgst_paise, igst_paise, total_paise, reason, created_at
-      ) VALUES ('${noteId}', '${noteNo}', '${input.billId}', '${bill.branch_id}', '${bill.warehouse_id}', '${bill.party_id}', '${noteDate}', ${taxableSubtotalPaise}, ${cgstPaise}, ${sgstPaise}, ${igstPaise}, ${grandTotalPaise}, '${input.reason}', '${now}')`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      noteId,
+      noteNo,
+      input.billId,
+      bill.branch_id,
+      bill.warehouse_id,
+      bill.party_id,
+      noteDate,
+      taxableSubtotalPaise,
+      cgstPaise,
+      sgstPaise,
+      igstPaise,
+      grandTotalPaise,
+      input.reason,
+      now,
     );
 
     // 2. Outward inventory reduction in warehouse
     input.lines.forEach((line) => {
       const stockBalance = this.queryOne<{ current_qty_thousandths: number }>(
-        `SELECT current_qty_thousandths FROM stock_balances WHERE branch_id = '${bill.branch_id}' AND warehouse_id = '${bill.warehouse_id}' AND item_id = '${line.itemId}'`,
+        `SELECT current_qty_thousandths FROM stock_balances WHERE branch_id = ? AND warehouse_id = ? AND item_id = ?`,
+        bill.branch_id,
+        bill.warehouse_id,
+        line.itemId,
       );
 
       const currentQty = stockBalance ? stockBalance.current_qty_thousandths : 0;
@@ -482,11 +599,26 @@ export class PurchaseService {
         `INSERT INTO stock_ledgers (
           id, date, branch_id, warehouse_id, item_id, doc_type, doc_id, doc_no,
           qty_in_thousandths, qty_out_thousandths, rate_paise, balance_qty_thousandths, created_at
-        ) VALUES ('${newId()}', '${noteDate}', '${bill.branch_id}', '${bill.warehouse_id}', '${line.itemId}', 'DEBIT_NOTE', '${noteId}', '${noteNo}', 0, ${line.quantityThousandths}, ${line.unitPricePaise}, ${newQty}, '${now}')`,
+        ) VALUES (?, ?, ?, ?, ?, 'DEBIT_NOTE', ?, ?, 0, ?, ?, ?, ?)`,
+        newId(),
+        noteDate,
+        bill.branch_id,
+        bill.warehouse_id,
+        line.itemId,
+        noteId,
+        noteNo,
+        line.quantityThousandths,
+        line.unitPricePaise,
+        newQty,
+        now,
       );
 
       this.run(
-        `UPDATE stock_balances SET current_qty_thousandths = ${newQty} WHERE branch_id = '${bill.branch_id}' AND warehouse_id = '${bill.warehouse_id}' AND item_id = '${line.itemId}'`,
+        `UPDATE stock_balances SET current_qty_thousandths = ? WHERE branch_id = ? AND warehouse_id = ? AND item_id = ?`,
+        newQty,
+        bill.branch_id,
+        bill.warehouse_id,
+        line.itemId,
       );
     });
 
@@ -562,7 +694,23 @@ export class PurchaseService {
         id, expense_no, branch_id, category_account_id, payment_account_id,
         amount_paise, tax_rate_basis_points, tax_amount_paise, date,
         payment_mode, reference_no, payee, notes, receipt_file_key, created_by_id, created_at
-      ) VALUES ('${expenseId}', '${expenseNo}', '${input.branchId}', '${input.categoryAccountId}', '${input.paymentAccountId}', ${input.amountPaise}, ${taxRate}, ${taxAmountPaise}, '${expenseDate}', '${input.paymentMode || 'CASH'}', '${input.referenceNo || ''}', '${input.payee || ''}', '${input.notes || ''}', '${input.receiptFileKey || ''}', '${input.createdById || 'system'}', '${now}')`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      expenseId,
+      expenseNo,
+      input.branchId,
+      input.categoryAccountId,
+      input.paymentAccountId,
+      input.amountPaise,
+      taxRate,
+      taxAmountPaise,
+      expenseDate,
+      input.paymentMode || 'CASH',
+      input.referenceNo || null,
+      input.payee || null,
+      input.notes || null,
+      input.receiptFileKey || null,
+      input.createdById || 'system',
+      now,
     );
 
     // 2. Post Journal: Dr. Expense, Dr. Input GST, Cr. Payment Account
@@ -606,20 +754,27 @@ export class PurchaseService {
       JOIN accounts p ON p.id = e.payment_account_id
       WHERE 1=1
     `;
+    const bindings: any[] = [];
 
     if (params.branchId) {
-      query += ` AND e.branch_id = '${params.branchId}'`;
+      query += ` AND e.branch_id = ?`;
+      bindings.push(params.branchId);
     }
     if (params.categoryAccountId) {
-      query += ` AND e.category_account_id = '${params.categoryAccountId}'`;
+      query += ` AND e.category_account_id = ?`;
+      bindings.push(params.categoryAccountId);
     }
     if (params.search) {
-      query += ` AND (e.expense_no LIKE '%${params.search}%' OR e.payee LIKE '%${params.search}%' OR e.notes LIKE '%${params.search}%')`;
+      query += ` AND (e.expense_no LIKE ? OR e.payee LIKE ? OR e.notes LIKE ?)`;
+      const s = `%${params.search}%`;
+      bindings.push(s, s, s);
     }
 
-    query += ` ORDER BY e.date DESC, e.created_at DESC LIMIT ${params.limit || 100}`;
+    const limit = params.limit || 100;
+    query += ` ORDER BY e.date DESC, e.created_at DESC LIMIT ?`;
+    bindings.push(limit);
 
-    return this.query<any>(query);
+    return this.query<any>(query, ...bindings);
   }
 
   /**
@@ -632,11 +787,13 @@ export class PurchaseService {
       JOIN accounts c ON c.id = e.category_account_id
       WHERE 1=1
     `;
+    const bindings: any[] = [];
     if (branchId) {
-      query += ` AND e.branch_id = '${branchId}'`;
+      query += ` AND e.branch_id = ?`;
+      bindings.push(branchId);
     }
     query += ` GROUP BY c.id, c.name ORDER BY total_paise DESC`;
 
-    return this.query<any>(query);
+    return this.query<any>(query, ...bindings);
   }
 }
