@@ -21,13 +21,19 @@ export class PartnerService {
     const now = new Date().toISOString();
     const rate = input.commissionRateBps ?? 2000;
 
-    this.sql.exec(`
-      INSERT INTO partners (id, name, email, phone, company_name, commission_rate_bps, referral_code, balance_paise, is_active, created_at, updated_at)
-      VALUES (
-        '${id}', '${input.name.replace(/'/g, "''")}', '${input.email}', '${input.phone}',
-        '${(input.companyName || '').replace(/'/g, "''")}', ${rate}, '${code}', 0, 1, '${now}', '${now}'
-      )
-    `);
+    this.sql.exec(
+      `INSERT INTO partners (id, name, email, phone, company_name, commission_rate_bps, referral_code, balance_paise, is_active, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1, ?, ?)`,
+      id,
+      input.name,
+      input.email,
+      input.phone,
+      input.companyName || '',
+      rate,
+      code,
+      now,
+      now,
+    );
 
     return {
       id,
@@ -41,7 +47,7 @@ export class PartnerService {
   }
 
   recordCommission(partnerId: string, subscriptionPaymentPaise: number) {
-    const cursor = this.sql.exec(`SELECT * FROM partners WHERE id = '${partnerId}' LIMIT 1`);
+    const cursor = this.sql.exec(`SELECT * FROM partners WHERE id = ? LIMIT 1`, partnerId);
     const ptnr = cursor.next().value;
     if (!ptnr) return null;
 
@@ -49,11 +55,14 @@ export class PartnerService {
     const newBalance = Number(ptnr.balance_paise || 0) + commissionPaise;
     const now = new Date().toISOString();
 
-    this.sql.exec(`
-      UPDATE partners
-      SET balance_paise = ${newBalance}, updated_at = '${now}'
-      WHERE id = '${partnerId}'
-    `);
+    this.sql.exec(
+      `UPDATE partners
+      SET balance_paise = ?, updated_at = ?
+      WHERE id = ?`,
+      newBalance,
+      now,
+      partnerId,
+    );
 
     return {
       partnerId,
@@ -85,22 +94,27 @@ export class ReferralService {
     const id = `ref_${newId()}`;
     const now = new Date().toISOString();
 
-    this.sql.exec(`
-      INSERT INTO referrals (id, referrer_business_id, referred_business_id, referral_code, reward_paise, status, created_at)
-      VALUES ('${id}', '${referrerBusinessId}', '${referredBusinessId}', '${code}', 100000, 'PENDING', '${now}')
-    `);
+    this.sql.exec(
+      `INSERT INTO referrals (id, referrer_business_id, referred_business_id, referral_code, reward_paise, status, created_at)
+      VALUES (?, ?, ?, ?, 100000, 'PENDING', ?)`,
+      id,
+      referrerBusinessId,
+      referredBusinessId,
+      code,
+      now,
+    );
 
     return { id, status: 'PENDING', rewardPaise: 100000 };
   }
 
   rewardReferral(referralId: string) {
-    this.sql.exec(`UPDATE referrals SET status = 'REWARDED' WHERE id = '${referralId}'`);
+    this.sql.exec(`UPDATE referrals SET status = 'REWARDED' WHERE id = ?`, referralId);
     return { referralId, status: 'REWARDED' };
   }
 
   applyReward(referralId: string, creditPaise?: number) {
     const amount = creditPaise || 50000;
-    this.sql.exec(`UPDATE referrals SET status = 'REWARDED', reward_paise = ${amount} WHERE id = '${referralId}'`);
+    this.sql.exec(`UPDATE referrals SET status = 'REWARDED', reward_paise = ? WHERE id = ?`, amount, referralId);
     return { referralId, status: 'REWARDED', rewardPaise: amount };
   }
 }
@@ -199,18 +213,26 @@ export class SupportDeskService {
     const msgId = `msg_${newId()}`;
     const now = new Date().toISOString();
 
-    this.sql.exec(`
-      INSERT INTO support_tickets (id, business_id, user_id, subject, priority, status, created_at, updated_at)
-      VALUES (
-        '${ticketId}', '${input.businessId}', '${input.userId}', '${input.subject.replace(/'/g, "''")}',
-        '${input.priority || 'NORMAL'}', 'OPEN', '${now}', '${now}'
-      )
-    `);
+    this.sql.exec(
+      `INSERT INTO support_tickets (id, business_id, user_id, subject, priority, status, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, 'OPEN', ?, ?)`,
+      ticketId,
+      input.businessId,
+      input.userId,
+      input.subject,
+      input.priority || 'NORMAL',
+      now,
+      now,
+    );
 
-    this.sql.exec(`
-      INSERT INTO support_messages (id, ticket_id, sender_type, sender_name, message, created_at)
-      VALUES ('${msgId}', '${ticketId}', 'USER', 'Customer', '${input.initialMessage.replace(/'/g, "''")}', '${now}')
-    `);
+    this.sql.exec(
+      `INSERT INTO support_messages (id, ticket_id, sender_type, sender_name, message, created_at)
+      VALUES (?, ?, 'USER', 'Customer', ?, ?)`,
+      msgId,
+      ticketId,
+      input.initialMessage,
+      now,
+    );
 
     return { ticketId, status: 'OPEN', createdAt: now };
   }
@@ -219,21 +241,31 @@ export class SupportDeskService {
     const msgId = `msg_${newId()}`;
     const now = new Date().toISOString();
 
-    this.sql.exec(`
-      INSERT INTO support_messages (id, ticket_id, sender_type, sender_name, message, created_at)
-      VALUES ('${msgId}', '${ticketId}', '${senderType}', '${senderName.replace(/'/g, "''")}', '${message.replace(/'/g, "''")}', '${now}')
-    `);
+    this.sql.exec(
+      `INSERT INTO support_messages (id, ticket_id, sender_type, sender_name, message, created_at)
+      VALUES (?, ?, ?, ?, ?, ?)`,
+      msgId,
+      ticketId,
+      senderType,
+      senderName,
+      message,
+      now,
+    );
 
-    this.sql.exec(`UPDATE support_tickets SET updated_at = '${now}' WHERE id = '${ticketId}'`);
+    this.sql.exec(`UPDATE support_tickets SET updated_at = ? WHERE id = ?`, now, ticketId);
     return { msgId, ticketId, createdAt: now };
   }
 
   listTickets(businessId?: string) {
-    const cursor = this.sql.exec(`
-      SELECT * FROM support_tickets
-      ${businessId ? `WHERE business_id = '${businessId}'` : ''}
-      ORDER BY updated_at DESC
-    `);
+    let q = `SELECT * FROM support_tickets`;
+    const params: any[] = [];
+    if (businessId) {
+      q += ` WHERE business_id = ?`;
+      params.push(businessId);
+    }
+    q += ` ORDER BY updated_at DESC`;
+
+    const cursor = this.sql.exec(q, ...params);
     const list: any[] = [];
     let r = cursor.next();
     while (!r.done && r.value) {
@@ -255,16 +287,23 @@ export class FeatureFlagService {
     const id = `ff_${newId()}`;
     const now = new Date().toISOString();
 
-    this.sql.exec(`
-      INSERT INTO feature_flags (id, flag_key, description, is_global, enabled_business_ids_json, rollout_percentage, created_at, updated_at)
-      VALUES ('${id}', '${flagKey}', '${description.replace(/'/g, "''")}', ${isGlobal ? 1 : 0}, '[]', ${rolloutPercentage}, '${now}', '${now}')
-    `);
+    this.sql.exec(
+      `INSERT INTO feature_flags (id, flag_key, description, is_global, enabled_business_ids_json, rollout_percentage, created_at, updated_at)
+      VALUES (?, ?, ?, ?, '[]', ?, ?, ?)`,
+      id,
+      flagKey,
+      description,
+      isGlobal ? 1 : 0,
+      rolloutPercentage,
+      now,
+      now,
+    );
 
     return { id, flagKey, isGlobal, rolloutPercentage };
   }
 
   isFeatureEnabled(flagKey: string, businessId: string): boolean {
-    const cursor = this.sql.exec(`SELECT * FROM feature_flags WHERE flag_key = '${flagKey}' LIMIT 1`);
+    const cursor = this.sql.exec(`SELECT * FROM feature_flags WHERE flag_key = ? LIMIT 1`, flagKey);
     const flag = cursor.next().value;
     if (!flag) return false;
 
@@ -298,12 +337,17 @@ export class NpsSurveyService {
   recordSurvey(businessId: string, userId: string, score: number, feedback?: string) {
     const id = `nps_${newId()}`;
     const now = new Date().toISOString();
-    const fbSql = feedback ? `'${feedback.replace(/'/g, "''")}'` : 'NULL';
 
-    this.sql.exec(`
-      INSERT INTO nps_surveys (id, business_id, user_id, score, feedback_text, created_at)
-      VALUES ('${id}', '${businessId}', '${userId}', ${score}, ${fbSql}, '${now}')
-    `);
+    this.sql.exec(
+      `INSERT INTO nps_surveys (id, business_id, user_id, score, feedback_text, created_at)
+      VALUES (?, ?, ?, ?, ?, ?)`,
+      id,
+      businessId,
+      userId,
+      score,
+      feedback || null,
+      now,
+    );
 
     return { id, score, createdAt: now };
   }

@@ -35,34 +35,49 @@ class MockGrowthSql {
   public featureFlags: any[] = [];
   public npsSurveys: any[] = [];
 
-  exec(query: string) {
+  exec(query: string, ...bindings: any[]) {
     const q = query.trim();
 
     // 1. partners
     if (q.startsWith('INSERT INTO partners')) {
-      const match = q.match(/VALUES\s*\((.*)\)/s);
-      if (match) {
-        const p = splitSqlValues(match[1]).map((v) => v.trim().replace(/^'|'$/g, ''));
+      if (bindings.length >= 9) {
         this.partners.push({
-          id: p[0],
-          name: p[1],
-          email: p[2],
-          phone: p[3],
-          company_name: p[4],
-          commission_rate_bps: Number(p[5]),
-          referral_code: p[6],
-          balance_paise: Number(p[7]),
-          is_active: Number(p[8]),
-          created_at: p[9],
-          updated_at: p[10],
+          id: bindings[0],
+          name: bindings[1],
+          email: bindings[2],
+          phone: bindings[3],
+          company_name: bindings[4],
+          commission_rate_bps: Number(bindings[5]),
+          referral_code: bindings[6],
+          balance_paise: 0,
+          is_active: 1,
+          created_at: bindings[7],
+          updated_at: bindings[8],
         });
+      } else {
+        const match = q.match(/VALUES\s*\((.*)\)/s);
+        if (match) {
+          const p = splitSqlValues(match[1]).map((v) => v.trim().replace(/^'|'$/g, ''));
+          this.partners.push({
+            id: p[0],
+            name: p[1],
+            email: p[2],
+            phone: p[3],
+            company_name: p[4],
+            commission_rate_bps: Number(p[5]),
+            referral_code: p[6],
+            balance_paise: Number(p[7]),
+            is_active: Number(p[8]),
+            created_at: p[9],
+            updated_at: p[10],
+          });
+        }
       }
       return { next: () => ({ done: true, value: undefined }) };
     }
 
     if (q.startsWith('SELECT * FROM partners WHERE id =')) {
-      const m = q.match(/WHERE id = '([^']+)'/);
-      const id = m ? m[1] : '';
+      const id = q.includes('?') ? bindings[0] : (q.match(/WHERE id = '([^']+)'/)?.[1] || '');
       const found = this.partners.find((x) => x.id === id);
       let yielded = false;
       return {
@@ -77,11 +92,16 @@ class MockGrowthSql {
     }
 
     if (q.startsWith('UPDATE partners SET balance_paise =')) {
-      const mId = q.match(/WHERE id = '([^']+)'/);
-      const mBal = q.match(/balance_paise = (\d+)/);
-      if (mId && mBal) {
-        const p = this.partners.find((x) => x.id === mId[1]);
-        if (p) p.balance_paise = Number(mBal[1]);
+      if (q.includes('WHERE id = ?')) {
+        const p = this.partners.find((x) => x.id === bindings[2]);
+        if (p) p.balance_paise = Number(bindings[0]);
+      } else {
+        const mId = q.match(/WHERE id = '([^']+)'/);
+        const mBal = q.match(/balance_paise = (\d+)/);
+        if (mId && mBal) {
+          const p = this.partners.find((x) => x.id === mId[1]);
+          if (p) p.balance_paise = Number(mBal[1]);
+        }
       }
       return { next: () => ({ done: true, value: undefined }) };
     }
@@ -99,63 +119,117 @@ class MockGrowthSql {
 
     // 2. referrals
     if (q.startsWith('INSERT INTO referrals')) {
-      const match = q.match(/VALUES\s*\((.*)\)/s);
-      if (match) {
-        const p = splitSqlValues(match[1]).map((v) => v.trim().replace(/^'|'$/g, ''));
+      if (bindings.length >= 5) {
         this.referrals.push({
-          id: p[0],
-          referrer_business_id: p[1],
-          referred_business_id: p[2],
-          referral_code: p[3],
-          reward_paise: Number(p[4]),
-          status: p[5],
-          created_at: p[6],
+          id: bindings[0],
+          referrer_business_id: bindings[1],
+          referred_business_id: bindings[2],
+          referral_code: bindings[3],
+          reward_paise: 100000,
+          status: 'PENDING',
+          created_at: bindings[4],
         });
+      } else {
+        const match = q.match(/VALUES\s*\((.*)\)/s);
+        if (match) {
+          const p = splitSqlValues(match[1]).map((v) => v.trim().replace(/^'|'$/g, ''));
+          this.referrals.push({
+            id: p[0],
+            referrer_business_id: p[1],
+            referred_business_id: p[2],
+            referral_code: p[3],
+            reward_paise: Number(p[4]),
+            status: p[5],
+            created_at: p[6],
+          });
+        }
       }
       return { next: () => ({ done: true, value: undefined }) };
     }
 
     if (q.startsWith('UPDATE referrals SET status =')) {
-      const mId = q.match(/WHERE id = '([^']+)'/);
-      const mStatus = q.match(/status = '([^']+)'/);
-      if (mId && mStatus) {
-        const r = this.referrals.find((x) => x.id === mId[1]);
-        if (r) r.status = mStatus[1];
+      if (q.includes('WHERE id = ?')) {
+        const refId = q.includes('reward_paise = ?') ? bindings[1] : bindings[0];
+        const r = this.referrals.find((x) => x.id === refId);
+        if (r) {
+          r.status = 'REWARDED';
+          if (q.includes('reward_paise = ?')) r.reward_paise = Number(bindings[0]);
+        }
+      } else {
+        const mId = q.match(/WHERE id = '([^']+)'/);
+        const mStatus = q.match(/status = '([^']+)'/);
+        if (mId && mStatus) {
+          const r = this.referrals.find((x) => x.id === mId[1]);
+          if (r) r.status = mStatus[1];
+        }
       }
       return { next: () => ({ done: true, value: undefined }) };
     }
 
     // 3. support_tickets
     if (q.startsWith('INSERT INTO support_tickets')) {
-      const match = q.match(/VALUES\s*\((.*)\)/s);
-      if (match) {
-        const p = splitSqlValues(match[1]).map((v) => v.trim().replace(/^'|'$/g, ''));
+      if (bindings.length >= 7) {
         this.supportTickets.push({
-          id: p[0],
-          business_id: p[1],
-          user_id: p[2],
-          subject: p[3],
-          priority: p[4],
-          status: p[5],
-          created_at: p[6],
-          updated_at: p[7],
+          id: bindings[0],
+          business_id: bindings[1],
+          user_id: bindings[2],
+          subject: bindings[3],
+          priority: bindings[4],
+          status: 'OPEN',
+          created_at: bindings[5],
+          updated_at: bindings[6],
         });
+      } else {
+        const match = q.match(/VALUES\s*\((.*)\)/s);
+        if (match) {
+          const p = splitSqlValues(match[1]).map((v) => v.trim().replace(/^'|'$/g, ''));
+          this.supportTickets.push({
+            id: p[0],
+            business_id: p[1],
+            user_id: p[2],
+            subject: p[3],
+            priority: p[4],
+            status: p[5],
+            created_at: p[6],
+            updated_at: p[7],
+          });
+        }
       }
       return { next: () => ({ done: true, value: undefined }) };
     }
 
     if (q.startsWith('INSERT INTO support_messages')) {
-      const match = q.match(/VALUES\s*\((.*)\)/s);
-      if (match) {
-        const p = splitSqlValues(match[1]).map((v) => v.trim().replace(/^'|'$/g, ''));
+      if (bindings.length >= 6) {
         this.supportMessages.push({
-          id: p[0],
-          ticket_id: p[1],
-          sender_type: p[2],
-          sender_name: p[3],
-          message: p[4],
-          created_at: p[5],
+          id: bindings[0],
+          ticket_id: bindings[1],
+          sender_type: bindings[2],
+          sender_name: bindings[3],
+          message: bindings[4],
+          created_at: bindings[5],
         });
+      } else if (bindings.length >= 4) {
+        this.supportMessages.push({
+          id: bindings[0],
+          ticket_id: bindings[1],
+          sender_type: 'USER',
+          sender_name: 'Customer',
+          message: bindings[2],
+          created_at: bindings[3],
+        });
+      } else {
+        const match = q.match(/VALUES\s*\((.*)\)/s);
+        if (match) {
+          const p = splitSqlValues(match[1]).map((v) => v.trim().replace(/^'|'$/g, ''));
+          this.supportMessages.push({
+            id: p[0],
+            ticket_id: p[1],
+            sender_type: p[2],
+            sender_name: p[3],
+            message: p[4],
+            created_at: p[5],
+          });
+        }
       }
       return { next: () => ({ done: true, value: undefined }) };
     }
@@ -166,7 +240,10 @@ class MockGrowthSql {
 
     if (q.startsWith('SELECT * FROM support_tickets')) {
       let idx = 0;
-      const rows = [...this.supportTickets];
+      let rows = [...this.supportTickets];
+      if (q.includes('WHERE business_id = ?')) {
+        rows = rows.filter((t) => t.business_id === bindings[0]);
+      }
       return {
         next: () => {
           if (idx < rows.length) return { done: false, value: rows[idx++] };
@@ -177,24 +254,34 @@ class MockGrowthSql {
 
     // 4. feature_flags
     if (q.startsWith('INSERT INTO feature_flags')) {
-      const match = q.match(/VALUES\s*\((.*)\)/s);
-      if (match) {
-        const p = splitSqlValues(match[1]).map((v) => v.trim().replace(/^'|'$/g, ''));
+      if (bindings.length >= 7) {
         this.featureFlags.push({
-          id: p[0],
-          flag_key: p[1],
-          description: p[2],
-          is_global: Number(p[3]),
-          enabled_business_ids_json: p[4],
-          rollout_percentage: Number(p[5]),
+          id: bindings[0],
+          flag_key: bindings[1],
+          description: bindings[2],
+          is_global: Number(bindings[3]),
+          enabled_business_ids_json: '[]',
+          rollout_percentage: Number(bindings[4]),
         });
+      } else {
+        const match = q.match(/VALUES\s*\((.*)\)/s);
+        if (match) {
+          const p = splitSqlValues(match[1]).map((v) => v.trim().replace(/^'|'$/g, ''));
+          this.featureFlags.push({
+            id: p[0],
+            flag_key: p[1],
+            description: p[2],
+            is_global: Number(p[3]),
+            enabled_business_ids_json: p[4],
+            rollout_percentage: Number(p[5]),
+          });
+        }
       }
       return { next: () => ({ done: true, value: undefined }) };
     }
 
     if (q.startsWith('SELECT * FROM feature_flags WHERE flag_key =')) {
-      const m = q.match(/flag_key = '([^']+)'/);
-      const k = m ? m[1] : '';
+      const k = q.includes('?') ? bindings[0] : (q.match(/flag_key = '([^']+)'/)?.[1] || '');
       const found = this.featureFlags.find((x) => x.flag_key === k);
       let yielded = false;
       return {
@@ -210,15 +297,24 @@ class MockGrowthSql {
 
     // 5. nps_surveys
     if (q.startsWith('INSERT INTO nps_surveys')) {
-      const match = q.match(/VALUES\s*\((.*)\)/s);
-      if (match) {
-        const p = splitSqlValues(match[1]).map((v) => v.trim().replace(/^'|'$/g, ''));
+      if (bindings.length >= 6) {
         this.npsSurveys.push({
-          id: p[0],
-          business_id: p[1],
-          user_id: p[2],
-          score: Number(p[3]),
+          id: bindings[0],
+          business_id: bindings[1],
+          user_id: bindings[2],
+          score: Number(bindings[3]),
         });
+      } else {
+        const match = q.match(/VALUES\s*\((.*)\)/s);
+        if (match) {
+          const p = splitSqlValues(match[1]).map((v) => v.trim().replace(/^'|'$/g, ''));
+          this.npsSurveys.push({
+            id: p[0],
+            business_id: p[1],
+            user_id: p[2],
+            score: Number(p[3]),
+          });
+        }
       }
       return { next: () => ({ done: true, value: undefined }) };
     }
