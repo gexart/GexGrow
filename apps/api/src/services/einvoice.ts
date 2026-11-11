@@ -1,15 +1,10 @@
-import {
-  EInvoicePayload,
-  EwbPayload,
-  newId,
-} from '@gexpro/shared';
-import { DevGstProvider } from './gst/dev-gst-provider';
-import { GstProvider } from './gst/gst-provider';
+import { newId } from '@gexpro/shared';
+import { GstProvider, EInvoicePayload, EwbPayload } from './gst-provider';
 
 export interface TransportDetails {
   transMode: '1' | '2' | '3' | '4'; // 1: Road, 2: Rail, 3: Air, 4: Ship
   transDistanceKm: number;
-  transporterId?: string;
+  transporterId?: string; // GSTIN of transporter
   transporterName?: string;
   transDocNo?: string;
   vehicleNo?: string;
@@ -19,9 +14,12 @@ export interface TransportDetails {
 export class EInvoiceService {
   constructor(
     private sql: any,
-    private gstProvider: GstProvider = new DevGstProvider(),
+    private gstProvider: GstProvider,
   ) {}
 
+  /**
+   * Helper: Formats ISO date 'YYYY-MM-DD' into GSTN standard 'DD/MM/YYYY'
+   */
   private formatDateToGstn(dateStr: string): string {
     const d = new Date(dateStr);
     const day = String(d.getDate()).padStart(2, '0');
@@ -34,12 +32,12 @@ export class EInvoiceService {
    * Generates IRN for a sales invoice
    */
   async generateEInvoice(invoiceId: string) {
-    const invCursor = this.sql.exec(`SELECT * FROM invoices WHERE id = '${invoiceId}' LIMIT 1`);
+    const invCursor = this.sql.exec(`SELECT * FROM invoices WHERE id = ? LIMIT 1`, invoiceId);
     const invRow = invCursor.next();
     if (invRow.done || !invRow.value) throw new Error('Invoice not found');
     const inv = invRow.value;
 
-    const existingCursor = this.sql.exec(`SELECT * FROM e_invoices WHERE invoice_id = '${invoiceId}' LIMIT 1`);
+    const existingCursor = this.sql.exec(`SELECT * FROM e_invoices WHERE invoice_id = ? LIMIT 1`, invoiceId);
     const existingRow = existingCursor.next();
     if (!existingRow.done && existingRow.value) {
       if (existingRow.value.status === 'ACTIVE') {
@@ -47,11 +45,11 @@ export class EInvoiceService {
       }
     }
 
-    const branchCursor = this.sql.exec(`SELECT * FROM branches WHERE id = '${inv.branch_id}' LIMIT 1`);
+    const branchCursor = this.sql.exec(`SELECT * FROM branches WHERE id = ? LIMIT 1`, inv.branch_id);
     const branchRow = branchCursor.next();
     const branch = (!branchRow.done && branchRow.value) ? branchRow.value : {};
 
-    const partyCursor = this.sql.exec(`SELECT * FROM parties WHERE id = '${inv.party_id}' LIMIT 1`);
+    const partyCursor = this.sql.exec(`SELECT * FROM parties WHERE id = ? LIMIT 1`, inv.party_id);
     const partyRow = partyCursor.next();
     const party = (!partyRow.done && partyRow.value) ? partyRow.value : {};
 
@@ -59,7 +57,7 @@ export class EInvoiceService {
       throw new Error('E-Invoice can only be generated for GST-registered parties (B2B/SEZ)');
     }
 
-    const linesCursor = this.sql.exec(`SELECT * FROM invoice_lines WHERE invoice_id = '${invoiceId}'`);
+    const linesCursor = this.sql.exec(`SELECT * FROM invoice_lines WHERE invoice_id = ?`, invoiceId);
     const lines: any[] = [];
     let l = linesCursor.next();
     while (!l.done && l.value) {
@@ -70,7 +68,7 @@ export class EInvoiceService {
     const itemList = lines.map((line, idx) => {
       let hsn = '9983';
       if (line.item_id) {
-        const itemCursor = this.sql.exec(`SELECT hsn_code FROM items WHERE id = '${line.item_id}' LIMIT 1`);
+        const itemCursor = this.sql.exec(`SELECT hsn_code FROM items WHERE id = ? LIMIT 1`, line.item_id);
         const itemRow = itemCursor.next();
         if (!itemRow.done && itemRow.value && itemRow.value.hsn_code) {
           hsn = String(itemRow.value.hsn_code);
@@ -139,20 +137,18 @@ export class EInvoiceService {
     const id = `einv_${newId()}`;
     const now = new Date().toISOString();
 
-    this.sql.exec(`
-      INSERT INTO e_invoices (id, invoice_id, irn, ack_no, ack_date, signed_invoice, signed_qr_code, status, created_at)
-      VALUES (
-        '${id}',
-        '${invoiceId}',
-        '${result.irn}',
-        '${result.ackNo}',
-        '${result.ackDt}',
-        '${result.signedInvoice}',
-        '${result.signedQrCode}',
-        'ACTIVE',
-        '${now}'
-      )
-    `);
+    this.sql.exec(
+      `INSERT INTO e_invoices (id, invoice_id, irn, ack_no, ack_date, signed_invoice, signed_qr_code, status, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?)`,
+      id,
+      invoiceId,
+      result.irn,
+      result.ackNo,
+      result.ackDt,
+      result.signedInvoice,
+      result.signedQrCode,
+      now,
+    );
 
     return {
       id,
@@ -171,7 +167,7 @@ export class EInvoiceService {
    * Cancels an IRN within 24 hours of generation
    */
   async cancelEInvoice(invoiceId: string, cancelReason: '1' | '2' | '3' | '4', cancelRemarks?: string) {
-    const eInvCursor = this.sql.exec(`SELECT * FROM e_invoices WHERE invoice_id = '${invoiceId}' LIMIT 1`);
+    const eInvCursor = this.sql.exec(`SELECT * FROM e_invoices WHERE invoice_id = ? LIMIT 1`, invoiceId);
     const eInvRow = eInvCursor.next();
     if (eInvRow.done || !eInvRow.value) throw new Error('No e-invoice found for this invoice');
     const eInv = eInvRow.value;
@@ -186,15 +182,18 @@ export class EInvoiceService {
     });
 
     const now = new Date().toISOString();
-    const remarksSql = cancelRemarks ? `'${cancelRemarks.replace(/'/g, "''")}'` : 'NULL';
-    this.sql.exec(`
-      UPDATE e_invoices
+    this.sql.exec(
+      `UPDATE e_invoices
       SET status = 'CANCELLED',
-          cancel_reason = '${cancelReason}',
-          cancel_remarks = ${remarksSql},
-          cancelled_at = '${now}'
-      WHERE id = '${eInv.id}'
-    `);
+          cancel_reason = ?,
+          cancel_remarks = ?,
+          cancelled_at = ?
+      WHERE id = ?`,
+      cancelReason,
+      cancelRemarks || null,
+      now,
+      eInv.id,
+    );
 
     return {
       id: eInv.id,
@@ -234,16 +233,16 @@ export class EInvoiceService {
    * Generates E-Way Bill (Part A + Part B) for an invoice
    */
   async generateEWayBill(invoiceId: string, transport: TransportDetails) {
-    const invCursor = this.sql.exec(`SELECT * FROM invoices WHERE id = '${invoiceId}' LIMIT 1`);
+    const invCursor = this.sql.exec(`SELECT * FROM invoices WHERE id = ? LIMIT 1`, invoiceId);
     const invRow = invCursor.next();
     if (invRow.done || !invRow.value) throw new Error('Invoice not found');
     const inv = invRow.value;
 
-    const branchCursor = this.sql.exec(`SELECT * FROM branches WHERE id = '${inv.branch_id}' LIMIT 1`);
+    const branchCursor = this.sql.exec(`SELECT * FROM branches WHERE id = ? LIMIT 1`, inv.branch_id);
     const branchRow = branchCursor.next();
     const branch = (!branchRow.done && branchRow.value) ? branchRow.value : {};
 
-    const partyCursor = this.sql.exec(`SELECT * FROM parties WHERE id = '${inv.party_id}' LIMIT 1`);
+    const partyCursor = this.sql.exec(`SELECT * FROM parties WHERE id = ? LIMIT 1`, inv.party_id);
     const partyRow = partyCursor.next();
     const party = (!partyRow.done && partyRow.value) ? partyRow.value : {};
 
@@ -293,8 +292,8 @@ export class EInvoiceService {
     const vehicleType = transport.vehicleType || 'REGULAR';
     const partBStatus = transport.vehicleNo ? 'GENERATED' : 'PENDING';
 
-    this.sql.exec(`
-      INSERT INTO e_way_bills (
+    this.sql.exec(
+      `INSERT INTO e_way_bills (
         id, document_type, document_id, ewb_number, ewb_date, valid_upto,
         supply_type, sub_supply_type, transporter_id, transporter_name,
         trans_doc_no, trans_mode, distance_km, vehicle_no, vehicle_type,
@@ -302,16 +301,35 @@ export class EInvoiceService {
         part_b_status, status, created_at
       )
       VALUES (
-        '${id}', 'INVOICE', '${invoiceId}', '${res.ewbNo}', '${res.ewbDate}', '${res.validUpto}',
-        'O', '1', ${transport.transporterId ? `'${transport.transporterId}'` : 'NULL'},
-        ${transport.transporterName ? `'${transport.transporterName.replace(/'/g, "''")}'` : 'NULL'},
-        ${transport.transDocNo ? `'${transport.transDocNo}'` : 'NULL'},
-        '${mode}', ${transport.transDistanceKm}, ${transport.vehicleNo ? `'${transport.vehicleNo}'` : 'NULL'},
-        '${vehicleType}', '${branch.city || 'Kolkata'}', ${branch.pincode ? Number(branch.pincode) : 700001},
-        '${party.city || 'Kolkata'}', ${party.pincode ? Number(party.pincode) : 700001},
-        ${Number(inv.total_paise || 0)}, '${partBStatus}', 'ACTIVE', '${now}'
-      )
-    `);
+        ?, 'INVOICE', ?, ?, ?, ?,
+        'O', '1', ?,
+        ?,
+        ?,
+        ?, ?, ?,
+        ?, ?, ?,
+        ?, ?,
+        ?, ?, 'ACTIVE', ?
+      )`,
+      id,
+      invoiceId,
+      res.ewbNo,
+      res.ewbDate,
+      res.validUpto,
+      transport.transporterId || null,
+      transport.transporterName || null,
+      transport.transDocNo || null,
+      mode,
+      transport.transDistanceKm,
+      transport.vehicleNo || null,
+      vehicleType,
+      branch.city || 'Kolkata',
+      branch.pincode ? Number(branch.pincode) : 700001,
+      party.city || 'Kolkata',
+      party.pincode ? Number(party.pincode) : 700001,
+      Number(inv.total_paise || 0),
+      partBStatus,
+      now,
+    );
 
     return {
       id,
@@ -330,7 +348,7 @@ export class EInvoiceService {
    * Updates vehicle info on an existing E-Way Bill
    */
   async updateEwbVehicle(ewbId: string, vehicleNo: string, fromPlace: string, fromStateCode: number, reasonCode: '1' | '2' | '3' | '4') {
-    const ewbCursor = this.sql.exec(`SELECT * FROM e_way_bills WHERE id = '${ewbId}' LIMIT 1`);
+    const ewbCursor = this.sql.exec(`SELECT * FROM e_way_bills WHERE id = ? LIMIT 1`, ewbId);
     const ewbRow = ewbCursor.next();
     if (ewbRow.done || !ewbRow.value) throw new Error('E-way bill not found');
     const ewb = ewbRow.value;
@@ -344,13 +362,16 @@ export class EInvoiceService {
       transMode: '1',
     });
 
-    this.sql.exec(`
-      UPDATE e_way_bills
-      SET vehicle_no = '${vehicleNo}',
-          valid_upto = '${res.validUpto}',
+    this.sql.exec(
+      `UPDATE e_way_bills
+      SET vehicle_no = ?,
+          valid_upto = ?,
           part_b_status = 'UPDATED'
-      WHERE id = '${ewbId}'
-    `);
+      WHERE id = ?`,
+      vehicleNo,
+      res.validUpto,
+      ewbId,
+    );
 
     return {
       id: ewbId,
@@ -365,7 +386,7 @@ export class EInvoiceService {
    * Cancels an E-Way Bill
    */
   async cancelEWayBill(ewbId: string, cancelReason: '1' | '2' | '3' | '4', cancelRemarks?: string) {
-    const ewbCursor = this.sql.exec(`SELECT * FROM e_way_bills WHERE id = '${ewbId}' LIMIT 1`);
+    const ewbCursor = this.sql.exec(`SELECT * FROM e_way_bills WHERE id = ? LIMIT 1`, ewbId);
     const ewbRow = ewbCursor.next();
     if (ewbRow.done || !ewbRow.value) throw new Error('E-way bill not found');
     const ewb = ewbRow.value;
@@ -377,15 +398,18 @@ export class EInvoiceService {
     });
 
     const now = new Date().toISOString();
-    const remarksSql = cancelRemarks ? `'${cancelRemarks.replace(/'/g, "''")}'` : 'NULL';
-    this.sql.exec(`
-      UPDATE e_way_bills
+    this.sql.exec(
+      `UPDATE e_way_bills
       SET status = 'CANCELLED',
-          cancel_reason = '${cancelReason}',
-          cancel_remarks = ${remarksSql},
-          cancelled_at = '${now}'
-      WHERE id = '${ewbId}'
-    `);
+          cancel_reason = ?,
+          cancel_remarks = ?,
+          cancelled_at = ?
+      WHERE id = ?`,
+      cancelReason,
+      cancelRemarks || null,
+      now,
+      ewbId,
+    );
 
     return {
       id: ewbId,
@@ -399,10 +423,10 @@ export class EInvoiceService {
    * Get E-Invoice & E-Way Bill status for an invoice
    */
   async getInvoiceGstStatus(invoiceId: string) {
-    const einvCursor = this.sql.exec(`SELECT * FROM e_invoices WHERE invoice_id = '${invoiceId}' LIMIT 1`);
+    const einvCursor = this.sql.exec(`SELECT * FROM e_invoices WHERE invoice_id = ? LIMIT 1`, invoiceId);
     const einvRow = einvCursor.next();
 
-    const ewbCursor = this.sql.exec(`SELECT * FROM e_way_bills WHERE document_id = '${invoiceId}' LIMIT 1`);
+    const ewbCursor = this.sql.exec(`SELECT * FROM e_way_bills WHERE document_id = ? LIMIT 1`, invoiceId);
     const ewbRow = ewbCursor.next();
 
     return {

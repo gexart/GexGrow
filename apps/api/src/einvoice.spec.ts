@@ -130,141 +130,188 @@ class MockEInvoiceSql {
     });
   }
 
-  exec(rawSql: string): { next: () => { done: boolean; value: any } } {
+  exec(rawSql: string, ...bindings: any[]): { next: () => { done: boolean; value: any } } {
     const sql = rawSql.replace(/\s+/g, ' ').trim();
 
     if (sql.startsWith('SELECT * FROM invoices WHERE id =')) {
-      const match = sql.match(/WHERE id = '([^']+)'/);
-      const id = match ? match[1] : '';
+      const id = sql.includes('?') ? bindings[0] : (sql.match(/WHERE id = '([^']+)'/)?.[1] || '');
       const inv = this.invoices.find((i) => i.id === id);
       return this.cursor(inv ? [inv] : []);
     }
 
     if (sql.startsWith('SELECT * FROM e_invoices WHERE invoice_id =')) {
-      const match = sql.match(/WHERE invoice_id = '([^']+)'/);
-      const id = match ? match[1] : '';
+      const id = sql.includes('?') ? bindings[0] : (sql.match(/WHERE invoice_id = '([^']+)'/)?.[1] || '');
       const einv = this.eInvoices.find((e) => e.invoice_id === id);
       return this.cursor(einv ? [einv] : []);
     }
 
     if (sql.startsWith('SELECT * FROM branches WHERE id =')) {
-      const match = sql.match(/WHERE id = '([^']+)'/);
-      const id = match ? match[1] : '';
+      const id = sql.includes('?') ? bindings[0] : (sql.match(/WHERE id = '([^']+)'/)?.[1] || '');
       const br = this.branches.find((b) => b.id === id);
       return this.cursor(br ? [br] : []);
     }
 
     if (sql.startsWith('SELECT * FROM parties WHERE id =')) {
-      const match = sql.match(/WHERE id = '([^']+)'/);
-      const id = match ? match[1] : '';
+      const id = sql.includes('?') ? bindings[0] : (sql.match(/WHERE id = '([^']+)'/)?.[1] || '');
       const p = this.parties.find((pty) => pty.id === id);
       return this.cursor(p ? [p] : []);
     }
 
     if (sql.startsWith('SELECT * FROM invoice_lines WHERE invoice_id =')) {
-      const match = sql.match(/WHERE invoice_id = '([^']+)'/);
-      const id = match ? match[1] : '';
+      const id = sql.includes('?') ? bindings[0] : (sql.match(/WHERE invoice_id = '([^']+)'/)?.[1] || '');
       const lines = this.invoiceLines.filter((l) => l.invoice_id === id);
       return this.cursor(lines);
     }
 
     if (sql.startsWith('SELECT hsn_code FROM items WHERE id =')) {
-      const match = sql.match(/WHERE id = '([^']+)'/);
-      const id = match ? match[1] : '';
+      const id = sql.includes('?') ? bindings[0] : (sql.match(/WHERE id = '([^']+)'/)?.[1] || '');
       const itm = this.items.find((i) => i.id === id);
       return this.cursor(itm ? [{ hsn_code: itm.hsn_code }] : []);
     }
 
     if (sql.startsWith('INSERT INTO e_invoices')) {
-      const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
-      if (valuesMatch) {
-        const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+      if (bindings.length >= 8) {
         const row = {
-          id: parts[0],
-          invoice_id: parts[1],
-          irn: parts[2],
-          ack_no: parts[3],
-          ack_date: parts[4],
-          signed_invoice: parts[5],
-          signed_qr_code: parts[6],
-          status: parts[7] || 'ACTIVE',
-          created_at: parts[8] || new Date().toISOString(),
+          id: bindings[0],
+          invoice_id: bindings[1],
+          irn: bindings[2],
+          ack_no: bindings[3],
+          ack_date: bindings[4],
+          signed_invoice: bindings[5],
+          signed_qr_code: bindings[6],
+          status: 'ACTIVE',
+          created_at: bindings[7] || new Date().toISOString(),
         };
         this.eInvoices.push(row);
+      } else {
+        const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
+        if (valuesMatch) {
+          const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+          const row = {
+            id: parts[0],
+            invoice_id: parts[1],
+            irn: parts[2],
+            ack_no: parts[3],
+            ack_date: parts[4],
+            signed_invoice: parts[5],
+            signed_qr_code: parts[6],
+            status: parts[7] || 'ACTIVE',
+            created_at: parts[8] || new Date().toISOString(),
+          };
+          this.eInvoices.push(row);
+        }
       }
       return this.cursor([]);
     }
 
     if (sql.startsWith('UPDATE e_invoices SET')) {
-      const idMatch = sql.match(/WHERE id = '([^']+)'/);
-      const id = idMatch ? idMatch[1] : '';
+      const id = sql.includes('WHERE id = ?') ? bindings[bindings.length - 1] : (sql.match(/WHERE id = '([^']+)'/)?.[1] || '');
       const rec = this.eInvoices.find((e) => e.id === id);
       if (rec) {
-        if (sql.includes("status = 'CANCELLED'")) rec.status = 'CANCELLED';
-        const reasonMatch = sql.match(/cancel_reason = '([^']+)'/);
-        if (reasonMatch) rec.cancel_reason = reasonMatch[1];
+        rec.status = 'CANCELLED';
+        if (sql.includes('cancel_reason = ?')) {
+          rec.cancel_reason = bindings[0];
+          rec.cancel_remarks = bindings[1];
+        } else {
+          const reasonMatch = sql.match(/cancel_reason = '([^']+)'/);
+          if (reasonMatch) rec.cancel_reason = reasonMatch[1];
+        }
         rec.cancelled_at = new Date().toISOString();
       }
       return this.cursor([]);
     }
 
     if (sql.startsWith('INSERT INTO e_way_bills')) {
-      const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
-      if (valuesMatch) {
-        const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+      if (bindings.length >= 19) {
         const row = {
-          id: parts[0],
-          document_type: parts[1],
-          document_id: parts[2],
-          ewb_number: parts[3],
-          ewb_date: parts[4],
-          valid_upto: parts[5],
-          supply_type: parts[6],
-          sub_supply_type: parts[7],
-          transporter_id: parts[8] === 'NULL' ? null : parts[8],
-          transporter_name: parts[9] === 'NULL' ? null : parts[9],
-          trans_doc_no: parts[10] === 'NULL' ? null : parts[10],
-          trans_mode: parts[11],
-          distance_km: Number(parts[12] || 0),
-          vehicle_no: parts[13] === 'NULL' ? null : parts[13],
-          vehicle_type: parts[14],
-          from_place: parts[15],
-          from_pincode: Number(parts[16] || 0),
-          to_place: parts[17],
-          to_pincode: Number(parts[18] || 0),
-          total_value_paise: Number(parts[19] || 0),
-          part_b_status: parts[20],
-          status: parts[21] || 'ACTIVE',
-          created_at: parts[22] || new Date().toISOString(),
+          id: bindings[0],
+          document_type: 'INVOICE',
+          document_id: bindings[1],
+          ewb_number: bindings[2],
+          ewb_date: bindings[3],
+          valid_upto: bindings[4],
+          supply_type: 'O',
+          sub_supply_type: '1',
+          transporter_id: bindings[5],
+          transporter_name: bindings[6],
+          trans_doc_no: bindings[7],
+          trans_mode: bindings[8],
+          distance_km: Number(bindings[9] || 0),
+          vehicle_no: bindings[10],
+          vehicle_type: bindings[11],
+          from_place: bindings[12],
+          from_pincode: Number(bindings[13] || 0),
+          to_place: bindings[14],
+          to_pincode: Number(bindings[15] || 0),
+          total_value_paise: Number(bindings[16] || 0),
+          part_b_status: bindings[17],
+          status: 'ACTIVE',
+          created_at: bindings[18] || new Date().toISOString(),
         };
         this.eWayBills.push(row);
+      } else {
+        const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
+        if (valuesMatch) {
+          const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+          const row = {
+            id: parts[0],
+            document_type: parts[1],
+            document_id: parts[2],
+            ewb_number: parts[3],
+            ewb_date: parts[4],
+            valid_upto: parts[5],
+            supply_type: parts[6],
+            sub_supply_type: parts[7],
+            transporter_id: parts[8] === 'NULL' ? null : parts[8],
+            transporter_name: parts[9] === 'NULL' ? null : parts[9],
+            trans_doc_no: parts[10] === 'NULL' ? null : parts[10],
+            trans_mode: parts[11],
+            distance_km: Number(parts[12] || 0),
+            vehicle_no: parts[13] === 'NULL' ? null : parts[13],
+            vehicle_type: parts[14],
+            from_place: parts[15],
+            from_pincode: Number(parts[16] || 0),
+            to_place: parts[17],
+            to_pincode: Number(parts[18] || 0),
+            total_value_paise: Number(parts[19] || 0),
+            part_b_status: parts[20],
+            status: parts[21] || 'ACTIVE',
+            created_at: parts[22] || new Date().toISOString(),
+          };
+          this.eWayBills.push(row);
+        }
       }
       return this.cursor([]);
     }
 
     if (sql.startsWith('SELECT * FROM e_way_bills WHERE id =')) {
-      const match = sql.match(/WHERE id = '([^']+)'/);
-      const id = match ? match[1] : '';
+      const id = sql.includes('?') ? bindings[0] : (sql.match(/WHERE id = '([^']+)'/)?.[1] || '');
       const ewb = this.eWayBills.find((w) => w.id === id);
       return this.cursor(ewb ? [ewb] : []);
     }
 
     if (sql.startsWith('SELECT * FROM e_way_bills WHERE document_id =')) {
-      const match = sql.match(/WHERE document_id = '([^']+)'/);
-      const id = match ? match[1] : '';
+      const id = sql.includes('?') ? bindings[0] : (sql.match(/WHERE document_id = '([^']+)'/)?.[1] || '');
       const ewb = this.eWayBills.find((w) => w.document_id === id);
       return this.cursor(ewb ? [ewb] : []);
     }
 
     if (sql.startsWith('UPDATE e_way_bills SET')) {
-      const idMatch = sql.match(/WHERE id = '([^']+)'/);
-      const id = idMatch ? idMatch[1] : '';
+      const id = sql.includes('WHERE id = ?') ? bindings[bindings.length - 1] : (sql.match(/WHERE id = '([^']+)'/)?.[1] || '');
       const ewb = this.eWayBills.find((w) => w.id === id);
       if (ewb) {
-        if (sql.includes("status = 'CANCELLED'")) ewb.status = 'CANCELLED';
-        const vehMatch = sql.match(/vehicle_no = '([^']+)'/);
-        if (vehMatch) ewb.vehicle_no = vehMatch[1];
-        if (sql.includes("part_b_status = 'UPDATED'")) ewb.part_b_status = 'UPDATED';
+        if (sql.includes("status = 'CANCELLED'")) {
+          ewb.status = 'CANCELLED';
+        }
+        if (sql.includes('vehicle_no = ?')) {
+          ewb.vehicle_no = bindings[0];
+          ewb.valid_upto = bindings[1];
+          ewb.part_b_status = 'UPDATED';
+        } else {
+          const vehMatch = sql.match(/vehicle_no = '([^']+)'/);
+          if (vehMatch) ewb.vehicle_no = vehMatch[1];
+          if (sql.includes("part_b_status = 'UPDATED'")) ewb.part_b_status = 'UPDATED';
+        }
       }
       return this.cursor([]);
     }
