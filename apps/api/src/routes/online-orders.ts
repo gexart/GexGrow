@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { Env } from '../types';
+import { requirePublicBusinessId, verifyOrderWebhook } from '../middleware/entitlement';
 import type { BusinessVariables } from '../middleware/tenant';
 
 export const onlineOrdersRouter = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
@@ -10,7 +11,7 @@ function getStub(c: any) {
   return (
     c.get('businessStub') ||
     c.env.BUSINESS_DO.get(
-      c.env.BUSINESS_DO.idFromName(c.req.header('X-Business-Id') || 'biz_default'),
+      c.env.BUSINESS_DO.idFromName(requirePublicBusinessId(c)),
     )
   );
 }
@@ -95,8 +96,18 @@ onlineOrdersRouter.get('/orders', async (c) => {
 });
 
 onlineOrdersRouter.post('/webhook', async (c) => {
+  const businessId = requirePublicBusinessId(c);
+  const raw = await c.req.text();
+  if (!(await verifyOrderWebhook(c.env, businessId, raw, c.req.header('X-GexGrow-Signature') ?? ''))) {
+    return c.json({ success: false, error: 'Invalid signature' }, 401);
+  }
   const stub = getStub(c);
-  const body = await c.req.json().catch(() => ({}));
+  let body: unknown = {};
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    body = {};
+  }
   const parsed = webhookSchema.safeParse(body);
   if (!parsed.success) {
     return c.json({ success: false, error: parsed.error.issues[0]?.message }, 400);

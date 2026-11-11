@@ -169,34 +169,24 @@ export class OnlineOrderService {
     const autoAccept = params.isAutoAccept !== false ? 1 : 0;
     const active = params.isActive !== false ? 1 : 0;
 
-    this.sql.exec(`
-      INSERT INTO online_order_configs (
+    this.sql.exec(
+      `INSERT INTO online_order_configs (
         id, branch_id, provider, api_key_encrypted, username,
-        store_id_swiggy, store_id_zomato, is_auto_accept, is_active,
-        created_at, updated_at
-      )
-      VALUES (
-        '${id}', '${params.branchId}', '${params.provider || 'URBANPIPER'}',
-        '${params.apiKeyEncrypted || ''}', '${params.username || ''}',
-        '${params.storeIdSwiggy || ''}', '${params.storeIdZomato || ''}',
-        ${autoAccept}, ${active}, '${now}', '${now}'
-      )
-    `);
+        store_id_swiggy, store_id_zomato, is_auto_accept, is_active, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id, params.branchId, params.provider || 'URBANPIPER', params.apiKeyEncrypted || '', params.username || '',
+      params.storeIdSwiggy || '', params.storeIdZomato || '', autoAccept, active, now, now,
+    );
 
     return { id, ...params, isAutoAccept: autoAccept === 1, isActive: active === 1 };
   }
 
   getConfig(branchId: string) {
-    const cursor = this.sql.exec(
-      `SELECT * FROM online_order_configs WHERE branch_id = '${branchId}' ORDER BY created_at DESC LIMIT 1`,
-    );
-    const row = cursor.next();
-    if (row.done || !row.value) return null;
-    return {
-      ...row.value,
-      isAutoAccept: Boolean(row.value.is_auto_accept),
-      isActive: Boolean(row.value.is_active),
-    };
+    const row = this.sql
+      .exec(`SELECT * FROM online_order_configs WHERE branch_id = ? ORDER BY created_at DESC LIMIT 1`, String(branchId))
+      .toArray()[0];
+    if (!row) return null;
+    return { ...row, isAutoAccept: Boolean(row.is_auto_accept), isActive: Boolean(row.is_active) };
   }
 
   // ==========================================
@@ -215,44 +205,31 @@ export class OnlineOrderService {
     const now = new Date().toISOString();
     const avail = params.isAvailable !== false ? 1 : 0;
 
-    this.sql.exec(`
-      INSERT INTO online_menu_mappings (
-        id, branch_id, item_id, platform, platform_item_id,
-        price_paise, is_available, created_at, updated_at
-      )
-      VALUES (
-        '${id}', '${params.branchId}', '${params.itemId}', '${params.platform}',
-        '${params.platformItemId || ''}', ${params.pricePaise}, ${avail}, '${now}', '${now}'
-      )
-    `);
+    this.sql.exec(
+      `INSERT INTO online_menu_mappings (
+        id, branch_id, item_id, platform, platform_item_id, price_paise, is_available, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id, params.branchId, params.itemId, params.platform, params.platformItemId || '', Math.trunc(params.pricePaise), avail, now, now,
+    );
 
     return { id, ...params, isAvailable: avail === 1 };
   }
 
   listMenuMappings(branchId: string, platform?: string) {
-    const cursor = this.sql.exec(`
-      SELECT m.*, i.name as item_name, i.selling_price_paise as base_price_paise
-      FROM online_menu_mappings m
-      JOIN items i ON m.item_id = i.id
-      WHERE m.branch_id = '${branchId}'
-      ${platform ? `AND m.platform = '${platform}'` : ''}
-    `);
-    const list: any[] = [];
-    let r = cursor.next();
-    while (!r.done && r.value) {
-      list.push({ ...r.value, is_available: Boolean(r.value.is_available) });
-      r = cursor.next();
-    }
-    return list;
+    const base = `SELECT m.*, i.name as item_name, i.sale_price_paise as base_price_paise
+      FROM online_menu_mappings m JOIN items i ON m.item_id = i.id WHERE m.branch_id = ?`;
+    const rows = platform
+      ? this.sql.exec(`${base} AND m.platform = ?`, String(branchId), String(platform)).toArray()
+      : this.sql.exec(base, String(branchId)).toArray();
+    return rows.map((r: any) => ({ ...r, is_available: Boolean(r.is_available) }));
   }
 
   async toggleItemAvailability(branchId: string, itemId: string, isAvailable: boolean) {
     const now = new Date().toISOString();
-    this.sql.exec(`
-      UPDATE online_menu_mappings
-      SET is_available = ${isAvailable ? 1 : 0}, updated_at = '${now}'
-      WHERE branch_id = '${branchId}' AND item_id = '${itemId}'
-    `);
+    this.sql.exec(
+      `UPDATE online_menu_mappings SET is_available = ?, updated_at = ? WHERE branch_id = ? AND item_id = ?`,
+      isAvailable ? 1 : 0, now, String(branchId), String(itemId),
+    );
     await this.provider.setItemAvailability(branchId, itemId, isAvailable);
     return { branchId, itemId, isAvailable };
   }
@@ -261,56 +238,123 @@ export class OnlineOrderService {
   // 3. INCOMING ORDER LIFECYCLE (6.3)
   // ==========================================
 
+  /**
+   * Creates the kitchen side of an online order: a restaurant order (DELIVERY / DINE_IN for QR), a KOT and its
+   * KOT items, so the kitchen display shows the dishes. Returns the KOT id.
+   */
+  private createKitchenTicket(o: {
+    branchId: string;
+    channel: string;
+    customerName?: string;
+    customerPhone?: string;
+    items: Array<{ id: string; name: string; quantity: number; ratePaise: number; notes?: string }>;
+    subtotalPaise: number;
+    taxPaise: number;
+    totalPaise: number;
+    tableId?: string;
+  }): string {
+    const now = new Date().toISOString();
+    const restaurantOrderId = `ro_${newId()}`;
+    const kotId = `kot_${newId()}`;
+    const tag = String(o.channel).substring(0, 3);
+    this.sql.exec(
+      `INSERT INTO restaurant_orders (id, order_no, branch_id, table_id, order_type, customer_phone, customer_name, status,
+         subtotal_paise, tax_total_paise, total_paise, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'OPEN', ?, ?, ?, ?)`,
+      restaurantOrderId, `ONL-${tag}-${newId().slice(0, 8)}`, o.branchId, o.tableId ?? null,
+      o.channel === 'DIRECT_QR' ? 'DINE_IN' : 'DELIVERY', o.customerPhone ?? null, o.customerName ?? null,
+      Math.trunc(o.subtotalPaise), Math.trunc(o.taxPaise), Math.trunc(o.totalPaise), now,
+    );
+    this.sql.exec(
+      `INSERT INTO kots (id, kot_no, order_id, branch_id, table_id, token_no, kitchen_notes, status, printed_at, created_at)
+       VALUES (?, ?, ?, ?, ?, 1, ?, 'PRINTED', ?, ?)`,
+      kotId, `KOT-${tag}-${newId().slice(0, 8)}`, restaurantOrderId, o.branchId, o.tableId ?? null, `Online ${o.channel} order`, now, now,
+    );
+    for (const it of o.items) {
+      // Map to the catalogue item (menu item id or item id); unknown aggregator items are kept on the order JSON only.
+      const item = this.sql
+        .exec(
+          `SELECT i.id, COALESCE(m.station, 'Kitchen') AS station FROM items i LEFT JOIN menu_items m ON m.item_id = i.id
+           WHERE i.id = ? OR m.id = ? LIMIT 1`,
+          String(it.id),
+          String(it.id),
+        )
+        .toArray()[0] as { id: string; station: string } | undefined;
+      if (!item) continue;
+      this.sql.exec(
+        `INSERT INTO kot_items (id, kot_id, menu_item_id, name, quantity_thousandths, station, unit_price_paise, notes, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PREPARING')`,
+        `koti_${newId()}`, kotId, item.id, String(it.name), Math.trunc(Number(it.quantity) * 1000), item.station,
+        Math.trunc(Number(it.ratePaise) || 0), it.notes ?? null,
+      );
+    }
+    return kotId;
+  }
+
   async processIncomingOrder(input: IncomingOrderInput) {
+    // Aggregators retry webhooks: the same channel order is processed only once.
+    const dup = this.sql
+      .exec(
+        `SELECT id, status, kot_id FROM online_orders WHERE order_id_channel = ? AND channel = ? LIMIT 1`,
+        String(input.orderIdChannel),
+        String(input.channel),
+      )
+      .toArray()[0];
+    if (dup) {
+      return {
+        id: dup.id,
+        orderIdChannel: input.orderIdChannel,
+        channel: input.channel,
+        status: dup.status,
+        autoAccepted: false,
+        kotId: dup.kot_id || null,
+        totalPaise: Math.trunc(input.totalPaise),
+        commissionPaise: 0,
+        netPayoutPaise: 0,
+        duplicate: true,
+      };
+    }
     const id = `ord_onl_${newId()}`;
     const now = new Date().toISOString();
-    const tax = input.taxPaise || 0;
-    const discount = input.discountPaise || 0;
+    const tax = Math.trunc(input.taxPaise || 0);
+    const discount = Math.trunc(input.discountPaise || 0);
+    const total = Math.trunc(input.totalPaise);
+    const subtotal = Math.trunc(input.subtotalPaise);
 
-    // Calculate commission (default 20% on aggregators, 0% on direct)
+    // Commission: default 20% on aggregators, 0% on own channels
     const commPct = input.channel === 'DIRECT_QR' || input.channel === 'DIRECT_WEB' ? 0 : input.commissionPercent || 20;
-    const commissionPaise = Math.round((input.totalPaise * commPct) / 100);
-    const netPayoutPaise = input.totalPaise - commissionPaise;
+    const commissionPaise = Math.round((total * commPct) / 100);
+    const netPayoutPaise = total - commissionPaise;
 
-    // Check config for auto-accept
     const config = this.getConfig(input.branchId);
     const autoAccept = config ? config.isAutoAccept : true;
     const initialStatus = autoAccept ? 'ACCEPTED' : 'PLACED';
 
-    // Auto KOT generation
-    let kotId = `kot_${newId()}`;
-    const kotNo = `KOT-${input.channel.substring(0, 3)}-${Math.floor(100 + Math.random() * 900)}`;
-
+    let kotId = '';
     if (autoAccept) {
-      this.sql.exec(`
-        INSERT INTO kots (id, kot_no, order_id, branch_id, table_id, token_no, kitchen_notes, status, printed_at, created_at)
-        VALUES ('${kotId}', '${kotNo}', '${id}', '${input.branchId}', 'ONLINE', 1, 'Online ${input.channel} order', 'PRINTED', '${now}', '${now}')
-      `);
+      kotId = this.createKitchenTicket({
+        branchId: input.branchId,
+        channel: input.channel,
+        customerName: input.customerName,
+        customerPhone: input.customerPhone,
+        items: input.items,
+        subtotalPaise: subtotal,
+        taxPaise: tax,
+        totalPaise: total,
+      });
       await this.provider.acceptOrder(input.orderIdChannel);
-    } else {
-      kotId = '';
     }
 
-    const itemsJson = JSON.stringify(input.items).replace(/'/g, "''");
-    const custName = (input.customerName || 'Online Guest').replace(/'/g, "''");
-    const custPhone = input.customerPhone || '';
-    const address = (input.deliveryAddress || '').replace(/'/g, "''");
-
-    this.sql.exec(`
-      INSERT INTO online_orders (
-        id, order_id_channel, channel, branch_id, customer_name,
-        customer_phone, delivery_address, items_json, subtotal_paise,
-        tax_paise, discount_paise, total_paise, commission_paise,
-        net_payout_paise, status, kot_id, placed_at, created_at, updated_at
-      )
-      VALUES (
-        '${id}', '${input.orderIdChannel}', '${input.channel}', '${input.branchId}',
-        '${custName}', '${custPhone}', '${address}', '${itemsJson}',
-        ${input.subtotalPaise}, ${tax}, ${discount}, ${input.totalPaise},
-        ${commissionPaise}, ${netPayoutPaise}, '${initialStatus}', '${kotId}',
-        '${now}', '${now}', '${now}'
-      )
-    `);
+    this.sql.exec(
+      `INSERT INTO online_orders (
+        id, order_id_channel, channel, branch_id, customer_name, customer_phone, delivery_address, items_json,
+        subtotal_paise, tax_paise, discount_paise, total_paise, commission_paise, net_payout_paise, status, kot_id,
+        placed_at, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id, String(input.orderIdChannel), String(input.channel), String(input.branchId), input.customerName || 'Online Guest',
+      input.customerPhone || '', input.deliveryAddress || '', JSON.stringify(input.items), subtotal, tax, discount, total,
+      commissionPaise, netPayoutPaise, initialStatus, kotId, now, now, now,
+    );
 
     return {
       id,
@@ -319,114 +363,76 @@ export class OnlineOrderService {
       status: initialStatus,
       autoAccepted: autoAccept,
       kotId: kotId || null,
-      totalPaise: input.totalPaise,
+      totalPaise: total,
       commissionPaise,
       netPayoutPaise,
     };
   }
 
+  private getOrder(orderId: string) {
+    const ord = this.sql.exec(`SELECT * FROM online_orders WHERE id = ? LIMIT 1`, String(orderId)).toArray()[0];
+    if (!ord) throw new Error('Order not found');
+    return ord;
+  }
+
   async acceptOrder(orderId: string) {
-    const cursor = this.sql.exec(`SELECT * FROM online_orders WHERE id = '${orderId}' LIMIT 1`);
-    const row = cursor.next();
-    if (row.done || !row.value) throw new Error('Order not found');
-    const ord = row.value;
-
+    const ord = this.getOrder(orderId);
     const now = new Date().toISOString();
-    const kotId = `kot_${newId()}`;
-    const kotNo = `KOT-${ord.channel.substring(0, 3)}-${Math.floor(100 + Math.random() * 900)}`;
-
-    this.sql.exec(`
-      INSERT INTO kots (id, kot_no, order_id, branch_id, table_id, token_no, kitchen_notes, status, printed_at, created_at)
-      VALUES ('${kotId}', '${kotNo}', '${orderId}', '${ord.branch_id}', 'ONLINE', 1, 'Online ${ord.channel} order', 'PRINTED', '${now}', '${now}')
-    `);
-
-    this.sql.exec(`
-      UPDATE online_orders
-      SET status = 'ACCEPTED', kot_id = '${kotId}', updated_at = '${now}'
-      WHERE id = '${orderId}'
-    `);
+    const kotId = this.createKitchenTicket({
+      branchId: String(ord.branch_id),
+      channel: String(ord.channel),
+      customerName: ord.customer_name ? String(ord.customer_name) : undefined,
+      customerPhone: ord.customer_phone ? String(ord.customer_phone) : undefined,
+      items: JSON.parse(String(ord.items_json || '[]')),
+      subtotalPaise: Number(ord.subtotal_paise),
+      taxPaise: Number(ord.tax_paise),
+      totalPaise: Number(ord.total_paise),
+    });
+    this.sql.exec(`UPDATE online_orders SET status = 'ACCEPTED', kot_id = ?, updated_at = ? WHERE id = ?`, kotId, now, String(orderId));
 
     await this.provider.acceptOrder(ord.order_id_channel);
     return { orderId, status: 'ACCEPTED', kotId };
   }
 
   async rejectOrder(orderId: string, reason: string) {
-    const cursor = this.sql.exec(`SELECT * FROM online_orders WHERE id = '${orderId}' LIMIT 1`);
-    const row = cursor.next();
-    if (row.done || !row.value) throw new Error('Order not found');
-    const ord = row.value;
-
-    const now = new Date().toISOString();
-    this.sql.exec(`
-      UPDATE online_orders
-      SET status = 'CANCELLED', updated_at = '${now}'
-      WHERE id = '${orderId}'
-    `);
-
+    const ord = this.getOrder(orderId);
+    this.sql.exec(`UPDATE online_orders SET status = 'CANCELLED', updated_at = ? WHERE id = ?`, new Date().toISOString(), String(orderId));
     await this.provider.rejectOrder(ord.order_id_channel, reason);
     return { orderId, status: 'CANCELLED', reason };
   }
 
   async markOrderReady(orderId: string) {
-    const cursor = this.sql.exec(`SELECT * FROM online_orders WHERE id = '${orderId}' LIMIT 1`);
-    const row = cursor.next();
-    if (row.done || !row.value) throw new Error('Order not found');
-    const ord = row.value;
-
-    const now = new Date().toISOString();
-    this.sql.exec(`
-      UPDATE online_orders
-      SET status = 'READY', updated_at = '${now}'
-      WHERE id = '${orderId}'
-    `);
-
+    const ord = this.getOrder(orderId);
+    this.sql.exec(`UPDATE online_orders SET status = 'READY', updated_at = ? WHERE id = ?`, new Date().toISOString(), String(orderId));
     await this.provider.markReady(ord.order_id_channel);
     return { orderId, status: 'READY' };
   }
 
   async markOrderDispatched(orderId: string, riderDetails?: { name?: string; phone?: string }) {
-    const cursor = this.sql.exec(`SELECT * FROM online_orders WHERE id = '${orderId}' LIMIT 1`);
-    const row = cursor.next();
-    if (row.done || !row.value) throw new Error('Order not found');
-    const ord = row.value;
-
-    const now = new Date().toISOString();
-    const riderName = riderDetails?.name ? `'${riderDetails.name.replace(/'/g, "''")}'` : 'NULL';
-    const riderPhone = riderDetails?.phone ? `'${riderDetails.phone}'` : 'NULL';
-
-    this.sql.exec(`
-      UPDATE online_orders
-      SET status = 'DISPATCHED',
-          rider_name = ${riderName},
-          rider_phone = ${riderPhone},
-          rider_status = 'ON_THE_WAY',
-          updated_at = '${now}'
-      WHERE id = '${orderId}'
-    `);
-
+    const ord = this.getOrder(orderId);
+    this.sql.exec(
+      `UPDATE online_orders SET status = 'DISPATCHED', rider_name = ?, rider_phone = ?, rider_status = 'ON_THE_WAY', updated_at = ? WHERE id = ?`,
+      riderDetails?.name ?? null, riderDetails?.phone ?? null, new Date().toISOString(), String(orderId),
+    );
     await this.provider.markDispatched(ord.order_id_channel);
     return { orderId, status: 'DISPATCHED', riderDetails };
   }
 
   listOrders(branchId?: string, status?: string) {
-    const cursor = this.sql.exec(`
-      SELECT * FROM online_orders
-      WHERE 1=1
-      ${branchId ? `AND branch_id = '${branchId}'` : ''}
-      ${status ? `AND status = '${status}'` : ''}
-      ORDER BY placed_at DESC
-      LIMIT 100
-    `);
-    const list: any[] = [];
-    let r = cursor.next();
-    while (!r.done && r.value) {
-      list.push({
-        ...r.value,
-        items: JSON.parse(r.value.items_json || '[]'),
-      });
-      r = cursor.next();
+    const where: string[] = [];
+    const args: unknown[] = [];
+    if (branchId) {
+      where.push('branch_id = ?');
+      args.push(String(branchId));
     }
-    return list;
+    if (status) {
+      where.push('status = ?');
+      args.push(String(status));
+    }
+    const rows = this.sql
+      .exec(`SELECT * FROM online_orders ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY placed_at DESC LIMIT 100`, ...args)
+      .toArray();
+    return rows.map((r: any) => ({ ...r, items: JSON.parse(r.items_json || '[]') }));
   }
 
   // ==========================================
@@ -434,50 +440,32 @@ export class OnlineOrderService {
   // ==========================================
 
   getPayoutReconciliation(branchId?: string) {
-    const cursor = this.sql.exec(`
-      SELECT channel,
-             count(*) as order_count,
-             sum(total_paise) as total_gross_paise,
-             sum(commission_paise) as total_commission_paise,
-             sum(net_payout_paise) as total_net_payout_paise
-      FROM online_orders
-      WHERE status != 'CANCELLED'
-      ${branchId ? `AND branch_id = '${branchId}'` : ''}
-      GROUP BY channel
-    `);
+    const q = `SELECT channel, count(*) as order_count, sum(total_paise) as total_gross_paise,
+                      sum(commission_paise) as total_commission_paise, sum(net_payout_paise) as total_net_payout_paise
+               FROM online_orders WHERE status != 'CANCELLED' ${branchId ? 'AND branch_id = ?' : ''} GROUP BY channel`;
+    const rows = (branchId ? this.sql.exec(q, String(branchId)) : this.sql.exec(q)).toArray();
 
     const channels: any[] = [];
-    let r = cursor.next();
     let totalGrossPaise = 0;
     let totalCommissionPaise = 0;
     let totalNetPayoutPaise = 0;
-
-    while (!r.done && r.value) {
-      const gross = Number(r.value.total_gross_paise || 0);
-      const comm = Number(r.value.total_commission_paise || 0);
-      const net = Number(r.value.total_net_payout_paise || 0);
-
+    for (const r of rows as any[]) {
+      const gross = Number(r.total_gross_paise || 0);
+      const comm = Number(r.total_commission_paise || 0);
+      const net = Number(r.total_net_payout_paise || 0);
       totalGrossPaise += gross;
       totalCommissionPaise += comm;
       totalNetPayoutPaise += net;
-
       channels.push({
-        channel: r.value.channel,
-        orderCount: Number(r.value.order_count || 0),
+        channel: r.channel,
+        orderCount: Number(r.order_count || 0),
         grossSalesPaise: gross,
         commissionPaise: comm,
         effectiveCommissionPercent: gross > 0 ? Number(((comm / gross) * 100).toFixed(1)) : 0,
         netPayoutPaise: net,
       });
-      r = cursor.next();
     }
-
-    return {
-      channels,
-      totalGrossPaise,
-      totalCommissionPaise,
-      totalNetPayoutPaise,
-    };
+    return { channels, totalGrossPaise, totalCommissionPaise, totalNetPayoutPaise };
   }
 
   // ==========================================
@@ -488,41 +476,49 @@ export class OnlineOrderService {
     const id = `tq_${newId()}`;
     const token = `qr_${newId()}`;
     const now = new Date().toISOString();
-
-    this.sql.exec(`
-      INSERT INTO table_qr_sessions (id, branch_id, table_id, session_token, status, created_at, updated_at)
-      VALUES ('${id}', '${branchId}', '${tableId}', '${token}', 'ACTIVE', '${now}', '${now}')
-    `);
-
+    this.sql.exec(
+      `INSERT INTO table_qr_sessions (id, branch_id, table_id, session_token, status, created_at, updated_at) VALUES (?, ?, ?, ?, 'ACTIVE', ?, ?)`,
+      id, String(branchId), String(tableId), token, now, now,
+    );
     const orderUrl = brandUrl('connect', `/order/table/${token}`);
     return { id, branchId, tableId, sessionToken: token, orderUrl };
   }
 
+  /** Guest order from a table QR (public). Prices come from the menu — never from the guest's browser. */
   async placeTableQrOrder(sessionToken: string, items: Array<{ id: string; name: string; quantity: number; ratePaise: number }>) {
-    const cursor = this.sql.exec(`SELECT * FROM table_qr_sessions WHERE session_token = '${sessionToken}' LIMIT 1`);
-    const session = cursor.next().value;
+    const session = this.sql
+      .exec(`SELECT * FROM table_qr_sessions WHERE session_token = ? AND status = 'ACTIVE' LIMIT 1`, String(sessionToken))
+      .toArray()[0];
     if (!session) throw new Error('Invalid QR session token');
+    if (!Array.isArray(items) || items.length === 0 || items.length > 100) throw new Error('Invalid order');
 
-    const subtotal = items.reduce((sum, i) => sum + i.quantity * i.ratePaise, 0);
-    const tax = Math.round(subtotal * 0.05); // 5% GST
+    const priced = items.map((i) => {
+      const qty = Math.trunc(Number(i.quantity));
+      if (!Number.isFinite(qty) || qty < 1 || qty > 100) throw new Error('Invalid quantity');
+      const menu = this.sql
+        .exec(`SELECT id, name, price_paise FROM menu_items WHERE (id = ? OR item_id = ?) AND is_available = 1 LIMIT 1`, String(i.id), String(i.id))
+        .toArray()[0] as { id: string; name: string; price_paise: number } | undefined;
+      if (!menu) throw new Error('One of the dishes is not available');
+      return { id: String(i.id), name: menu.name, quantity: qty, ratePaise: Number(menu.price_paise) };
+    });
+
+    const subtotal = priced.reduce((sum, i) => sum + i.quantity * i.ratePaise, 0);
+    const tax = Math.round(subtotal * 0.05); // 5% GST (restaurant service)
     const total = subtotal + tax;
 
     const orderRes = await this.processIncomingOrder({
-      orderIdChannel: `QR-${sessionToken.substring(0, 8)}`,
+      orderIdChannel: `QR-${newId().slice(0, 10)}`,
       channel: 'DIRECT_QR',
       branchId: session.branch_id,
       customerName: `Table ${session.table_id} Guest`,
-      items,
+      items: priced,
       subtotalPaise: subtotal,
       taxPaise: tax,
       totalPaise: total,
       commissionPercent: 0,
     });
 
-    const now = new Date().toISOString();
-    this.sql.exec(`UPDATE table_qr_sessions SET status = 'ORDERED', updated_at = '${now}' WHERE session_token = '${sessionToken}'`);
-
+    this.sql.exec(`UPDATE table_qr_sessions SET status = 'ORDERED', updated_at = ? WHERE session_token = ?`, new Date().toISOString(), String(sessionToken));
     return orderRes;
   }
 }
-

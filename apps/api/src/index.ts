@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import { HTTPException } from 'hono/http-exception';
 import { BusinessDO } from './business-do';
 import type { BusinessVariables } from './middleware/tenant';
 import { requireAuth, superAdminOnly } from './middleware/auth';
@@ -70,6 +71,7 @@ app.use(
 
 // Never leak internals: log server-side, return a generic error.
 app.onError((err, c) => {
+  if (err instanceof HTTPException) return c.json({ error: err.message, code: 'BAD_REQUEST' }, err.status);
   console.error('[api error]', c.req.method, c.req.path, err instanceof Error ? err.stack ?? err.message : err);
   return c.json({ error: 'Something went wrong. Please try again.', code: 'INTERNAL_ERROR' }, 500);
 });

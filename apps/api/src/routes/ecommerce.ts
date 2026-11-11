@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { Env } from '../types';
+import { requirePublicBusinessId } from '../middleware/entitlement';
 import type { BusinessVariables } from '../middleware/tenant';
 
 export const ecommerceRouter = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
@@ -10,7 +11,7 @@ function getStub(c: any) {
   return (
     c.get('businessStub') ||
     c.env.BUSINESS_DO.get(
-      c.env.BUSINESS_DO.idFromName(c.req.header('X-Business-Id') || 'biz_default'),
+      c.env.BUSINESS_DO.idFromName(requirePublicBusinessId(c)),
     )
   );
 }

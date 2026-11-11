@@ -68,3 +68,4 @@ Before taking GexPro live for real Indian business customers, the business owner
 - `OTP_PEPPER`, `JWT_SECRET`, `ENCRYPTION_KEY` set with `wrangler secret put` (production refuses to run without them).
 - Run `pnpm --filter @gexpro/api db:migrate:remote` once on the production D1.
 - Gexart GSTIN for SaaS invoices (placeholder in `GEXART_ENTITY` must be replaced).
+- `ONLINE_ORDERS_WEBHOOK_SECRET`: shared secret with UrbanPiper/your aggregator connector. Webhooks must send `X-GexGrow-Signature` = hex HMAC-SHA256 of `<businessId>.<raw body>`. Without it production rejects all aggregator webhooks.

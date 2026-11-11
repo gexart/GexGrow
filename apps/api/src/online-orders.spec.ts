@@ -1,265 +1,39 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import {
-  OnlineOrderService,
-  DevUrbanPiperProvider,
-} from './services/online-ordering';
+import { OnlineOrderService, DevUrbanPiperProvider } from './services/online-ordering';
+import { BUSINESS_MIGRATION_SQL } from './db/business/migrations';
+import { seedBusinessDatabase } from './db/seeds/business';
+import { createTestBusinessSql } from './test-utils/d1';
 
-function splitSqlValues(str: string): string[] {
-  const result: string[] = [];
-  let current = '';
-  let inQuotes = false;
-  for (let i = 0; i < str.length; i++) {
-    const ch = str[i];
-    if (ch === "'") {
-      inQuotes = !inQuotes;
-    } else if (ch === ',' && !inQuotes) {
-      result.push(current.trim());
-      current = '';
-    } else {
-      current += ch;
-    }
+/** Real SQLite + real BusinessDO schema, with a biryani item on the menu at ₹280. */
+function setupDb() {
+  const sql = createTestBusinessSql(BUSINESS_MIGRATION_SQL);
+  seedBusinessDatabase(sql, { businessId: 'biz_test', businessName: 'Biryani House', stateCode: '19', address: 'Kolkata', phone: '9830000000' });
+  const unit = sql.raw.prepare('SELECT id FROM units LIMIT 1').get() as { id: string };
+  const tax = sql.raw.prepare('SELECT id FROM tax_rates LIMIT 1').get() as { id: string };
+  const now = new Date().toISOString();
+  sql.raw
+    .prepare(`INSERT INTO items (id, name, type, unit_id, tax_rate_id, sale_price_paise, is_active, created_at, updated_at) VALUES ('item_biryani', 'Dum Biryani', 'GOODS', ?, ?, 28000, 1, ?, ?)`)
+    .run(unit.id, tax.id, now, now);
+  for (const br of ['br_saltlake', 'br_1']) {
+    sql.raw
+      .prepare(`INSERT INTO branches (id, name, code, state_code, address, phone, is_default, created_at, updated_at) VALUES (?, ?, ?, '19', 'Kolkata', '9830000000', 0, ?, ?)`)
+      .run(br, br, br.toUpperCase(), now, now);
   }
-  if (current) result.push(current.trim());
-  return result;
-}
-
-class MockOnlineOrderSql {
-  public configs: any[] = [];
-  public menuMappings: any[] = [];
-  public onlineOrders: any[] = [];
-  public kots: any[] = [];
-  public tableSessions: any[] = [];
-  public items: any[] = [];
-
-  constructor() {
-    this.seed();
-  }
-
-  private seed() {
-    this.items.push(
-      { id: 'item_biryani', name: 'Dum Biryani', selling_price_paise: 28000 },
-      { id: 'item_paneer', name: 'Paneer Butter Masala', selling_price_paise: 24000 },
-    );
-  }
-
-  exec(query: string) {
-    const q = query.trim();
-
-    if (q.startsWith('INSERT INTO online_order_configs')) {
-      const match = q.match(/VALUES\s*\((.*)\)/s);
-      if (match) {
-        const parts = match[1].split(',').map((p) => p.trim().replace(/^'|'$/g, ''));
-        this.configs.push({
-          id: parts[0],
-          branch_id: parts[1],
-          provider: parts[2],
-          api_key_encrypted: parts[3],
-          username: parts[4],
-          store_id_swiggy: parts[5],
-          store_id_zomato: parts[6],
-          is_auto_accept: Number(parts[7]),
-          is_active: Number(parts[8]),
-          created_at: parts[9],
-        });
-      }
-      return { next: () => ({ done: true }) };
-    }
-
-    if (q.startsWith('INSERT INTO online_menu_mappings')) {
-      const match = q.match(/VALUES\s*\((.*)\)/s);
-      if (match) {
-        const parts = match[1].split(',').map((p) => p.trim().replace(/^'|'$/g, ''));
-        this.menuMappings.push({
-          id: parts[0],
-          branch_id: parts[1],
-          item_id: parts[2],
-          platform: parts[3],
-          platform_item_id: parts[4],
-          price_paise: Number(parts[5]),
-          is_available: Number(parts[6]),
-          created_at: parts[7],
-        });
-      }
-      return { next: () => ({ done: true }) };
-    }
-
-    if (q.startsWith('INSERT INTO online_orders')) {
-      const match = q.match(/VALUES\s*\((.*)\)/s);
-      if (match) {
-        const parts = splitSqlValues(match[1]).map((p) => p.trim().replace(/^'|'$/g, ''));
-        this.onlineOrders.push({
-          id: parts[0],
-          order_id_channel: parts[1],
-          channel: parts[2],
-          branch_id: parts[3],
-          customer_name: parts[4],
-          customer_phone: parts[5],
-          delivery_address: parts[6],
-          items_json: parts[7],
-          subtotal_paise: Number(parts[8]),
-          tax_paise: Number(parts[9]),
-          discount_paise: Number(parts[10]),
-          total_paise: Number(parts[11]),
-          commission_paise: Number(parts[12]),
-          net_payout_paise: Number(parts[13]),
-          status: parts[14],
-          kot_id: parts[15],
-          placed_at: parts[16],
-          created_at: parts[17],
-        });
-      }
-      return { next: () => ({ done: true }) };
-    }
-
-    if (q.startsWith('INSERT INTO kots')) {
-      const match = q.match(/VALUES\s*\((.*)\)/s);
-      if (match) {
-        const parts = match[1].split(',').map((p) => p.trim().replace(/^'|'$/g, ''));
-        this.kots.push({
-          id: parts[0],
-          kot_no: parts[1],
-          order_id: parts[2],
-          branch_id: parts[3],
-          table_id: parts[4],
-          token_no: Number(parts[5]),
-          kitchen_notes: parts[6],
-          status: parts[7],
-          printed_at: parts[8],
-          created_at: parts[9],
-        });
-      }
-      return { next: () => ({ done: true }) };
-    }
-
-    if (q.startsWith('INSERT INTO table_qr_sessions')) {
-      const match = q.match(/VALUES\s*\((.*)\)/s);
-      if (match) {
-        const parts = match[1].split(',').map((p) => p.trim().replace(/^'|'$/g, ''));
-        this.tableSessions.push({
-          id: parts[0],
-          branch_id: parts[1],
-          table_id: parts[2],
-          session_token: parts[3],
-          status: parts[4],
-          created_at: parts[5],
-        });
-      }
-      return { next: () => ({ done: true }) };
-    }
-
-    if (q.startsWith('UPDATE online_orders')) {
-      for (const ord of this.onlineOrders) {
-        if (q.includes(`id = '${ord.id}'`)) {
-          if (q.includes("status = 'ACCEPTED'")) ord.status = 'ACCEPTED';
-          if (q.includes("status = 'CANCELLED'")) ord.status = 'CANCELLED';
-          if (q.includes("status = 'READY'")) ord.status = 'READY';
-          if (q.includes("status = 'DISPATCHED'")) {
-            ord.status = 'DISPATCHED';
-            ord.rider_status = 'ON_THE_WAY';
-          }
-        }
-      }
-      return { next: () => ({ done: true }) };
-    }
-
-    if (q.startsWith('UPDATE online_menu_mappings')) {
-      for (const m of this.menuMappings) {
-        if (q.includes(`item_id = '${m.item_id}'`)) {
-          if (q.includes('is_available = 1')) m.is_available = 1;
-          if (q.includes('is_available = 0')) m.is_available = 0;
-        }
-      }
-      return { next: () => ({ done: true }) };
-    }
-
-    if (q.startsWith('UPDATE table_qr_sessions')) {
-      for (const s of this.tableSessions) {
-        if (q.includes(`session_token = '${s.session_token}'`)) {
-          if (q.includes("status = 'ORDERED'")) s.status = 'ORDERED';
-        }
-      }
-      return { next: () => ({ done: true }) };
-    }
-
-    if (q.includes('SELECT * FROM online_order_configs')) {
-      const match = q.match(/branch_id = '([^']+)'/);
-      const bId = match ? match[1] : '';
-      const cfg = this.configs.find((c) => c.branch_id === bId);
-      return { next: () => (cfg ? { done: false, value: cfg } : { done: true }) };
-    }
-
-    if (q.includes('SELECT * FROM online_orders WHERE id =')) {
-      const match = q.match(/id = '([^']+)'/);
-      const id = match ? match[1] : '';
-      const ord = this.onlineOrders.find((o) => o.id === id);
-      return { next: () => (ord ? { done: false, value: ord } : { done: true }) };
-    }
-
-    if (q.includes('SELECT * FROM table_qr_sessions WHERE session_token =')) {
-      const match = q.match(/session_token = '([^']+)'/);
-      const token = match ? match[1] : '';
-      const s = this.tableSessions.find((x) => x.session_token === token);
-      return { next: () => (s ? { done: false, value: s } : { done: true }) };
-    }
-
-    if (q.includes('SELECT') && q.includes('FROM online_menu_mappings')) {
-      const list = this.menuMappings.map((m) => {
-        const itm = this.items.find((i) => i.id === m.item_id);
-        return {
-          ...m,
-          item_name: itm?.name,
-          base_price_paise: itm?.selling_price_paise,
-        };
-      });
-      let idx = 0;
-      return {
-        next: () => (idx < list.length ? { done: false, value: list[idx++] } : { done: true }),
-      };
-    }
-
-    if (q.includes('SELECT') && q.includes('FROM online_orders') && !q.includes('WHERE id =') && !q.includes('GROUP BY')) {
-      let idx = 0;
-      return {
-        next: () => (idx < this.onlineOrders.length ? { done: false, value: this.onlineOrders[idx++] } : { done: true }),
-      };
-    }
-
-    if (q.includes('GROUP BY channel')) {
-      const channelsMap: Record<string, any> = {};
-      for (const ord of this.onlineOrders) {
-        if (ord.status === 'CANCELLED') continue;
-        if (!channelsMap[ord.channel]) {
-          channelsMap[ord.channel] = {
-            channel: ord.channel,
-            order_count: 0,
-            total_gross_paise: 0,
-            total_commission_paise: 0,
-            total_net_payout_paise: 0,
-          };
-        }
-        channelsMap[ord.channel].order_count++;
-        channelsMap[ord.channel].total_gross_paise += ord.total_paise;
-        channelsMap[ord.channel].total_commission_paise += ord.commission_paise;
-        channelsMap[ord.channel].total_net_payout_paise += ord.net_payout_paise;
-      }
-      const values = Object.values(channelsMap);
-      let idx = 0;
-      return {
-        next: () => (idx < values.length ? { done: false, value: values[idx++] } : { done: true }),
-      };
-    }
-
-    return { next: () => ({ done: true }) };
-  }
+  sql.raw.prepare(`INSERT INTO menu_categories (id, name, sort_order, is_active, created_at) VALUES ('cat_main', 'Mains', 1, 1, ?)`).run(now);
+  sql.raw
+    .prepare(`INSERT INTO menu_items (id, item_id, category_id, name, price_paise, is_available, created_at) VALUES ('mi_biryani', 'item_biryani', 'cat_main', 'Dum Biryani', 28000, 1, ?)`)
+    .run(now);
+  return sql;
 }
 
 describe('Step 2.6 — Online Food Orders: Swiggy, Zomato & Own Ordering', () => {
-  let mockSql: MockOnlineOrderSql;
+  let db: ReturnType<typeof setupDb>;
   let service: OnlineOrderService;
+  const rows = (q: string) => db.raw.prepare(q).all() as Record<string, unknown>[];
 
   beforeEach(() => {
-    mockSql = new MockOnlineOrderSql();
-    service = new OnlineOrderService(mockSql, new DevUrbanPiperProvider());
+    db = setupDb();
+    service = new OnlineOrderService(db, new DevUrbanPiperProvider());
   });
 
   it('6.1 & 6.2 — Connection Config: saves credentials and auto-accept preference', () => {
@@ -299,7 +73,7 @@ describe('Step 2.6 — Online Food Orders: Swiggy, Zomato & Own Ordering', () =>
     // 2. Toggle item Out-of-Stock
     const toggled = await service.toggleItemAvailability('br_saltlake', 'item_biryani', false);
     expect(toggled.isAvailable).toBe(false);
-    expect(mockSql.menuMappings[0].is_available).toBe(0);
+    expect(rows('SELECT is_available FROM online_menu_mappings')[0]!.is_available).toBe(0);
   });
 
   it('6.4 — Webhook Ingestion & Auto-KOT: automatically accepts and creates KOT for kitchen', async () => {
@@ -326,9 +100,10 @@ describe('Step 2.6 — Online Food Orders: Swiggy, Zomato & Own Ordering', () =>
     expect(incoming.commissionPaise).toBe(13440);
     expect(incoming.netPayoutPaise).toBe(53760); // ₹672.00 - ₹134.40 = ₹537.60
 
-    expect(mockSql.onlineOrders.length).toBe(1);
-    expect(mockSql.kots.length).toBe(1);
-    expect(mockSql.kots[0].kitchen_notes).toContain('Online SWIGGY order');
+    expect(rows('SELECT id FROM online_orders').length).toBe(1);
+    const kots = rows('SELECT kitchen_notes FROM kots');
+    expect(kots.length).toBe(1);
+    expect(String(kots[0]!.kitchen_notes)).toContain('Online SWIGGY order');
   });
 
   it('6.5 — Manual Order Acceptance & Rider Dispatch Lifecycle', async () => {
@@ -362,7 +137,7 @@ describe('Step 2.6 — Online Food Orders: Swiggy, Zomato & Own Ordering', () =>
       phone: '9811223344',
     });
     expect(dispatched.status).toBe('DISPATCHED');
-    expect(mockSql.onlineOrders[0].status).toBe('DISPATCHED');
+    expect(rows('SELECT status FROM online_orders')[0]!.status).toBe('DISPATCHED');
   });
 
   it('6.6 — Payout Reconciliation Report: tracks gross sales, commission deductions, and net settlements', async () => {
@@ -409,6 +184,35 @@ describe('Step 2.6 — Online Food Orders: Swiggy, Zomato & Own Ordering', () =>
     expect(orderRes.autoAccepted).toBe(true);
     expect(orderRes.kotId).toBeDefined();
     expect(orderRes.commissionPaise).toBe(0); // 0% commission on own dine-in QR!
-    expect(mockSql.tableSessions[0].status).toBe('ORDERED');
+    expect(rows('SELECT status FROM table_qr_sessions')[0]!.status).toBe('ORDERED');
+  });
+});
+
+describe('Security: public online-order entry points', () => {
+  it('table QR orders are priced from the menu, not the guest browser', async () => {
+    const db = setupDb();
+    const service = new OnlineOrderService(db, new DevUrbanPiperProvider());
+    const qr = service.generateTableQr('br_1', 'T1');
+    const res = await service.placeTableQrOrder(qr.sessionToken, [{ id: 'item_biryani', name: 'x', quantity: 2, ratePaise: 1 }]);
+    expect(res.totalPaise).toBe(56000 + Math.round(56000 * 0.05));
+  });
+
+  it('a QR session token can be used once and injection strings are inert', async () => {
+    const db = setupDb();
+    const service = new OnlineOrderService(db, new DevUrbanPiperProvider());
+    await expect(service.placeTableQrOrder("x' OR '1'='1", [{ id: 'item_biryani', name: 'x', quantity: 1, ratePaise: 1 }])).rejects.toThrow(/Invalid QR/);
+    const qr = service.generateTableQr('br_1', 'T1');
+    await service.placeTableQrOrder(qr.sessionToken, [{ id: 'item_biryani', name: 'x', quantity: 1, ratePaise: 1 }]);
+    await expect(service.placeTableQrOrder(qr.sessionToken, [{ id: 'item_biryani', name: 'x', quantity: 1, ratePaise: 1 }])).rejects.toThrow(/Invalid QR/);
+  });
+
+  it('duplicate aggregator webhooks create only one order and one KOT', async () => {
+    const db = setupDb();
+    const service = new OnlineOrderService(db, new DevUrbanPiperProvider());
+    const order = { orderIdChannel: 'SWG-1', channel: 'SWIGGY' as const, branchId: 'br_1', customerName: "O'Neil'); DROP TABLE kots;--", items: [{ id: 'item_biryani', name: 'B', quantity: 1, ratePaise: 28000 }], subtotalPaise: 28000, totalPaise: 28000 };
+    await service.processIncomingOrder(order);
+    await service.processIncomingOrder(order);
+    expect((db.raw.prepare('SELECT COUNT(*) AS n FROM online_orders').get() as { n: number }).n).toBe(1);
+    expect((db.raw.prepare('SELECT COUNT(*) AS n FROM kots').get() as { n: number }).n).toBe(1);
   });
 });

@@ -1,4 +1,5 @@
 import type { Context, MiddlewareHandler, Next } from 'hono';
+import { HTTPException } from 'hono/http-exception';
 import {
   accessModeFor,
   moduleForApiPath,
@@ -161,3 +162,29 @@ export const businessGuard: MiddlewareHandler<{ Bindings: Env; Variables: GuardV
   if (memRes) return memRes;
   return requireEntitlement(c, next);
 };
+
+/**
+ * Business id for PUBLIC endpoints (no membership): must be sent explicitly and look like a real business id.
+ * Authenticated routes never use this — they get the verified stub from businessGuard.
+ */
+export function requirePublicBusinessId(c: Context): string {
+  const id = c.req.header('X-Business-Id') ?? '';
+  if (!/^biz_[a-z0-9]{8,40}$/.test(id)) throw new HTTPException(400, { message: 'Missing or invalid business id' });
+  return id;
+}
+
+/**
+ * Verifies an aggregator webhook: hex HMAC-SHA256 of `${businessId}.${rawBody}` with ONLINE_ORDERS_WEBHOOK_SECRET,
+ * sent in X-GexGrow-Signature. Production without a secret rejects every webhook.
+ */
+export async function verifyOrderWebhook(env: Env, businessId: string, rawBody: string, signature: string): Promise<boolean> {
+  const secret = env.ONLINE_ORDERS_WEBHOOK_SECRET;
+  if (!secret) return isDevOrTestEnv(env);
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${businessId}.${rawBody}`)));
+  const hex = Array.from(mac, (b) => b.toString(16).padStart(2, '0')).join('');
+  if (hex.length !== signature.length) return false;
+  let diff = 0;
+  for (let i = 0; i < hex.length; i++) diff |= hex.charCodeAt(i) ^ signature.charCodeAt(i);
+  return diff === 0;
+}

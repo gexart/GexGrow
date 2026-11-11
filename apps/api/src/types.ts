@@ -25,5 +25,7 @@ export interface Env {
   RAZORPAY_KEY_SECRET?: string;
   RAZORPAY_WEBHOOK_SECRET?: string;
   TURNSTILE_SECRET?: string;
+  /** HMAC secret for Swiggy/Zomato (UrbanPiper) order webhooks */
+  ONLINE_ORDERS_WEBHOOK_SECRET?: string;
 }
 
