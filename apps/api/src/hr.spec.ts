@@ -82,84 +82,122 @@ class MockHrSql {
     );
   }
 
-  exec(rawSql: string): { next: () => { done: boolean; value: any } } {
+  exec(rawSql: string, ...bindings: any[]): { next: () => { done: boolean; value: any } } {
     const sql = rawSql.replace(/\s+/g, ' ').trim();
 
     // 1. Employees
     if (sql.startsWith('SELECT id FROM hr_employees WHERE phone =')) {
-      const match = sql.match(/WHERE phone = '([^']+)'/);
-      const phone = match ? match[1] : '';
+      const phone = sql.includes('?') ? bindings[0] : (sql.match(/WHERE phone = '([^']+)'/)?.[1] || '');
       const emp = this.employees.find((e) => e.phone === phone);
       return this.cursor(emp ? [emp] : []);
     }
 
     if (sql.startsWith('INSERT INTO hr_employees')) {
-      const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
-      if (valuesMatch) {
-        const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+      if (bindings.length >= 20) {
         const emp = {
-          id: parts[0],
-          employee_code: parts[1],
-          name: parts[2],
-          phone: parts[3],
-          email: parts[4] === 'NULL' ? null : parts[4],
-          joining_date: parts[6],
-          department: parts[7],
-          designation: parts[8],
-          branch_id: parts[9],
-          basic_paise: Number(parts[14]),
-          hra_paise: Number(parts[15]),
-          allowances_paise: Number(parts[16]),
-          pf_opted: Number(parts[17]),
-          esi_opted: Number(parts[18]),
-          pt_state_code: parts[19],
-          status: parts[13] || 'ACTIVE',
+          id: bindings[0],
+          employee_code: bindings[1],
+          name: bindings[2],
+          phone: bindings[3],
+          email: bindings[4],
+          joining_date: bindings[6],
+          department: bindings[7],
+          designation: bindings[8],
+          branch_id: bindings[9],
+          basic_paise: Number(bindings[14]),
+          hra_paise: Number(bindings[15]),
+          allowances_paise: Number(bindings[16]),
+          pf_opted: Number(bindings[17]),
+          esi_opted: Number(bindings[18]),
+          pt_state_code: bindings[19],
+          status: 'ACTIVE',
         };
         this.employees.push(emp);
+      } else {
+        const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
+        if (valuesMatch) {
+          const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+          const emp = {
+            id: parts[0],
+            employee_code: parts[1],
+            name: parts[2],
+            phone: parts[3],
+            email: parts[4] === 'NULL' ? null : parts[4],
+            joining_date: parts[6],
+            department: parts[7],
+            designation: parts[8],
+            branch_id: parts[9],
+            basic_paise: Number(parts[14]),
+            hra_paise: Number(parts[15]),
+            allowances_paise: Number(parts[16]),
+            pf_opted: Number(parts[17]),
+            esi_opted: Number(parts[18]),
+            pt_state_code: parts[19],
+            status: parts[13] || 'ACTIVE',
+          };
+          this.employees.push(emp);
+        }
       }
       return this.cursor([]);
     }
 
-    if (sql.startsWith('SELECT * FROM hr_employees WHERE 1=1')) {
-      return this.cursor(this.employees);
+    if (sql.startsWith('SELECT * FROM hr_employees')) {
+      let rows = [...this.employees];
+      if (sql.includes('WHERE branch_id = ?')) {
+        rows = rows.filter((e) => e.branch_id === bindings[0]);
+      }
+      return this.cursor(rows);
     }
 
     // 2. Attendance
     if (sql.startsWith('SELECT id FROM hr_attendance WHERE employee_id =')) {
-      const empMatch = sql.match(/employee_id = '([^']+)'/);
-      const dateMatch = sql.match(/date = '([^']+)'/);
-      const att = this.attendance.find((a) => a.employee_id === empMatch?.[1] && a.date === dateMatch?.[1]);
+      const empId = sql.includes('?') ? bindings[0] : (sql.match(/employee_id = '([^']+)'/)?.[1] || '');
+      const date = sql.includes('?') ? bindings[1] : (sql.match(/date = '([^']+)'/)?.[1] || '');
+      const att = this.attendance.find((a) => a.employee_id === empId && a.date === date);
       return this.cursor(att ? [att] : []);
     }
 
     if (sql.startsWith('INSERT INTO hr_attendance')) {
-      const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
-      if (valuesMatch) {
-        const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+      if (bindings.length >= 10) {
         this.attendance.push({
-          id: parts[0],
-          employee_id: parts[1],
-          date: parts[2],
-          check_in_time: parts[3] === 'NULL' ? null : parts[3],
-          check_out_time: parts[4] === 'NULL' ? null : parts[4],
-          status: parts[8],
-          overtime_minutes: Number(parts[9] || 0),
-          approval_status: parts[10],
+          id: bindings[0],
+          employee_id: bindings[1],
+          date: bindings[2],
+          check_in_time: bindings[3],
+          check_out_time: bindings[4],
+          status: bindings[8],
+          overtime_minutes: Number(bindings[9] || 0),
+          approval_status: 'APPROVED',
         });
+      } else {
+        const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
+        if (valuesMatch) {
+          const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+          this.attendance.push({
+            id: parts[0],
+            employee_id: parts[1],
+            date: parts[2],
+            check_in_time: parts[3] === 'NULL' ? null : parts[3],
+            check_out_time: parts[4] === 'NULL' ? null : parts[4],
+            status: parts[8],
+            overtime_minutes: Number(parts[9] || 0),
+            approval_status: parts[10],
+          });
+        }
       }
       return this.cursor([]);
     }
 
     if (sql.startsWith('UPDATE hr_attendance SET check_out_time')) {
-      const idMatch = sql.match(/WHERE id = '([^']+)'/);
-      const att = this.attendance.find((a) => a.id === idMatch?.[1]);
+      const id = sql.includes('WHERE id = ?') ? bindings[3] : (sql.match(/WHERE id = '([^']+)'/)?.[1] || '');
+      const att = this.attendance.find((a) => a.id === id);
       if (att) att.status = 'PRESENT';
       return this.cursor([]);
     }
 
     if (sql.startsWith('UPDATE hr_attendance SET is_regularized = 1')) {
-      const idMatch = sql.match(/WHERE id = '([^']+)'/);
-      const att = this.attendance.find((a) => a.id === idMatch?.[1]);
+      const id = sql.includes('WHERE id = ?') ? bindings[1] : (sql.match(/WHERE id = '([^']+)'/)?.[1] || '');
+      const att = this.attendance.find((a) => a.id === id);
       if (att) {
         att.is_regularized = 1;
         att.approval_status = 'PENDING';
@@ -168,13 +206,25 @@ class MockHrSql {
     }
 
     if (sql.startsWith('UPDATE hr_attendance SET approval_status = \'APPROVED\'')) {
-      const idMatch = sql.match(/WHERE id = '([^']+)'/);
-      const att = this.attendance.find((a) => a.id === idMatch?.[1]);
+      const id = sql.includes('WHERE id = ?') ? bindings[0] : (sql.match(/WHERE id = '([^']+)'/)?.[1] || '');
+      const att = this.attendance.find((a) => a.id === id);
       if (att) {
         att.approval_status = 'APPROVED';
         att.status = 'PRESENT';
       }
       return this.cursor([]);
+    }
+
+    if (sql.startsWith('SELECT * FROM hr_attendance')) {
+      let rows = [...this.attendance];
+      if (sql.includes('date = ?') && sql.includes('employee_id = ?')) {
+        rows = rows.filter((a) => a.date === bindings[0] && a.employee_id === bindings[1]);
+      } else if (sql.includes('date = ?')) {
+        rows = rows.filter((a) => a.date === bindings[0]);
+      } else if (sql.includes('employee_id = ?')) {
+        rows = rows.filter((a) => a.employee_id === bindings[0]);
+      }
+      return this.cursor(rows);
     }
 
     // 3. Leaves
@@ -190,133 +240,203 @@ class MockHrSql {
       return this.cursor([]);
     }
     if (sql.startsWith('INSERT INTO hr_leave_requests')) {
-      const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
-      if (valuesMatch) {
-        const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+      if (bindings.length >= 7) {
         this.leaveRequests.push({
-          id: parts[0],
-          employee_id: parts[1],
-          leave_type_id: parts[2],
-          start_date: parts[3],
-          end_date: parts[4],
-          total_days: Number(parts[5]),
-          reason: parts[6],
+          id: bindings[0],
+          employee_id: bindings[1],
+          leave_type_id: bindings[2],
+          start_date: bindings[3],
+          end_date: bindings[4],
+          total_days: Number(bindings[5]),
+          reason: bindings[6],
           status: 'PENDING',
         });
+      } else {
+        const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
+        if (valuesMatch) {
+          const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+          this.leaveRequests.push({
+            id: parts[0],
+            employee_id: parts[1],
+            leave_type_id: parts[2],
+            start_date: parts[3],
+            end_date: parts[4],
+            total_days: Number(parts[5]),
+            reason: parts[6],
+            status: 'PENDING',
+          });
+        }
       }
       return this.cursor([]);
     }
     if (sql.startsWith('UPDATE hr_leave_requests SET status = \'APPROVED\'')) {
-      const idMatch = sql.match(/WHERE id = '([^']+)'/);
-      const req = this.leaveRequests.find((r) => r.id === idMatch?.[1]);
+      const id = sql.includes('WHERE id = ?') ? bindings[2] : (sql.match(/WHERE id = '([^']+)'/)?.[1] || '');
+      const req = this.leaveRequests.find((r) => r.id === id);
       if (req) req.status = 'APPROVED';
       return this.cursor([]);
     }
 
     // 4. Advances
     if (sql.startsWith('SELECT id, monthly_emi_paise, balance_paise FROM hr_salary_advances')) {
-      const idMatch = sql.match(/employee_id = '([^']+)'/);
-      const adv = this.salaryAdvances.find((a) => a.employee_id === idMatch?.[1] && a.status === 'ACTIVE');
+      const empId = sql.includes('?') ? bindings[0] : (sql.match(/employee_id = '([^']+)'/)?.[1] || '');
+      const adv = this.salaryAdvances.find((a) => a.employee_id === empId && a.status === 'ACTIVE');
       return this.cursor(adv ? [adv] : []);
     }
     if (sql.startsWith('INSERT INTO hr_salary_advances')) {
-      const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
-      if (valuesMatch) {
-        const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+      if (bindings.length >= 6) {
         this.salaryAdvances.push({
-          id: parts[0],
-          employee_id: parts[1],
-          amount_paise: Number(parts[2]),
-          monthly_emi_paise: Number(parts[4]),
-          balance_paise: Number(parts[5]),
+          id: bindings[0],
+          employee_id: bindings[1],
+          amount_paise: Number(bindings[2]),
+          monthly_emi_paise: Number(bindings[4]),
+          balance_paise: Number(bindings[5]),
           status: 'ACTIVE',
         });
+      } else {
+        const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
+        if (valuesMatch) {
+          const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+          this.salaryAdvances.push({
+            id: parts[0],
+            employee_id: parts[1],
+            amount_paise: Number(parts[2]),
+            monthly_emi_paise: Number(parts[4]),
+            balance_paise: Number(parts[5]),
+            status: 'ACTIVE',
+          });
+        }
       }
       return this.cursor([]);
     }
 
     // 5. Payroll runs & payslips
     if (sql.startsWith('INSERT INTO hr_payslips')) {
-      const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
-      if (valuesMatch) {
-        const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+      if (bindings.length >= 13) {
         this.payslips.push({
-          id: parts[0],
-          payroll_run_id: parts[1],
-          employee_id: parts[2],
-          basic_paise: Number(parts[6]),
-          gross_salary_paise: Number(parts[10]),
-          pf_paise: Number(parts[11]),
-          esi_paise: Number(parts[12]),
-          pt_paise: Number(parts[13]),
-          advance_deduction_paise: Number(parts[15]),
-          net_salary_paise: Number(parts[16]),
-          status: parts[17],
+          id: bindings[0],
+          payroll_run_id: bindings[1],
+          employee_id: bindings[2],
+          basic_paise: Number(bindings[3]),
+          gross_salary_paise: Number(bindings[6]),
+          pf_paise: Number(bindings[7]),
+          esi_paise: Number(bindings[8]),
+          pt_paise: Number(bindings[9]),
+          advance_deduction_paise: Number(bindings[10]),
+          net_salary_paise: Number(bindings[11]),
+          status: 'DRAFT',
         });
+      } else {
+        const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
+        if (valuesMatch) {
+          const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+          this.payslips.push({
+            id: parts[0],
+            payroll_run_id: parts[1],
+            employee_id: parts[2],
+            basic_paise: Number(parts[6]),
+            gross_salary_paise: Number(parts[10]),
+            pf_paise: Number(parts[11]),
+            esi_paise: Number(parts[12]),
+            pt_paise: Number(parts[13]),
+            advance_deduction_paise: Number(parts[15]),
+            net_salary_paise: Number(parts[16]),
+            status: parts[17],
+          });
+        }
       }
       return this.cursor([]);
     }
 
     if (sql.startsWith('INSERT INTO hr_payroll_runs')) {
-      const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
-      if (valuesMatch) {
-        const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+      if (bindings.length >= 11) {
         this.payrollRuns.push({
-          id: parts[0],
-          financial_year: parts[1],
-          month: Number(parts[2]),
-          year: Number(parts[3]),
-          status: parts[4],
-          total_gross_paise: Number(parts[5]),
-          total_deductions_paise: Number(parts[6]),
-          total_net_paise: Number(parts[7]),
-          total_pf_paise: Number(parts[8]),
-          total_esi_paise: Number(parts[9]),
-          total_pt_paise: Number(parts[10]),
+          id: bindings[0],
+          financial_year: bindings[1],
+          month: Number(bindings[2]),
+          year: Number(bindings[3]),
+          status: 'DRAFT',
+          total_gross_paise: Number(bindings[4]),
+          total_deductions_paise: Number(bindings[5]),
+          total_net_paise: Number(bindings[6]),
+          total_pf_paise: Number(bindings[7]),
+          total_esi_paise: Number(bindings[8]),
+          total_pt_paise: Number(bindings[9]),
         });
+      } else {
+        const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
+        if (valuesMatch) {
+          const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+          this.payrollRuns.push({
+            id: parts[0],
+            financial_year: parts[1],
+            month: Number(parts[2]),
+            year: Number(parts[3]),
+            status: parts[4],
+            total_gross_paise: Number(parts[5]),
+            total_deductions_paise: Number(parts[6]),
+            total_net_paise: Number(parts[7]),
+            total_pf_paise: Number(parts[8]),
+            total_esi_paise: Number(parts[9]),
+            total_pt_paise: Number(parts[10]),
+          });
+        }
       }
       return this.cursor([]);
     }
 
     if (sql.startsWith('SELECT * FROM hr_payroll_runs WHERE id =')) {
-      const match = sql.match(/WHERE id = '([^']+)'/);
-      const run = this.payrollRuns.find((r) => r.id === match?.[1]);
+      const id = sql.includes('?') ? bindings[0] : (sql.match(/WHERE id = '([^']+)'/)?.[1] || '');
+      const run = this.payrollRuns.find((r) => r.id === id);
       return this.cursor(run ? [run] : []);
     }
 
-    if (sql.startsWith('SELECT * FROM accounts WHERE code =')) {
-      const match = sql.match(/WHERE code = '([^']+)'/);
-      const acc = this.accounts.find((a) => a.code === match?.[1]);
+    if (sql.startsWith('SELECT id FROM accounts WHERE code =') || sql.startsWith('SELECT * FROM accounts WHERE code =')) {
+      const code = sql.includes('?') ? bindings[0] : (sql.match(/WHERE code = '([^']+)'/)?.[1] || '');
+      const acc = this.accounts.find((a) => a.code === code);
       return this.cursor(acc ? [acc] : []);
     }
 
     if (sql.startsWith('INSERT INTO journal_entries')) {
-      const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
-      if (valuesMatch) {
-        const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
-        this.journalEntries.push({ id: parts[0], entry_no: parts[1], date: parts[2] });
+      if (bindings.length >= 3) {
+        this.journalEntries.push({ id: bindings[0], entry_no: bindings[1], date: bindings[2] });
+      } else {
+        const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
+        if (valuesMatch) {
+          const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+          this.journalEntries.push({ id: parts[0], entry_no: parts[1], date: parts[2] });
+        }
       }
       return this.cursor([]);
     }
 
     if (sql.startsWith('INSERT INTO journal_lines')) {
-      const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
-      if (valuesMatch) {
-        const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+      if (bindings.length >= 5) {
         this.journalLines.push({
-          id: parts[0],
-          journal_entry_id: parts[1],
-          account_id: parts[2],
-          debit_paise: Number(parts[3]),
-          credit_paise: Number(parts[4]),
+          id: bindings[0],
+          journal_entry_id: bindings[1],
+          account_id: bindings[2],
+          debit_paise: Number(bindings[3]),
+          credit_paise: Number(bindings[4]),
         });
+      } else {
+        const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
+        if (valuesMatch) {
+          const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+          this.journalLines.push({
+            id: parts[0],
+            journal_entry_id: parts[1],
+            account_id: parts[2],
+            debit_paise: Number(parts[3]),
+            credit_paise: Number(parts[4]),
+          });
+        }
       }
       return this.cursor([]);
     }
 
     if (sql.startsWith('UPDATE hr_payroll_runs SET status = \'FINALIZED\'')) {
-      const match = sql.match(/WHERE id = '([^']+)'/);
-      const run = this.payrollRuns.find((r) => r.id === match?.[1]);
+      const id = sql.includes('WHERE id = ?') ? bindings[bindings.length - 1] : (sql.match(/WHERE id = '([^']+)'/)?.[1] || '');
+      const run = this.payrollRuns.find((r) => r.id === id);
       if (run) run.status = 'FINALIZED';
       return this.cursor([]);
     }
@@ -328,7 +448,9 @@ class MockHrSql {
 
     // CSV bank export join
     if (sql.includes('FROM hr_payslips p') && sql.includes('JOIN hr_employees e')) {
-      const joined = this.payslips.map((p) => {
+      const runId = sql.includes('WHERE p.payroll_run_id = ?') ? bindings[0] : (sql.match(/WHERE p\.payroll_run_id = '([^']+)'/)?.[1] || '');
+      const filtered = this.payslips.filter((p) => !runId || p.payroll_run_id === runId);
+      const joined = filtered.map((p) => {
         const emp = this.employees.find((e) => e.id === p.employee_id);
         return {
           ...p,

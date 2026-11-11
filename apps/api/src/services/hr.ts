@@ -1,8 +1,6 @@
 import { newId } from '@gexpro/shared';
-import { PostingService } from './posting';
 
 export interface CreateEmployeeInput {
-  employeeCode?: string;
   name: string;
   phone: string;
   email?: string;
@@ -20,7 +18,7 @@ export interface CreateEmployeeInput {
   allowancesPaise: number;
   pfOpted?: boolean;
   esiOpted?: boolean;
-  ptStateCode?: string;
+  ptStateCode?: string; // default '19' West Bengal
 }
 
 export interface RecordAttendanceInput {
@@ -28,20 +26,23 @@ export interface RecordAttendanceInput {
   date: string; // YYYY-MM-DD
   checkInTime?: string;
   checkOutTime?: string;
-  status?: 'PRESENT' | 'ABSENT' | 'HALF_DAY' | 'ON_LEAVE' | 'HOLIDAY';
-  overtimeMinutes?: number;
   selfieR2Key?: string;
-  latitude?: string;
-  longitude?: string;
+  latitude?: number;
+  longitude?: number;
+  status?: 'PRESENT' | 'ABSENT' | 'HALF_DAY' | 'ON_LEAVE';
+  overtimeMinutes?: number;
 }
 
 export class HrService {
-  constructor(
-    private sql: any,
-    private postingService?: PostingService,
-  ) {
-    if (!this.postingService) {
-      this.postingService = new PostingService(sql);
+  constructor(private sql: any) {
+    this.ensureTables();
+  }
+
+  private ensureTables() {
+    try {
+      this.getOrCreateLeaveTypes();
+    } catch {
+      // Ignored if table not ready
     }
   }
 
@@ -54,7 +55,8 @@ export class HrService {
 
     // Check duplicate phone
     const dupPhoneCursor = this.sql.exec(
-      `SELECT id FROM hr_employees WHERE phone = '${cleanedPhone}' LIMIT 1`,
+      `SELECT id FROM hr_employees WHERE phone = ? LIMIT 1`,
+      cleanedPhone,
     );
     const dupRow = dupPhoneCursor.next();
     if (!dupRow.done && dupRow.value) {
@@ -65,33 +67,41 @@ export class HrService {
     const id = `emp_${newId()}`;
     const now = new Date().toISOString();
 
-    const emailSql = input.email ? `'${input.email.trim()}'` : 'NULL';
-    const panSql = input.pan ? `'${input.pan.trim().toUpperCase()}'` : 'NULL';
-    const dept = input.department ? input.department.replace(/'/g, "''") : 'Operations';
-    const desig = input.designation ? input.designation.replace(/'/g, "''") : 'Staff';
-    const bankAccSql = input.bankAccountNumber ? `'${input.bankAccountNumber.trim()}'` : 'NULL';
-    const bankIfscSql = input.bankIfsc ? `'${input.bankIfsc.trim().toUpperCase()}'` : 'NULL';
-    const bankNameSql = input.bankName ? `'${input.bankName.replace(/'/g, "''")}'` : 'NULL';
+    const dept = input.department || 'Operations';
+    const desig = input.designation || 'Staff';
 
-    this.sql.exec(`
-      INSERT INTO hr_employees (
+    this.sql.exec(
+      `INSERT INTO hr_employees (
         id, employee_code, name, phone, email, pan, joining_date,
         department, designation, branch_id, user_id,
         bank_account_number_encrypted, bank_ifsc, bank_name, status,
         basic_paise, hra_paise, allowances_paise, pf_opted, esi_opted,
         pt_state_code, tax_regime, created_at, updated_at
       )
-      VALUES (
-        '${id}', '${code}', '${input.name.replace(/'/g, "''")}', '${cleanedPhone}',
-        ${emailSql}, ${panSql}, '${input.joiningDate}',
-        '${dept}', '${desig}', '${input.branchId}',
-        ${input.userId ? `'${input.userId}'` : 'NULL'},
-        ${bankAccSql}, ${bankIfscSql}, ${bankNameSql}, 'ACTIVE',
-        ${input.basicPaise || 1500000}, ${input.hraPaise || 600000}, ${input.allowancesPaise || 400000},
-        ${input.pfOpted !== false ? 1 : 0}, ${input.esiOpted !== false ? 1 : 0},
-        '${input.ptStateCode || '19'}', 'NEW', '${now}', '${now}'
-      )
-    `);
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?, ?, ?, ?, 'NEW', ?, ?)`,
+      id,
+      code,
+      input.name,
+      cleanedPhone,
+      input.email?.trim() || null,
+      input.pan?.trim().toUpperCase() || null,
+      input.joiningDate,
+      dept,
+      desig,
+      input.branchId,
+      input.userId || null,
+      input.bankAccountNumber?.trim() || null,
+      input.bankIfsc?.trim().toUpperCase() || null,
+      input.bankName || null,
+      input.basicPaise || 1500000,
+      input.hraPaise || 600000,
+      input.allowancesPaise || 400000,
+      input.pfOpted !== false ? 1 : 0,
+      input.esiOpted !== false ? 1 : 0,
+      input.ptStateCode || '19',
+      now,
+      now,
+    );
 
     return {
       id,
@@ -112,11 +122,15 @@ export class HrService {
   }
 
   listEmployees(branchId?: string) {
-    let query = `SELECT * FROM hr_employees WHERE 1=1`;
-    if (branchId) query += ` AND branch_id = '${branchId}'`;
+    let query = `SELECT * FROM hr_employees`;
+    const params: any[] = [];
+    if (branchId) {
+      query += ` WHERE branch_id = ?`;
+      params.push(branchId);
+    }
     query += ` ORDER BY employee_code ASC`;
 
-    const cursor = this.sql.exec(query);
+    const cursor = this.sql.exec(query, ...params);
     const emps: any[] = [];
     let row = cursor.next();
     while (!row.done && row.value) {
@@ -143,74 +157,93 @@ export class HrService {
 
   recordAttendance(input: RecordAttendanceInput) {
     const existingCursor = this.sql.exec(
-      `SELECT id FROM hr_attendance WHERE employee_id = '${input.employeeId}' AND date = '${input.date}' LIMIT 1`,
+      `SELECT id FROM hr_attendance WHERE employee_id = ? AND date = ? LIMIT 1`,
+      input.employeeId,
+      input.date,
     );
     const existingRow = existingCursor.next();
 
     const now = new Date().toISOString();
     const status = input.status || 'PRESENT';
-    const inTime = input.checkInTime ? `'${input.checkInTime}'` : 'NULL';
-    const outTime = input.checkOutTime ? `'${input.checkOutTime}'` : 'NULL';
-    const selfie = input.selfieR2Key ? `'${input.selfieR2Key}'` : 'NULL';
-    const lat = input.latitude ? `'${input.latitude}'` : 'NULL';
-    const lng = input.longitude ? `'${input.longitude}'` : 'NULL';
 
     if (!existingRow.done && existingRow.value) {
       // Update check-out
-      this.sql.exec(`
-        UPDATE hr_attendance
-        SET check_out_time = COALESCE(${outTime}, check_out_time),
-            status = '${status}',
-            overtime_minutes = ${input.overtimeMinutes || 0}
-        WHERE id = '${existingRow.value.id}'
-      `);
+      this.sql.exec(
+        `UPDATE hr_attendance
+        SET check_out_time = COALESCE(?, check_out_time),
+            status = ?,
+            overtime_minutes = ?
+        WHERE id = ?`,
+        input.checkOutTime || null,
+        status,
+        input.overtimeMinutes || 0,
+        existingRow.value.id,
+      );
       return { id: existingRow.value.id, employeeId: input.employeeId, date: input.date, status };
     }
 
     const id = `att_${newId()}`;
-    this.sql.exec(`
-      INSERT INTO hr_attendance (
+    this.sql.exec(
+      `INSERT INTO hr_attendance (
         id, employee_id, date, check_in_time, check_out_time,
         check_in_selfie_r2_key, check_in_latitude, check_in_longitude,
         status, overtime_minutes, approval_status, created_at
       )
-      VALUES (
-        '${id}', '${input.employeeId}', '${input.date}', ${inTime}, ${outTime},
-        ${selfie}, ${lat}, ${lng}, '${status}', ${input.overtimeMinutes || 0}, 'APPROVED', '${now}'
-      )
-    `);
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'APPROVED', ?)`,
+      id,
+      input.employeeId,
+      input.date,
+      input.checkInTime || null,
+      input.checkOutTime || null,
+      input.selfieR2Key || null,
+      input.latitude || null,
+      input.longitude || null,
+      status,
+      input.overtimeMinutes || 0,
+      now,
+    );
 
     return { id, employeeId: input.employeeId, date: input.date, status };
   }
 
   submitRegularization(attendanceId: string, reason: string) {
-    this.sql.exec(`
-      UPDATE hr_attendance
+    this.sql.exec(
+      `UPDATE hr_attendance
       SET is_regularized = 1,
-          regularization_reason = '${reason.replace(/'/g, "''")}',
+          regularization_reason = ?,
           approval_status = 'PENDING'
-      WHERE id = '${attendanceId}'
-    `);
+      WHERE id = ?`,
+      reason,
+      attendanceId,
+    );
     return { attendanceId, status: 'REGULARIZATION_PENDING' };
   }
 
   approveRegularization(attendanceId: string) {
-    this.sql.exec(`
-      UPDATE hr_attendance
+    this.sql.exec(
+      `UPDATE hr_attendance
       SET approval_status = 'APPROVED',
           status = 'PRESENT'
-      WHERE id = '${attendanceId}'
-    `);
+      WHERE id = ?`,
+      attendanceId,
+    );
     return { attendanceId, approvalStatus: 'APPROVED' };
   }
 
   listAttendance(params?: { date?: string; employeeId?: string }) {
     let query = `SELECT * FROM hr_attendance WHERE 1=1`;
-    if (params?.date) query += ` AND date = '${params.date}'`;
-    if (params?.employeeId) query += ` AND employee_id = '${params.employeeId}'`;
+    const bindings: any[] = [];
+    if (params?.date) {
+      query += ` AND date = ?`;
+      bindings.push(params.date);
+    }
+    if (params?.employeeId) {
+      query += ` AND employee_id = ?`;
+      bindings.push(params.employeeId);
+    }
     query += ` ORDER BY date DESC`;
 
-    const cursor = this.sql.exec(query);
+    const cursor = this.sql.exec(query, ...bindings);
     const list: any[] = [];
     let r = cursor.next();
     while (!r.done && r.value) {
@@ -235,12 +268,15 @@ export class HrService {
     if (types.length > 0) return types;
 
     const now = new Date().toISOString();
-    this.sql.exec(`
-      INSERT INTO hr_leave_types (id, code, name, annual_quota_days, requires_approval, is_active, created_at) VALUES
-      ('lt_cl', 'CL', 'Casual Leave', 12, 1, 1, '${now}'),
-      ('lt_sl', 'SL', 'Sick Leave', 12, 1, 1, '${now}'),
-      ('lt_el', 'EL', 'Earned Leave', 15, 1, 1, '${now}')
-    `);
+    this.sql.exec(
+      `INSERT INTO hr_leave_types (id, code, name, annual_quota_days, requires_approval, is_active, created_at) VALUES
+      ('lt_cl', 'CL', 'Casual Leave', 12, 1, 1, ?),
+      ('lt_sl', 'SL', 'Sick Leave', 12, 1, 1, ?),
+      ('lt_el', 'EL', 'Earned Leave', 15, 1, 1, ?)`,
+      now,
+      now,
+      now,
+    );
     return [
       { id: 'lt_cl', code: 'CL', name: 'Casual Leave', annual_quota_days: 12 },
       { id: 'lt_sl', code: 'SL', name: 'Sick Leave', annual_quota_days: 12 },
@@ -252,13 +288,18 @@ export class HrService {
     const id = `lvr_${newId()}`;
     const now = new Date().toISOString();
 
-    this.sql.exec(`
-      INSERT INTO hr_leave_requests (id, employee_id, leave_type_id, start_date, end_date, total_days, reason, status, created_at)
-      VALUES (
-        '${id}', '${employeeId}', '${leaveTypeId}', '${startDate}', '${endDate}',
-        ${totalDays}, '${reason.replace(/'/g, "''")}', 'PENDING', '${now}'
-      )
-    `);
+    this.sql.exec(
+      `INSERT INTO hr_leave_requests (id, employee_id, leave_type_id, start_date, end_date, total_days, reason, status, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)`,
+      id,
+      employeeId,
+      leaveTypeId,
+      startDate,
+      endDate,
+      totalDays,
+      reason,
+      now,
+    );
 
     return {
       id,
@@ -273,13 +314,16 @@ export class HrService {
 
   approveLeave(requestId: string, approvedById: string) {
     const now = new Date().toISOString();
-    this.sql.exec(`
-      UPDATE hr_leave_requests
+    this.sql.exec(
+      `UPDATE hr_leave_requests
       SET status = 'APPROVED',
-          approved_by_id = '${approvedById}',
-          approved_at = '${now}'
-      WHERE id = '${requestId}'
-    `);
+          approved_by_id = ?,
+          approved_at = ?
+      WHERE id = ?`,
+      approvedById,
+      now,
+      requestId,
+    );
     return { requestId, status: 'APPROVED', approvedAt: now };
   }
 
@@ -323,10 +367,17 @@ export class HrService {
     const id = `adv_${newId()}`;
     const now = new Date().toISOString();
 
-    this.sql.exec(`
-      INSERT INTO hr_salary_advances (id, employee_id, amount_paise, disbursed_date, monthly_emi_paise, balance_paise, status, created_at)
-      VALUES ('${id}', '${employeeId}', ${amountPaise}, '${now.substring(0, 10)}', ${monthlyEmiPaise}, ${amountPaise}, 'ACTIVE', '${now}')
-    `);
+    this.sql.exec(
+      `INSERT INTO hr_salary_advances (id, employee_id, amount_paise, disbursed_date, monthly_emi_paise, balance_paise, status, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', ?)`,
+      id,
+      employeeId,
+      amountPaise,
+      now.substring(0, 10),
+      monthlyEmiPaise,
+      amountPaise,
+      now,
+    );
 
     return {
       id,
@@ -371,7 +422,8 @@ export class HrService {
 
       // Check active salary advance
       const advCursor = this.sql.exec(
-        `SELECT id, monthly_emi_paise, balance_paise FROM hr_salary_advances WHERE employee_id = '${emp.id}' AND status = 'ACTIVE' LIMIT 1`,
+        `SELECT id, monthly_emi_paise, balance_paise FROM hr_salary_advances WHERE employee_id = ? AND status = 'ACTIVE' LIMIT 1`,
+        emp.id,
       );
       const advRow = advCursor.next();
       let emiDeduction = 0;
@@ -390,20 +442,28 @@ export class HrService {
       totalPt += pt;
 
       const payslipId = `ps_${newId()}`;
-      this.sql.exec(`
-        INSERT INTO hr_payslips (
+      this.sql.exec(
+        `INSERT INTO hr_payslips (
           id, payroll_run_id, employee_id, days_present, days_absent, days_leave,
           basic_paise, hra_paise, allowances_paise, incentives_paise, gross_salary_paise,
           pf_paise, esi_paise, pt_paise, tds_paise, advance_deduction_paise, net_salary_paise,
           status, payment_mode, created_at
         )
-        VALUES (
-          '${payslipId}', '${runId}', '${emp.id}', 30, 0, 0,
-          ${basic}, ${hra}, ${allowances}, 0, ${gross},
-          ${pf}, ${esi}, ${pt}, 0, ${emiDeduction}, ${netPay},
-          'DRAFT', 'BANK_TRANSFER', '${now}'
-        )
-      `);
+        VALUES (?, ?, ?, 30, 0, 0, ?, ?, ?, 0, ?, ?, ?, ?, 0, ?, ?, 'DRAFT', 'BANK_TRANSFER', ?)`,
+        payslipId,
+        runId,
+        emp.id,
+        basic,
+        hra,
+        allowances,
+        gross,
+        pf,
+        esi,
+        pt,
+        emiDeduction,
+        netPay,
+        now,
+      );
 
       payslips.push({
         id: payslipId,
@@ -418,18 +478,25 @@ export class HrService {
       });
     }
 
-    this.sql.exec(`
-      INSERT INTO hr_payroll_runs (
+    this.sql.exec(
+      `INSERT INTO hr_payroll_runs (
         id, financial_year, month, year, status,
         total_gross_paise, total_deductions_paise, total_net_paise,
         total_pf_paise, total_esi_paise, total_pt_paise, created_at
       )
-      VALUES (
-        '${runId}', '${financialYear}', ${month}, ${year}, 'DRAFT',
-        ${totalGross}, ${totalDeductions}, ${totalNet},
-        ${totalPf}, ${totalEsi}, ${totalPt}, '${now}'
-      )
-    `);
+      VALUES (?, ?, ?, ?, 'DRAFT', ?, ?, ?, ?, ?, ?, ?)`,
+      runId,
+      financialYear,
+      month,
+      year,
+      totalGross,
+      totalDeductions,
+      totalNet,
+      totalPf,
+      totalEsi,
+      totalPt,
+      now,
+    );
 
     return {
       id: runId,
@@ -452,7 +519,7 @@ export class HrService {
    * Finalizes payroll and posts double-entry salary expense journal lines
    */
   finalizePayrollRun(runId: string) {
-    const runCursor = this.sql.exec(`SELECT * FROM hr_payroll_runs WHERE id = '${runId}' LIMIT 1`);
+    const runCursor = this.sql.exec(`SELECT * FROM hr_payroll_runs WHERE id = ? LIMIT 1`, runId);
     const runRow = runCursor.next();
     if (runRow.done || !runRow.value) throw new Error('Payroll run not found');
     const run = runRow.value;
@@ -466,13 +533,6 @@ export class HrService {
     const totalNet = Number(run.total_net_paise || 0);
     const totalDeductions = Number(run.total_deductions_paise || 0);
 
-    // Double-entry balancing invariant:
-    // Debits = 5100 Staff Salaries & Wages (totalGross)
-    // Credits = 2150 PF & ESI Payable (totalPf + totalEsi)
-    //         + 2160 Professional Tax Payable (totalPt)
-    //         + (Advance adjustments if any)
-    //         + 2110 Salaries Payable (totalNet)
-    // Sum of Debits MUST strictly equal Sum of Credits.
     const advanceDeduction = totalDeductions - (totalPf + totalEsi + totalPt);
 
     const creditLines = [
@@ -502,37 +562,52 @@ export class HrService {
     // Post to accounting ledger inside DO SQLite
     const jrnId = `jrn_${newId()}`;
     const now = new Date().toISOString();
-    this.sql.exec(`
-      INSERT INTO journal_entries (id, entry_no, date, narration, created_at)
-      VALUES ('${jrnId}', 'JRN/PAY/${run.year}-${run.month}', '${now.substring(0, 10)}', 'Payroll provision for ${run.month}/${run.year}', '${now}')
-    `);
+    this.sql.exec(
+      `INSERT INTO journal_entries (id, entry_no, date, narration, created_at)
+      VALUES (?, ?, ?, ?, ?)`,
+      jrnId,
+      `JRN/PAY/${run.year}-${run.month}`,
+      now.substring(0, 10),
+      `Payroll provision for ${run.month}/${run.year}`,
+      now,
+    );
 
     for (const l of journalLines) {
       const lineId = `jln_${newId()}`;
       // Find account id from code
-      const accCursor = this.sql.exec(`SELECT id FROM accounts WHERE code = '${l.accountCode}' LIMIT 1`);
+      const accCursor = this.sql.exec(`SELECT id FROM accounts WHERE code = ? LIMIT 1`, l.accountCode);
       const accRow = accCursor.next();
       const accId = accRow.value ? accRow.value.id : `acc_${l.accountCode}`;
 
-      this.sql.exec(`
-        INSERT INTO journal_lines (id, journal_entry_id, account_id, debit_paise, credit_paise, narration)
-        VALUES ('${lineId}', '${jrnId}', '${accId}', ${l.debitPaise}, ${l.creditPaise}, '${l.narration}')
-      `);
+      this.sql.exec(
+        `INSERT INTO journal_lines (id, journal_entry_id, account_id, debit_paise, credit_paise, narration)
+        VALUES (?, ?, ?, ?, ?, ?)`,
+        lineId,
+        jrnId,
+        accId,
+        l.debitPaise,
+        l.creditPaise,
+        l.narration,
+      );
     }
 
-    this.sql.exec(`
-      UPDATE hr_payroll_runs
+    this.sql.exec(
+      `UPDATE hr_payroll_runs
       SET status = 'FINALIZED',
-          journal_entry_id = '${jrnId}',
-          finalized_at = '${now}'
-      WHERE id = '${runId}'
-    `);
+          journal_entry_id = ?,
+          finalized_at = ?
+      WHERE id = ?`,
+      jrnId,
+      now,
+      runId,
+    );
 
-    this.sql.exec(`
-      UPDATE hr_payslips
+    this.sql.exec(
+      `UPDATE hr_payslips
       SET status = 'GENERATED'
-      WHERE payroll_run_id = '${runId}'
-    `);
+      WHERE payroll_run_id = ?`,
+      runId,
+    );
 
     return {
       runId,
@@ -546,12 +621,13 @@ export class HrService {
    * Generates bank transfer CSV file for corporate net banking salary upload
    */
   generateBankTransferCsv(runId: string): string {
-    const payslipsCursor = this.sql.exec(`
-      SELECT p.*, e.name as emp_name, e.bank_account_number_encrypted, e.bank_ifsc
+    const payslipsCursor = this.sql.exec(
+      `SELECT p.*, e.name as emp_name, e.bank_account_number_encrypted, e.bank_ifsc
       FROM hr_payslips p
       JOIN hr_employees e ON p.employee_id = e.id
-      WHERE p.payroll_run_id = '${runId}'
-    `);
+      WHERE p.payroll_run_id = ?`,
+      runId,
+    );
 
     const rows: string[] = [
       'Beneficiary Account Number,IFSC Code,Amount INR,Beneficiary Name,Narration',
@@ -590,4 +666,3 @@ export class HrService {
     return list;
   }
 }
-
