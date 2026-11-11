@@ -102,7 +102,7 @@ onlineOrdersRouter.post('/webhook', async (c) => {
     return c.json({ success: false, error: 'Invalid signature' }, 401);
   }
   const stub = getStub(c);
-  let body: unknown = {};
+  let body: unknown;
   try {
     body = JSON.parse(raw);
   } catch {
