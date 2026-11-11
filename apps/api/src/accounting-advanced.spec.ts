@@ -136,16 +136,23 @@ class MockAdvancedAccountingSql {
       const keyMatch = trimmed.match(/'(books_locked_until|gst_locked_months|closed_financial_years|inventory_valuation_method)'/);
       if (keyMatch) {
         const key = keyMatch[1]!;
-        if (key === 'books_locked_until') {
-          const valMatch = trimmed.match(/"([^"]+)"/);
-          this.settings[key] = valMatch ? valMatch[1] : '';
-        } else if (key === 'inventory_valuation_method') {
-          const valMatch = trimmed.match(/"(WEIGHTED_AVERAGE|FIFO)"/);
-          this.settings[key] = valMatch ? valMatch[1] : 'WEIGHTED_AVERAGE';
+        if (bindings.length >= 2) {
+          let val = bindings[1];
+          try {
+            if (typeof val === 'string') val = JSON.parse(val);
+          } catch {}
+          this.settings[key] = val;
         } else {
-          // json array
-          const valMatch = trimmed.match(/(\[[^\]]*\])/);
-          this.settings[key] = valMatch ? JSON.parse(valMatch[1]!) : [];
+          if (key === 'books_locked_until') {
+            const valMatch = trimmed.match(/"([^"]+)"/);
+            this.settings[key] = valMatch ? valMatch[1] : '';
+          } else if (key === 'inventory_valuation_method') {
+            const valMatch = trimmed.match(/"(WEIGHTED_AVERAGE|FIFO)"/);
+            this.settings[key] = valMatch ? valMatch[1] : 'WEIGHTED_AVERAGE';
+          } else {
+            const valMatch = trimmed.match(/(\[[^\]]*\])/);
+            this.settings[key] = valMatch ? JSON.parse(valMatch[1]!) : [];
+          }
         }
       }
       return this.cursor([]);
@@ -217,16 +224,20 @@ class MockAdvancedAccountingSql {
 
     // 8. UPDATE accounts balance
     if (trimmed.startsWith('UPDATE accounts SET balance_paise = balance_paise +')) {
-      if (bindings.length >= 3) {
-        const delta = Number(bindings[0]);
+      const delta = bindings.length > 0
+        ? Number(bindings[0])
+        : Number(trimmed.match(/balance_paise \+ (-?\d+)/)?.[1] || 0);
+
+      if (trimmed.includes("WHERE code = '3001'")) {
+        const acc = this.accounts.find((a) => a.code === '3001');
+        if (acc) acc.balance_paise += delta;
+      } else if (bindings.length >= 3) {
         const accId = bindings[2];
         const acc = this.accounts.find((a) => a.id === accId);
         if (acc) acc.balance_paise += delta;
       } else {
-        const deltaMatch = trimmed.match(/balance_paise \+ (-?\d+)/);
         const idMatch = trimmed.match(/WHERE id = '([^']+)'/);
         const codeMatch = trimmed.match(/WHERE code = '([^']+)'/);
-        const delta = deltaMatch ? Number(deltaMatch[1]) : 0;
         if (idMatch) {
           const acc = this.accounts.find((a) => a.id === idMatch[1]);
           if (acc) acc.balance_paise += delta;
@@ -259,64 +270,102 @@ class MockAdvancedAccountingSql {
     // 11. Bank accounts
     if (trimmed.startsWith('SELECT account_id FROM bank_accounts WHERE id =')) {
       const idMatch = trimmed.match(/WHERE id = '([^']+)'/);
-      const b = this.bankAccounts.find((x) => x.id === idMatch?.[1]);
+      const targetId = idMatch ? idMatch[1] : bindings[0];
+      const b = this.bankAccounts.find((x) => x.id === targetId);
       return this.cursor(b ? [{ account_id: b.account_id }] : []);
     }
     if (trimmed.includes('FROM bank_accounts b JOIN accounts a ON b.account_id = a.id')) {
-      const b = this.bankAccounts[0];
+      const idMatch = trimmed.match(/WHERE b\.id = '([^']+)'/);
+      const targetId = idMatch ? idMatch[1] : bindings[0];
+      const b = this.bankAccounts.find((x) => x.id === targetId) || this.bankAccounts[0];
       const a = this.accounts.find((x) => x.id === b?.account_id);
       return this.cursor([{ name: b?.name, account_id: b?.account_id, balance_paise: a?.balance_paise || 0 }]);
     }
 
     // 12. Bank Statements INSERT
     if (trimmed.startsWith('INSERT INTO bank_statements')) {
-      const valPart = trimmed.match(/VALUES\s*\((.*)\)/);
-      if (valPart && valPart[1]) {
-        const p = splitSqlValues(valPart[1]);
+      if (bindings.length >= 6) {
         this.bankStatements.push({
-          id: p[0]?.replace(/'/g, ''),
-          bank_account_id: p[1]?.replace(/'/g, ''),
-          statement_date: p[2]?.replace(/'/g, ''),
-          filename: p[3]?.replace(/'/g, ''),
-          opening_balance_paise: Number(p[4]),
-          closing_balance_paise: Number(p[5]),
-          total_deposits_paise: Number(p[6]),
-          total_withdrawals_paise: Number(p[7]),
+          id: bindings[0],
+          bank_account_id: bindings[1],
+          statement_date: bindings[2],
+          filename: bindings[3],
+          opening_balance_paise: 0,
+          closing_balance_paise: 0,
+          total_deposits_paise: Number(bindings[4]),
+          total_withdrawals_paise: Number(bindings[5]),
         });
+      } else {
+        const valPart = trimmed.match(/VALUES\s*\((.*)\)/);
+        if (valPart && valPart[1]) {
+          const p = splitSqlValues(valPart[1]);
+          this.bankStatements.push({
+            id: p[0]?.replace(/'/g, ''),
+            bank_account_id: p[1]?.replace(/'/g, ''),
+            statement_date: p[2]?.replace(/'/g, ''),
+            filename: p[3]?.replace(/'/g, ''),
+            opening_balance_paise: Number(p[4]),
+            closing_balance_paise: Number(p[5]),
+            total_deposits_paise: Number(p[6]),
+            total_withdrawals_paise: Number(p[7]),
+          });
+        }
       }
       return this.cursor([]);
     }
 
     // 13. Bank Statement Lines INSERT
     if (trimmed.startsWith('INSERT INTO bank_statement_lines')) {
-      const valPart = trimmed.match(/VALUES\s*\((.*)\)/);
-      if (valPart && valPart[1]) {
-        const p = splitSqlValues(valPart[1]);
+      if (bindings.length >= 8) {
         this.bankStatementLines.push({
-          id: p[0]?.replace(/'/g, ''),
-          statement_id: p[1]?.replace(/'/g, ''),
-          bank_account_id: p[2]?.replace(/'/g, ''),
-          date: p[3]?.replace(/'/g, ''),
-          description: p[4]?.replace(/'/g, ''),
-          reference_no: p[5] === 'NULL' ? null : p[5]?.replace(/'/g, ''),
-          amount_paise: Number(p[6]),
-          type: p[7]?.replace(/'/g, ''),
-          reconciliation_status: p[8]?.replace(/'/g, ''),
+          id: bindings[0],
+          statement_id: bindings[1],
+          bank_account_id: bindings[2],
+          date: bindings[3],
+          description: bindings[4],
+          reference_no: bindings[5] || null,
+          amount_paise: Number(bindings[6]),
+          type: bindings[7],
+          reconciliation_status: 'UNRECONCILED',
           matched_journal_line_id: null,
         });
+      } else {
+        const valPart = trimmed.match(/VALUES\s*\((.*)\)/);
+        if (valPart && valPart[1]) {
+          const p = splitSqlValues(valPart[1]);
+          this.bankStatementLines.push({
+            id: p[0]?.replace(/'/g, ''),
+            statement_id: p[1]?.replace(/'/g, ''),
+            bank_account_id: p[2]?.replace(/'/g, ''),
+            date: p[3]?.replace(/'/g, ''),
+            description: p[4]?.replace(/'/g, ''),
+            reference_no: p[5] === 'NULL' ? null : p[5]?.replace(/'/g, ''),
+            amount_paise: Number(p[6]),
+            type: p[7]?.replace(/'/g, ''),
+            reconciliation_status: p[8]?.replace(/'/g, ''),
+            matched_journal_line_id: null,
+          });
+        }
       }
       return this.cursor([]);
     }
 
     // 14. SELECT from bank_statement_lines
     if (trimmed.includes('FROM bank_statement_lines WHERE bank_account_id =') && trimmed.includes("reconciliation_status = 'UNRECONCILED'")) {
-      const unrec = this.bankStatementLines.filter((l) => l.reconciliation_status === 'UNRECONCILED');
+      const targetBankId = bindings.length > 0 ? bindings[0] : trimmed.match(/bank_account_id = '([^']+)'/)?.[1];
+      const unrec = this.bankStatementLines.filter((l) => (targetBankId ? l.bank_account_id === targetBankId : true) && l.reconciliation_status === 'UNRECONCILED');
       return this.cursor(unrec);
     }
     if (trimmed.startsWith('SELECT * FROM bank_statement_lines WHERE id =')) {
       const match = trimmed.match(/WHERE id = '([^']+)'/);
-      const l = this.bankStatementLines.find((x) => x.id === match?.[1]);
+      const targetId = match ? match[1] : bindings[0];
+      const l = this.bankStatementLines.find((x) => x.id === targetId);
       return this.cursor(l ? [l] : []);
+    }
+    if (trimmed.startsWith('SELECT id FROM journal_lines WHERE entry_id =')) {
+      const targetEntryId = bindings.length > 0 ? bindings[0] : trimmed.match(/entry_id = '([^']+)'/)?.[1];
+      const jl = this.journalLines.find((x) => x.entry_id === targetEntryId);
+      return this.cursor(jl ? [{ id: jl.id }] : []);
     }
 
     // 15. SELECT journal lines for bank recon matching
@@ -339,13 +388,23 @@ class MockAdvancedAccountingSql {
 
     // 16. UPDATE bank_statement_lines status
     if (trimmed.startsWith('UPDATE bank_statement_lines SET reconciliation_status =')) {
-      const idMatch = trimmed.match(/WHERE id = '([^']+)'/);
-      const statusMatch = trimmed.match(/reconciliation_status = '([^']+)'/);
-      const jLineMatch = trimmed.match(/matched_journal_line_id = '([^']+)'/);
-      const line = this.bankStatementLines.find((x) => x.id === idMatch?.[1]);
-      if (line) {
-        if (statusMatch) line.reconciliation_status = statusMatch[1];
-        if (jLineMatch) line.matched_journal_line_id = jLineMatch[1];
+      if (bindings.length >= 3) {
+        const jLineId = bindings[0];
+        const lineId = bindings[2];
+        const line = this.bankStatementLines.find((x) => x.id === lineId);
+        if (line) {
+          line.reconciliation_status = trimmed.includes("'MANUAL'") ? 'MANUAL' : 'MATCHED';
+          line.matched_journal_line_id = jLineId;
+        }
+      } else {
+        const idMatch = trimmed.match(/WHERE id = '([^']+)'/);
+        const statusMatch = trimmed.match(/reconciliation_status = '([^']+)'/);
+        const jLineMatch = trimmed.match(/matched_journal_line_id = '([^']+)'/);
+        const line = this.bankStatementLines.find((x) => x.id === idMatch?.[1]);
+        if (line) {
+          if (statusMatch) line.reconciliation_status = statusMatch[1];
+          if (jLineMatch) line.matched_journal_line_id = jLineMatch[1];
+        }
       }
       return this.cursor([]);
     }
@@ -368,60 +427,93 @@ class MockAdvancedAccountingSql {
 
     // 18. Cheques
     if (trimmed.startsWith('INSERT INTO cheques')) {
-      const valPart = trimmed.match(/VALUES\s*\((.*)\)/);
-      if (valPart && valPart[1]) {
-        const p = splitSqlValues(valPart[1]);
+      if (bindings.length >= 10) {
         this.cheques.push({
-          id: p[0]?.replace(/'/g, ''),
-          bank_account_id: p[1]?.replace(/'/g, ''),
-          party_id: p[2] === 'NULL' ? null : p[2]?.replace(/'/g, ''),
-          type: p[3]?.replace(/'/g, ''),
-          cheque_no: p[4]?.replace(/'/g, ''),
-          cheque_date: p[5]?.replace(/'/g, ''),
-          amount_paise: Number(p[6]),
-          payee_payer_name: p[7]?.replace(/'/g, ''),
-          status: p[8]?.replace(/'/g, ''),
-          notes: p[9] === 'NULL' ? null : p[9]?.replace(/'/g, ''),
+          id: bindings[0],
+          bank_account_id: bindings[1],
+          party_id: bindings[2] || null,
+          type: bindings[3],
+          cheque_no: bindings[4],
+          cheque_date: bindings[5],
+          amount_paise: Number(bindings[6]),
+          payee_payer_name: bindings[7],
+          status: bindings[8],
+          notes: bindings[9] || null,
         });
+      } else {
+        const valPart = trimmed.match(/VALUES\s*\((.*)\)/);
+        if (valPart && valPart[1]) {
+          const p = splitSqlValues(valPart[1]);
+          this.cheques.push({
+            id: p[0]?.replace(/'/g, ''),
+            bank_account_id: p[1]?.replace(/'/g, ''),
+            party_id: p[2] === 'NULL' ? null : p[2]?.replace(/'/g, ''),
+            type: p[3]?.replace(/'/g, ''),
+            cheque_no: p[4]?.replace(/'/g, ''),
+            cheque_date: p[5]?.replace(/'/g, ''),
+            amount_paise: Number(p[6]),
+            payee_payer_name: p[7]?.replace(/'/g, ''),
+            status: p[8]?.replace(/'/g, ''),
+            notes: p[9] === 'NULL' ? null : p[9]?.replace(/'/g, ''),
+          });
+        }
       }
       return this.cursor([]);
     }
     if (trimmed.startsWith('SELECT * FROM cheques WHERE id =')) {
       const match = trimmed.match(/WHERE id = '([^']+)'/);
-      const chq = this.cheques.find((c) => c.id === match?.[1]);
+      const targetId = match ? match[1] : bindings[0];
+      const chq = this.cheques.find((c) => c.id === targetId);
       return this.cursor(chq ? [chq] : []);
     }
     if (trimmed.startsWith('SELECT * FROM cheques')) {
       return this.cursor(this.cheques);
     }
     if (trimmed.startsWith('UPDATE cheques SET status =')) {
-      const idMatch = trimmed.match(/WHERE id = '([^']+)'/);
-      const chq = this.cheques.find((c) => c.id === idMatch?.[1]);
+      const match = trimmed.match(/WHERE id = '([^']+)'/);
+      const targetId = match ? match[1] : bindings[bindings.length - 1];
+      const chq = this.cheques.find((c) => c.id === targetId);
       if (chq) {
-        const sMatch = trimmed.match(/status = '([^']+)'/);
-        if (sMatch) chq.status = sMatch[1];
+        if (trimmed.includes("'CLEARED'") || bindings.includes('CLEARED')) chq.status = 'CLEARED';
+        if (trimmed.includes("'BOUNCED'") || bindings.includes('BOUNCED')) chq.status = 'BOUNCED';
       }
       return this.cursor([]);
     }
 
     // 19. TDS Entries
     if (trimmed.startsWith('INSERT INTO tds_entries')) {
-      const valPart = trimmed.match(/VALUES\s*\((.*)\)/);
-      if (valPart && valPart[1]) {
-        const p = splitSqlValues(valPart[1]);
+      if (bindings.length >= 10) {
         this.tdsEntries.push({
-          id: p[0]?.replace(/'/g, ''),
-          voucher_type: p[1]?.replace(/'/g, ''),
-          voucher_id: p[2]?.replace(/'/g, ''),
-          party_id: p[3] === 'NULL' ? null : p[3]?.replace(/'/g, ''),
-          pan: p[4] === 'NULL' ? null : p[4]?.replace(/'/g, ''),
-          section: p[5]?.replace(/'/g, ''),
-          rate_basis_points: Number(p[6]),
-          taxable_amount_paise: Number(p[7]),
-          tds_amount_paise: Number(p[8]),
-          date: p[9]?.replace(/'/g, ''),
-          status: p[10]?.replace(/'/g, ''),
+          id: bindings[0],
+          voucher_type: bindings[1],
+          voucher_id: bindings[2],
+          party_id: bindings[3] || null,
+          pan: bindings[4] || null,
+          section: bindings[5],
+          rate_basis_points: Number(bindings[6]),
+          taxable_amount_paise: Number(bindings[7]),
+          tds_amount_paise: Number(bindings[8]),
+          date: bindings[9],
+          status: 'DEDUCTED',
         });
+      } else {
+        const valPart = trimmed.match(/VALUES\s*\((.*)\)/);
+        if (valPart && valPart[1]) {
+          const p = splitSqlValues(valPart[1]);
+          this.tdsEntries.push({
+            id: p[0]?.replace(/'/g, ''),
+            voucher_type: p[1]?.replace(/'/g, ''),
+            voucher_id: p[2]?.replace(/'/g, ''),
+            party_id: p[3] === 'NULL' ? null : p[3]?.replace(/'/g, ''),
+            pan: p[4] === 'NULL' ? null : p[4]?.replace(/'/g, ''),
+            section: p[5]?.replace(/'/g, ''),
+            rate_basis_points: Number(p[6]),
+            taxable_amount_paise: Number(p[7]),
+            tds_amount_paise: Number(p[8]),
+            date: p[9]?.replace(/'/g, ''),
+            status: p[10]?.replace(/'/g, ''),
+          });
+        }
       }
       return this.cursor([]);
     }
@@ -440,17 +532,28 @@ class MockAdvancedAccountingSql {
 
     // 20. Advance Adjustments
     if (trimmed.startsWith('INSERT INTO advance_adjustments')) {
-      const valPart = trimmed.match(/VALUES\s*\((.*)\)/);
-      if (valPart && valPart[1]) {
-        const p = splitSqlValues(valPart[1]);
+      if (bindings.length >= 6) {
         this.advanceAdjustments.push({
-          id: p[0]?.replace(/'/g, ''),
-          payment_id: p[1]?.replace(/'/g, ''),
-          invoice_id: p[2] === 'NULL' ? null : p[2]?.replace(/'/g, ''),
-          purchase_bill_id: p[3] === 'NULL' ? null : p[3]?.replace(/'/g, ''),
-          adjusted_amount_paise: Number(p[4]),
-          adjusted_date: p[5]?.replace(/'/g, ''),
+          id: bindings[0],
+          payment_id: bindings[1],
+          invoice_id: bindings[2] || null,
+          purchase_bill_id: bindings[3] || null,
+          adjusted_amount_paise: Number(bindings[4]),
+          adjusted_date: bindings[5],
         });
+      } else {
+        const valPart = trimmed.match(/VALUES\s*\((.*)\)/);
+        if (valPart && valPart[1]) {
+          const p = splitSqlValues(valPart[1]);
+          this.advanceAdjustments.push({
+            id: p[0]?.replace(/'/g, ''),
+            payment_id: p[1]?.replace(/'/g, ''),
+            invoice_id: p[2] === 'NULL' ? null : p[2]?.replace(/'/g, ''),
+            purchase_bill_id: p[3] === 'NULL' ? null : p[3]?.replace(/'/g, ''),
+            adjusted_amount_paise: Number(p[4]),
+            adjusted_date: p[5]?.replace(/'/g, ''),
+          });
+        }
       }
       return this.cursor([]);
     }
@@ -458,39 +561,63 @@ class MockAdvancedAccountingSql {
     // 21. Document Series for Year End
     if (trimmed.includes('FROM document_series WHERE financial_year =')) {
       const match = trimmed.match(/financial_year = '([^']+)'/);
-      const rows = this.documentSeries.filter((s) => s.financial_year === match?.[1]);
+      const targetFy = match ? match[1] : bindings[0];
+      const rows = this.documentSeries.filter((s) => s.financial_year === targetFy);
       return this.cursor(rows);
     }
     if (trimmed.startsWith('INSERT INTO document_series')) {
-      const valPart = trimmed.match(/VALUES\s*\((.*)\)/);
-      if (valPart && valPart[1]) {
-        const p = splitSqlValues(valPart[1]);
+      if (bindings.length >= 7) {
         this.documentSeries.push({
-          id: p[0]?.replace(/'/g, ''),
-          branch_id: p[1]?.replace(/'/g, ''),
-          doc_type: p[2]?.replace(/'/g, ''),
-          prefix: p[3]?.replace(/'/g, ''),
-          next_number: Number(p[4]),
-          financial_year: p[6]?.replace(/'/g, ''),
-          padding: Number(p[7]),
+          id: bindings[0],
+          branch_id: bindings[1],
+          doc_type: bindings[2],
+          prefix: bindings[3],
+          next_number: 1,
+          financial_year: bindings[4],
+          padding: Number(bindings[5]),
         });
+      } else {
+        const valPart = trimmed.match(/VALUES\s*\((.*)\)/);
+        if (valPart && valPart[1]) {
+          const p = splitSqlValues(valPart[1]);
+          this.documentSeries.push({
+            id: p[0]?.replace(/'/g, ''),
+            branch_id: p[1]?.replace(/'/g, ''),
+            doc_type: p[2]?.replace(/'/g, ''),
+            prefix: p[3]?.replace(/'/g, ''),
+            next_number: Number(p[4]),
+            financial_year: p[6]?.replace(/'/g, ''),
+            padding: Number(p[7]),
+          });
+        }
       }
       return this.cursor([]);
     }
 
     // 22. Cost Centres
     if (trimmed.startsWith('INSERT INTO cost_centres')) {
-      const valPart = trimmed.match(/VALUES\s*\((.*)\)/);
-      if (valPart && valPart[1]) {
-        const p = splitSqlValues(valPart[1]);
+      if (bindings.length >= 5) {
         this.costCentres.push({
-          id: p[0]?.replace(/'/g, ''),
-          name: p[1]?.replace(/'/g, ''),
-          code: p[2]?.replace(/'/g, ''),
-          category: p[3]?.replace(/'/g, ''),
-          branch_id: p[4] === 'NULL' ? null : p[4]?.replace(/'/g, ''),
-          is_active: Number(p[5]),
+          id: bindings[0],
+          name: bindings[1],
+          code: bindings[2],
+          category: bindings[3],
+          branch_id: bindings[4] || null,
+          is_active: 1,
         });
+      } else {
+        const valPart = trimmed.match(/VALUES\s*\((.*)\)/);
+        if (valPart && valPart[1]) {
+          const p = splitSqlValues(valPart[1]);
+          this.costCentres.push({
+            id: p[0]?.replace(/'/g, ''),
+            name: p[1]?.replace(/'/g, ''),
+            code: p[2]?.replace(/'/g, ''),
+            category: p[3]?.replace(/'/g, ''),
+            branch_id: p[4] === 'NULL' ? null : p[4]?.replace(/'/g, ''),
+            is_active: Number(p[5]),
+          });
+        }
       }
       return this.cursor([]);
     }
@@ -498,21 +625,31 @@ class MockAdvancedAccountingSql {
       return this.cursor(this.costCentres);
     }
     if (trimmed.startsWith('INSERT INTO cost_centre_budgets')) {
-      const valPart = trimmed.match(/VALUES\s*\((.*)\)/);
-      if (valPart && valPart[1]) {
-        const p = splitSqlValues(valPart[1]);
+      if (bindings.length >= 4) {
         this.costCentreBudgets.push({
-          id: p[0]?.replace(/'/g, ''),
-          cost_centre_id: p[1]?.replace(/'/g, ''),
-          financial_year: p[2]?.replace(/'/g, ''),
-          budget_paise: Number(p[3]),
+          id: bindings[0],
+          cost_centre_id: bindings[1],
+          financial_year: bindings[2],
+          budget_paise: Number(bindings[3]),
         });
+      } else {
+        const valPart = trimmed.match(/VALUES\s*\((.*)\)/);
+        if (valPart && valPart[1]) {
+          const p = splitSqlValues(valPart[1]);
+          this.costCentreBudgets.push({
+            id: p[0]?.replace(/'/g, ''),
+            cost_centre_id: p[1]?.replace(/'/g, ''),
+            financial_year: p[2]?.replace(/'/g, ''),
+            budget_paise: Number(p[3]),
+          });
+        }
       }
       return this.cursor([]);
     }
     if (trimmed.includes('FROM cost_centres cc LEFT JOIN cost_centre_budgets b')) {
+      const targetFy = bindings.length > 0 ? bindings[0] : trimmed.match(/financial_year = '([^']+)'/)?.[1];
       const rows = this.costCentres.map((cc) => {
-        const b = this.costCentreBudgets.find((x) => x.cost_centre_id === cc.id);
+        const b = this.costCentreBudgets.find((x) => x.cost_centre_id === cc.id && (!targetFy || x.financial_year === targetFy));
         return {
           id: cc.id,
           name: cc.name,
@@ -526,31 +663,51 @@ class MockAdvancedAccountingSql {
 
     // 23. Fixed Assets
     if (trimmed.startsWith('INSERT INTO fixed_assets')) {
-      const valPart = trimmed.match(/VALUES\s*\((.*)\)/);
-      if (valPart && valPart[1]) {
-        const p = splitSqlValues(valPart[1]);
+      if (bindings.length >= 12) {
         this.fixedAssets.push({
-          id: p[0]?.replace(/'/g, ''),
-          asset_name: p[1]?.replace(/'/g, ''),
-          asset_code: p[2]?.replace(/'/g, ''),
-          cost_centre_id: p[3] === 'NULL' ? null : p[3]?.replace(/'/g, ''),
-          purchase_date: p[4]?.replace(/'/g, ''),
-          purchase_cost_paise: Number(p[5]),
-          depreciation_method: p[6]?.replace(/'/g, ''),
-          depreciation_rate_basis_points: Number(p[7]),
-          salvage_value_paise: Number(p[8]),
-          accumulated_depreciation_paise: Number(p[9]),
-          net_book_value_paise: Number(p[10]),
-          asset_account_id: p[11]?.replace(/'/g, ''),
-          depreciation_expense_account_id: p[12]?.replace(/'/g, ''),
-          status: p[13]?.replace(/'/g, ''),
+          id: bindings[0],
+          asset_name: bindings[1],
+          asset_code: bindings[2],
+          cost_centre_id: bindings[3] || null,
+          purchase_date: bindings[4],
+          purchase_cost_paise: Number(bindings[5]),
+          depreciation_method: bindings[6],
+          depreciation_rate_basis_points: Number(bindings[7]),
+          salvage_value_paise: Number(bindings[8]),
+          accumulated_depreciation_paise: 0,
+          net_book_value_paise: Number(bindings[9]),
+          asset_account_id: bindings[10],
+          depreciation_expense_account_id: bindings[11],
+          status: 'ACTIVE',
         });
+      } else {
+        const valPart = trimmed.match(/VALUES\s*\((.*)\)/);
+        if (valPart && valPart[1]) {
+          const p = splitSqlValues(valPart[1]);
+          this.fixedAssets.push({
+            id: p[0]?.replace(/'/g, ''),
+            asset_name: p[1]?.replace(/'/g, ''),
+            asset_code: p[2]?.replace(/'/g, ''),
+            cost_centre_id: p[3] === 'NULL' ? null : p[3]?.replace(/'/g, ''),
+            purchase_date: p[4]?.replace(/'/g, ''),
+            purchase_cost_paise: Number(p[5]),
+            depreciation_method: p[6]?.replace(/'/g, ''),
+            depreciation_rate_basis_points: Number(p[7]),
+            salvage_value_paise: Number(p[8]),
+            accumulated_depreciation_paise: Number(p[9]),
+            net_book_value_paise: Number(p[10]),
+            asset_account_id: p[11]?.replace(/'/g, ''),
+            depreciation_expense_account_id: p[12]?.replace(/'/g, ''),
+            status: p[13]?.replace(/'/g, ''),
+          });
+        }
       }
       return this.cursor([]);
     }
     if (trimmed.startsWith('SELECT * FROM fixed_assets WHERE id =')) {
       const match = trimmed.match(/WHERE id = '([^']+)'/);
-      const a = this.fixedAssets.find((x) => x.id === match?.[1]);
+      const targetId = match ? match[1] : bindings[0];
+      const a = this.fixedAssets.find((x) => x.id === targetId);
       return this.cursor(a ? [a] : []);
     }
     if (trimmed.startsWith('SELECT * FROM fixed_assets')) {
@@ -558,10 +715,10 @@ class MockAdvancedAccountingSql {
     }
     if (trimmed.startsWith('UPDATE fixed_assets SET accumulated_depreciation_paise =')) {
       const match = trimmed.match(/WHERE id = '([^']+)'/);
-      const deltaMatch = trimmed.match(/accumulated_depreciation_paise \+ (\d+)/);
-      const a = this.fixedAssets.find((x) => x.id === match?.[1]);
-      if (a && deltaMatch) {
-        const delta = Number(deltaMatch[1]);
+      const targetId = match ? match[1] : bindings[2];
+      const delta = bindings.length >= 2 ? Number(bindings[0]) : Number(trimmed.match(/accumulated_depreciation_paise \+ (\d+)/)?.[1] || 0);
+      const a = this.fixedAssets.find((x) => x.id === targetId);
+      if (a && delta) {
         a.accumulated_depreciation_paise += delta;
         a.net_book_value_paise -= delta;
       }
@@ -610,8 +767,9 @@ class MockAdvancedAccountingSql {
     }
     if (trimmed.includes('FROM journal_lines jl JOIN accounts a ON jl.account_id = a.id')) {
       const match = trimmed.match(/WHERE jl.entry_id = '([^']+)'/);
+      const targetEntryId = match ? match[1] : bindings[0];
       const lines = this.journalLines
-        .filter((jl) => jl.entry_id === match?.[1])
+        .filter((jl) => jl.entry_id === targetEntryId)
         .map((jl) => {
           const acc = this.accounts.find((a) => a.id === jl.account_id);
           return {

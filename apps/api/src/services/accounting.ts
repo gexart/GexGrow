@@ -114,10 +114,17 @@ export class AccountingService {
 
   setPeriodLock(lockedUntilDate: string): void {
     const now = new Date().toISOString();
+    const id = newId();
+    const val = JSON.stringify(lockedUntilDate);
     this.sql.exec(
       `INSERT INTO settings (id, key, value_json, updated_at)
-       VALUES ('${newId()}', 'books_locked_until', '"${lockedUntilDate}"', '${now}')
-       ON CONFLICT(key) DO UPDATE SET value_json = '"${lockedUntilDate}"', updated_at = '${now}'`,
+       VALUES (?, 'books_locked_until', ?, ?)
+       ON CONFLICT(key) DO UPDATE SET value_json = ?, updated_at = ?`,
+      id,
+      val,
+      now,
+      val,
+      now,
     );
   }
 
@@ -126,10 +133,17 @@ export class AccountingService {
     if (!current.includes(month)) {
       current.push(month);
       const now = new Date().toISOString();
+      const id = newId();
+      const val = JSON.stringify(current);
       this.sql.exec(
         `INSERT INTO settings (id, key, value_json, updated_at)
-         VALUES ('${newId()}', 'gst_locked_months', '${JSON.stringify(current)}', '${now}')
-         ON CONFLICT(key) DO UPDATE SET value_json = '${JSON.stringify(current)}', updated_at = '${now}'`,
+         VALUES (?, 'gst_locked_months', ?, ?)
+         ON CONFLICT(key) DO UPDATE SET value_json = ?, updated_at = ?`,
+        id,
+        val,
+        now,
+        val,
+        now,
       );
     }
   }
@@ -300,21 +314,29 @@ export class AccountingService {
 
     this.sql.exec(
       `INSERT INTO bank_statements (id, bank_account_id, statement_date, filename, opening_balance_paise, closing_balance_paise, total_deposits_paise, total_withdrawals_paise, created_at)
-       VALUES ('${statementId}', '${input.bankAccountId}', '${input.statementDate}', '${input.filename.replace(
-         /'/g,
-         "''",
-       )}', 0, 0, ${totDep}, ${totWith}, '${now}')`,
+       VALUES (?, ?, ?, ?, 0, 0, ?, ?, ?)`,
+      statementId,
+      input.bankAccountId,
+      input.statementDate,
+      input.filename,
+      totDep,
+      totWith,
+      now,
     );
 
     for (const l of input.lines) {
       const lineId = newId();
-      const refVal = l.referenceNo ? `'${l.referenceNo.replace(/'/g, "''")}'` : 'NULL';
       this.sql.exec(
         `INSERT INTO bank_statement_lines (id, statement_id, bank_account_id, date, description, reference_no, amount_paise, type, reconciliation_status)
-         VALUES ('${lineId}', '${statementId}', '${input.bankAccountId}', '${l.date}', '${l.description.replace(
-           /'/g,
-           "''",
-         )}', ${refVal}, ${l.amountPaise}, '${l.type}', 'UNRECONCILED')`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'UNRECONCILED')`,
+        lineId,
+        statementId,
+        input.bankAccountId,
+        l.date,
+        l.description,
+        l.referenceNo || null,
+        l.amountPaise,
+        l.type,
       );
     }
 
@@ -333,7 +355,8 @@ export class AccountingService {
     // 1. Fetch unreconciled lines for this bank account
     const linesCursor = this.sql.exec(
       `SELECT id, date, amount_paise, type, reference_no FROM bank_statement_lines
-       WHERE bank_account_id = '${bankAccountId}' AND reconciliation_status = 'UNRECONCILED'`,
+       WHERE bank_account_id = ? AND reconciliation_status = 'UNRECONCILED'`,
+      bankAccountId,
     );
 
     const unreconciled: any[] = [];
@@ -346,7 +369,8 @@ export class AccountingService {
     // 2. Fetch all journal lines on the bank account that are not yet matched
     // Find bank account in Chart of Accounts
     const bankAcc = this.sql.exec(
-      `SELECT account_id FROM bank_accounts WHERE id = '${bankAccountId}'`,
+      `SELECT account_id FROM bank_accounts WHERE id = ?`,
+      bankAccountId,
     ).next();
     const accountId = bankAcc.value?.account_id;
 
@@ -358,8 +382,9 @@ export class AccountingService {
       `SELECT jl.id, je.date, jl.debit_paise, jl.credit_paise, jl.narration
        FROM journal_lines jl
        JOIN journal_entries je ON jl.entry_id = je.id
-       WHERE jl.account_id = '${accountId}'
+       WHERE jl.account_id = ?
          AND jl.id NOT IN (SELECT matched_journal_line_id FROM bank_statement_lines WHERE matched_journal_line_id IS NOT NULL)`,
+      accountId,
     );
 
     const candidateJournalLines: any[] = [];
@@ -400,8 +425,11 @@ export class AccountingService {
         const matchedJLine = candidateJournalLines[matchIndex]!;
         this.sql.exec(
           `UPDATE bank_statement_lines
-           SET reconciliation_status = 'MATCHED', matched_journal_line_id = '${matchedJLine.id}', matched_at = '${now}'
-           WHERE id = '${sLine.id}'`,
+           SET reconciliation_status = 'MATCHED', matched_journal_line_id = ?, matched_at = ?
+           WHERE id = ?`,
+          matchedJLine.id,
+          now,
+          sLine.id,
         );
         candidateJournalLines.splice(matchIndex, 1);
         matchedCount++;
@@ -418,8 +446,11 @@ export class AccountingService {
     const now = new Date().toISOString();
     this.sql.exec(
       `UPDATE bank_statement_lines
-       SET reconciliation_status = 'MANUAL', matched_journal_line_id = '${journalLineId}', matched_at = '${now}'
-       WHERE id = '${statementLineId}'`,
+       SET reconciliation_status = 'MANUAL', matched_journal_line_id = ?, matched_at = ?
+       WHERE id = ?`,
+      journalLineId,
+      now,
+      statementLineId,
     );
   }
 
@@ -429,7 +460,8 @@ export class AccountingService {
     branchId: string,
   ): { entryId: string } {
     const lineRes = this.sql.exec(
-      `SELECT * FROM bank_statement_lines WHERE id = '${statementLineId}'`,
+      `SELECT * FROM bank_statement_lines WHERE id = ?`,
+      statementLineId,
     ).next();
     if (!lineRes.value) {
       throw new Error(`Statement line ${statementLineId} not found`);
@@ -437,7 +469,8 @@ export class AccountingService {
 
     const sLine = lineRes.value;
     const bankAcc = this.sql.exec(
-      `SELECT account_id FROM bank_accounts WHERE id = '${sLine.bank_account_id}'`,
+      `SELECT account_id FROM bank_accounts WHERE id = ?`,
+      sLine.bank_account_id,
     ).next();
     const bankChartAccountId = bankAcc.value?.account_id;
 
@@ -491,13 +524,18 @@ export class AccountingService {
     const now = new Date().toISOString();
     // Link statement line to new journal entry
     const jLine = this.sql.exec(
-      `SELECT id FROM journal_lines WHERE entry_id = '${res.entryId}' AND account_id = '${bankChartAccountId}'`,
+      `SELECT id FROM journal_lines WHERE entry_id = ? AND account_id = ?`,
+      res.entryId,
+      bankChartAccountId,
     ).next();
 
     this.sql.exec(
       `UPDATE bank_statement_lines
-       SET reconciliation_status = 'MATCHED', matched_journal_line_id = '${jLine.value?.id}', matched_at = '${now}'
-       WHERE id = '${statementLineId}'`,
+       SET reconciliation_status = 'MATCHED', matched_journal_line_id = ?, matched_at = ?
+       WHERE id = ?`,
+      jLine.value?.id || null,
+      now,
+      statementLineId,
     );
 
     return { entryId: res.entryId };
@@ -516,7 +554,8 @@ export class AccountingService {
       `SELECT b.name, b.account_id, a.balance_paise
        FROM bank_accounts b
        JOIN accounts a ON b.account_id = a.id
-       WHERE b.id = '${bankAccountId}'`,
+       WHERE b.id = ?`,
+      bankAccountId,
     ).next();
 
     const bankName = bankRes.value?.name || 'Bank Account';
@@ -528,8 +567,9 @@ export class AccountingService {
       `SELECT coalesce(sum(jl.debit_paise), 0) as tot
        FROM journal_lines jl
        JOIN journal_entries je ON jl.entry_id = je.id
-       WHERE jl.account_id = '${accountId}'
+       WHERE jl.account_id = ?
          AND jl.id NOT IN (SELECT matched_journal_line_id FROM bank_statement_lines WHERE matched_journal_line_id IS NOT NULL)`,
+      accountId,
     ).next();
     const unclearedDepositsPaise = Number(unclearedDepRes.value?.tot || 0);
 
@@ -538,8 +578,9 @@ export class AccountingService {
       `SELECT coalesce(sum(jl.credit_paise), 0) as tot
        FROM journal_lines jl
        JOIN journal_entries je ON jl.entry_id = je.id
-       WHERE jl.account_id = '${accountId}'
+       WHERE jl.account_id = ?
          AND jl.id NOT IN (SELECT matched_journal_line_id FROM bank_statement_lines WHERE matched_journal_line_id IS NOT NULL)`,
+      accountId,
     ).next();
     const unclearedPaymentsPaise = Number(unclearedWithRes.value?.tot || 0);
 
@@ -570,15 +611,20 @@ export class AccountingService {
     const today = new Date().toISOString().split('T')[0]!;
     const status = input.chequeDate > today ? 'PDC' : 'PENDING';
 
-    const partyVal = input.partyId ? `'${input.partyId}'` : 'NULL';
-    const notesVal = input.notes ? `'${input.notes.replace(/'/g, "''")}'` : 'NULL';
-
     this.sql.exec(
       `INSERT INTO cheques (id, bank_account_id, party_id, type, cheque_no, cheque_date, amount_paise, payee_payer_name, status, notes, created_at)
-       VALUES ('${chequeId}', '${input.bankAccountId}', ${partyVal}, '${input.type}', '${input.chequeNo}', '${input.chequeDate}', ${input.amountPaise}, '${input.payeePayerName.replace(
-         /'/g,
-         "''",
-       )}', '${status}', ${notesVal}, '${now}')`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      chequeId,
+      input.bankAccountId,
+      input.partyId || null,
+      input.type,
+      input.chequeNo,
+      input.chequeDate,
+      input.amountPaise,
+      input.payeePayerName,
+      status,
+      input.notes || null,
+      now,
     );
 
     return { chequeId };
@@ -589,7 +635,7 @@ export class AccountingService {
     status: 'CLEARED' | 'BOUNCED',
     options?: { clearingDate?: string; bounceChargesPaise?: number; branchId?: string },
   ): void {
-    const chequeRes = this.sql.exec(`SELECT * FROM cheques WHERE id = '${chequeId}'`).next();
+    const chequeRes = this.sql.exec(`SELECT * FROM cheques WHERE id = ?`, chequeId).next();
     if (!chequeRes.value) throw new Error(`Cheque ${chequeId} not found`);
     const chq = chequeRes.value;
 
@@ -597,19 +643,25 @@ export class AccountingService {
     if (status === 'CLEARED') {
       const cDate = options?.clearingDate || now.split('T')[0]!;
       this.sql.exec(
-        `UPDATE cheques SET status = 'CLEARED', clearing_date = '${cDate}' WHERE id = '${chequeId}'`,
+        `UPDATE cheques SET status = 'CLEARED', clearing_date = ? WHERE id = ?`,
+        cDate,
+        chequeId,
       );
     } else if (status === 'BOUNCED') {
       const bDate = now.split('T')[0]!;
       const charges = options?.bounceChargesPaise || 0;
       this.sql.exec(
-        `UPDATE cheques SET status = 'BOUNCED', bounce_date = '${bDate}', bounce_charges_paise = ${charges} WHERE id = '${chequeId}'`,
+        `UPDATE cheques SET status = 'BOUNCED', bounce_date = ?, bounce_charges_paise = ? WHERE id = ?`,
+        bDate,
+        charges,
+        chequeId,
       );
 
       // If bounce charges applied and cheque is linked to a party, post bank charge entry
       if (charges > 0 && chq.party_id && options?.branchId) {
         const bankAcc = this.sql.exec(
-          `SELECT account_id FROM bank_accounts WHERE id = '${chq.bank_account_id}'`,
+          `SELECT account_id FROM bank_accounts WHERE id = ?`,
+          chq.bank_account_id,
         ).next();
         const bankChartAccountId = bankAcc.value?.account_id;
         const debtorsAcc = this.postingService.getAccountByCode('1100');
@@ -645,12 +697,22 @@ export class AccountingService {
 
   listCheques(filter?: { status?: string; type?: string; bankAccountId?: string }): any[] {
     let sql = 'SELECT * FROM cheques WHERE 1=1';
-    if (filter?.status) sql += ` AND status = '${filter.status}'`;
-    if (filter?.type) sql += ` AND type = '${filter.type}'`;
-    if (filter?.bankAccountId) sql += ` AND bank_account_id = '${filter.bankAccountId}'`;
+    const params: any[] = [];
+    if (filter?.status) {
+      sql += ` AND status = ?`;
+      params.push(filter.status);
+    }
+    if (filter?.type) {
+      sql += ` AND type = ?`;
+      params.push(filter.type);
+    }
+    if (filter?.bankAccountId) {
+      sql += ` AND bank_account_id = ?`;
+      params.push(filter.bankAccountId);
+    }
     sql += ' ORDER BY cheque_date DESC';
 
-    const cursor = this.sql.exec(sql);
+    const cursor = this.sql.exec(sql, ...params);
     const results: any[] = [];
     let r = cursor.next();
     while (!r.done && r.value) {
@@ -694,12 +756,21 @@ export class AccountingService {
 
     const tdsId = newId();
     const now = new Date().toISOString();
-    const partyVal = params.partyId ? `'${params.partyId}'` : 'NULL';
-    const panVal = params.pan ? `'${params.pan}'` : 'NULL';
 
     this.sql.exec(
       `INSERT INTO tds_entries (id, voucher_type, voucher_id, party_id, pan, section, rate_basis_points, taxable_amount_paise, tds_amount_paise, date, status, created_at)
-       VALUES ('${tdsId}', '${params.voucherType}', '${params.voucherId}', ${partyVal}, ${panVal}, '${params.section}', ${rateBasisPoints}, ${params.taxableAmountPaise}, ${tdsAmountPaise}, '${params.date}', 'DEDUCTED', '${now}')`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DEDUCTED', ?)`,
+      tdsId,
+      params.voucherType,
+      params.voucherId,
+      params.partyId || null,
+      params.pan || null,
+      params.section,
+      rateBasisPoints,
+      params.taxableAmountPaise,
+      tdsAmountPaise,
+      params.date,
+      now,
     );
 
     return { tdsId, tdsAmountPaise };
@@ -754,30 +825,42 @@ export class AccountingService {
     const adjustmentId = newId();
     const now = new Date().toISOString();
 
-    const invVal = params.invoiceId ? `'${params.invoiceId}'` : 'NULL';
-    const billVal = params.purchaseBillId ? `'${params.purchaseBillId}'` : 'NULL';
-
     this.sql.exec(
       `INSERT INTO advance_adjustments (id, payment_id, invoice_id, purchase_bill_id, adjusted_amount_paise, adjusted_date, created_at)
-       VALUES ('${adjustmentId}', '${params.paymentId}', ${invVal}, ${billVal}, ${params.adjustedAmountPaise}, '${params.adjustedDate}', '${now}')`,
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      adjustmentId,
+      params.paymentId,
+      params.invoiceId || null,
+      params.purchaseBillId || null,
+      params.adjustedAmountPaise,
+      params.adjustedDate,
+      now,
     );
 
     // Update Invoice / Purchase Bill paid amount
     if (params.invoiceId) {
       this.sql.exec(
         `UPDATE invoices
-         SET paid_amount_paise = paid_amount_paise + ${params.adjustedAmountPaise},
-             status = CASE WHEN paid_amount_paise + ${params.adjustedAmountPaise} >= total_paise THEN 'PAID' ELSE 'PARTIAL' END,
-             updated_at = '${now}'
-         WHERE id = '${params.invoiceId}'`,
+         SET paid_amount_paise = paid_amount_paise + ?,
+             status = CASE WHEN paid_amount_paise + ? >= total_paise THEN 'PAID' ELSE 'PARTIAL' END,
+             updated_at = ?
+         WHERE id = ?`,
+        params.adjustedAmountPaise,
+        params.adjustedAmountPaise,
+        now,
+        params.invoiceId,
       );
     } else if (params.purchaseBillId) {
       this.sql.exec(
         `UPDATE purchase_bills
-         SET paid_amount_paise = paid_amount_paise + ${params.adjustedAmountPaise},
-             status = CASE WHEN paid_amount_paise + ${params.adjustedAmountPaise} >= total_paise THEN 'PAID' ELSE 'PARTIALLY_PAID' END,
-             updated_at = '${now}'
-         WHERE id = '${params.purchaseBillId}'`,
+         SET paid_amount_paise = paid_amount_paise + ?,
+             status = CASE WHEN paid_amount_paise + ? >= total_paise THEN 'PAID' ELSE 'PARTIALLY_PAID' END,
+             updated_at = ?
+         WHERE id = ?`,
+        params.adjustedAmountPaise,
+        params.adjustedAmountPaise,
+        now,
+        params.purchaseBillId,
       );
     }
 
@@ -811,27 +894,33 @@ export class AccountingService {
     const now = new Date().toISOString();
     this.sql.exec(
       `UPDATE accounts
-       SET balance_paise = balance_paise + ${netProfitPaise}, updated_at = '${now}'
+       SET balance_paise = balance_paise + ?, updated_at = ?
        WHERE code = '3001'`,
+      netProfitPaise,
+      now,
     );
 
     // Reset Income and Expense account balances for the new FY
     this.sql.exec(
-      `UPDATE accounts SET balance_paise = 0, updated_at = '${now}' WHERE type IN ('INCOME', 'EXPENSE')`,
+      `UPDATE accounts SET balance_paise = 0, updated_at = ? WHERE type IN ('INCOME', 'EXPENSE')`,
+      now,
     );
 
     // 3. Mark FY closed in settings
     const settings = this.getSettings();
     if (!settings.closedFinancialYears.includes(fy)) {
       settings.closedFinancialYears.push(fy);
+      const confId = newId();
+      const val = JSON.stringify(settings.closedFinancialYears);
       this.sql.exec(
         `INSERT INTO settings (id, key, value_json, updated_at)
-         VALUES ('${newId()}', 'closed_financial_years', '${JSON.stringify(
-           settings.closedFinancialYears,
-         )}', '${now}')
-         ON CONFLICT(key) DO UPDATE SET value_json = '${JSON.stringify(
-           settings.closedFinancialYears,
-         )}', updated_at = '${now}'`,
+         VALUES (?, 'closed_financial_years', ?, ?)
+         ON CONFLICT(key) DO UPDATE SET value_json = ?, updated_at = ?`,
+        confId,
+        val,
+        now,
+        val,
+        now,
       );
     }
 
@@ -843,7 +932,8 @@ export class AccountingService {
     const nextFy = `${nextStart}-${nextEnd}`;
 
     const seriesCursor = this.sql.exec(
-      `SELECT branch_id, doc_type, prefix, padding FROM document_series WHERE financial_year = '${fy}'`,
+      `SELECT branch_id, doc_type, prefix, padding FROM document_series WHERE financial_year = ?`,
+      fy,
     );
 
     let newSeriesCount = 0;
@@ -853,7 +943,14 @@ export class AccountingService {
       const seriesId = newId();
       this.sql.exec(
         `INSERT INTO document_series (id, branch_id, doc_type, prefix, next_number, fy_suffix_enabled, financial_year, padding, is_default, updated_at)
-         VALUES ('${seriesId}', '${item.branch_id}', '${item.doc_type}', '${item.prefix}', 1, 1, '${nextFy}', ${item.padding}, 1, '${now}')`,
+         VALUES (?, ?, ?, ?, 1, 1, ?, ?, 1, ?)`,
+        seriesId,
+        item.branch_id,
+        item.doc_type,
+        item.prefix,
+        nextFy,
+        item.padding,
+        now,
       );
       newSeriesCount++;
       s = seriesCursor.next();
@@ -885,7 +982,8 @@ export class AccountingService {
       `SELECT i.*, p.gstin as customer_gstin, p.state_code as customer_state_code
        FROM invoices i
        LEFT JOIN parties p ON i.party_id = p.id
-       WHERE substr(i.invoice_date, 1, 7) = '${periodMonth}' AND i.status != 'CANCELLED'`,
+       WHERE substr(i.invoice_date, 1, 7) = ? AND i.status != 'CANCELLED'`,
+      periodMonth,
     );
 
     const b2bMap: Record<string, Gstr1B2bRecipient> = {};
@@ -902,7 +1000,8 @@ export class AccountingService {
         `SELECT il.*, it.hsn_sac, it.name as item_name
          FROM invoice_lines il
          JOIN items it ON il.item_id = it.id
-         WHERE il.invoice_id = '${row.id}'`,
+         WHERE il.invoice_id = ?`,
+        row.id,
       );
 
       const items: any[] = [];
@@ -1024,7 +1123,8 @@ export class AccountingService {
          coalesce(sum(sgst_paise), 0) as tot_sgst,
          coalesce(sum(igst_paise), 0) as tot_igst
        FROM invoices
-       WHERE substr(invoice_date, 1, 7) = '${periodMonth}' AND status != 'CANCELLED'`,
+       WHERE substr(invoice_date, 1, 7) = ? AND status != 'CANCELLED'`,
+      periodMonth,
     ).next();
 
     const outwardTaxable = {
@@ -1043,9 +1143,10 @@ export class AccountingService {
          coalesce(sum(sgst_paise), 0) as tot_sgst,
          coalesce(sum(igst_paise), 0) as tot_igst
        FROM purchase_bills
-       WHERE substr(bill_date, 1, 7) = '${periodMonth}'
+       WHERE substr(bill_date, 1, 7) = ?
          AND itc_eligibility = 'ELIGIBLE'
          AND status != 'CANCELLED'`,
+      periodMonth,
     ).next();
 
     const itcAvailable = {
@@ -1062,8 +1163,9 @@ export class AccountingService {
          coalesce(sum(sgst_paise), 0) as tot_sgst,
          coalesce(sum(igst_paise), 0) as tot_igst
        FROM purchase_bills
-       WHERE substr(bill_date, 1, 7) = '${periodMonth}'
+       WHERE substr(bill_date, 1, 7) = ?
          AND itc_eligibility = 'BLOCKED_17_5'`,
+      periodMonth,
     ).next();
 
     const blockedItc = {
@@ -1120,7 +1222,8 @@ export class AccountingService {
       `SELECT pb.*, p.gstin as supplier_gstin, p.name as supplier_name
        FROM purchase_bills pb
        JOIN parties p ON pb.party_id = p.id
-       WHERE substr(pb.bill_date, 1, 7) = '${periodMonth}' AND pb.status != 'CANCELLED'`,
+       WHERE substr(pb.bill_date, 1, 7) = ? AND pb.status != 'CANCELLED'`,
+      periodMonth,
     );
 
     const purchaseBills: any[] = [];
@@ -1304,11 +1407,18 @@ export class AccountingService {
     // 2. Fetch Journal Entries & Lines
     let jSql = `SELECT je.id, je.entry_no, je.date, je.doc_type, je.narration
                 FROM journal_entries je WHERE 1=1`;
-    if (startDate) jSql += ` AND je.date >= '${startDate}'`;
-    if (endDate) jSql += ` AND je.date <= '${endDate}'`;
+    const jParams: any[] = [];
+    if (startDate) {
+      jSql += ` AND je.date >= ?`;
+      jParams.push(startDate);
+    }
+    if (endDate) {
+      jSql += ` AND je.date <= ?`;
+      jParams.push(endDate);
+    }
     jSql += ` ORDER BY je.date ASC`;
 
-    const jCursor = this.sql.exec(jSql);
+    const jCursor = this.sql.exec(jSql, ...jParams);
     const tallyVouchers: TallyVoucher[] = [];
 
     const vchTypeMap: Record<string, 'Sales' | 'Purchase' | 'Journal' | 'Payment' | 'Receipt' | 'Contra'> = {
@@ -1328,7 +1438,8 @@ export class AccountingService {
         `SELECT jl.debit_paise, jl.credit_paise, a.name as account_name
          FROM journal_lines jl
          JOIN accounts a ON jl.account_id = a.id
-         WHERE jl.entry_id = '${entry.id}'`,
+         WHERE jl.entry_id = ?`,
+        entry.id,
       );
 
       const entries: any[] = [];
@@ -1369,11 +1480,16 @@ export class AccountingService {
   createCostCentre(input: CostCentreInput): { costCentreId: string } {
     const id = newId();
     const now = new Date().toISOString();
-    const branchVal = input.branchId ? `'${input.branchId}'` : 'NULL';
 
     this.sql.exec(
       `INSERT INTO cost_centres (id, name, code, category, branch_id, is_active, created_at)
-       VALUES ('${id}', '${input.name.replace(/'/g, "''")}', '${input.code}', '${input.category || 'DEPARTMENT'}', ${branchVal}, 1, '${now}')`,
+       VALUES (?, ?, ?, ?, ?, 1, ?)`,
+      id,
+      input.name,
+      input.code,
+      input.category || 'DEPARTMENT',
+      input.branchId || null,
+      now,
     );
 
     return { costCentreId: id };
@@ -1395,7 +1511,12 @@ export class AccountingService {
     const now = new Date().toISOString();
     this.sql.exec(
       `INSERT INTO cost_centre_budgets (id, cost_centre_id, financial_year, budget_paise, created_at)
-       VALUES ('${id}', '${costCentreId}', '${financialYear}', ${budgetPaise}, '${now}')`,
+       VALUES (?, ?, ?, ?, ?)`,
+      id,
+      costCentreId,
+      financialYear,
+      budgetPaise,
+      now,
     );
   }
 
@@ -1403,8 +1524,9 @@ export class AccountingService {
     const cursor = this.sql.exec(
       `SELECT cc.id, cc.name, cc.code, cc.category, coalesce(b.budget_paise, 0) as budget_paise
        FROM cost_centres cc
-       LEFT JOIN cost_centre_budgets b ON cc.id = b.cost_centre_id AND b.financial_year = '${financialYear}'
+       LEFT JOIN cost_centre_budgets b ON cc.id = b.cost_centre_id AND b.financial_year = ?
        WHERE cc.is_active = 1`,
+      financialYear,
     );
 
     const results: any[] = [];
@@ -1429,12 +1551,24 @@ export class AccountingService {
     this.checkPeriodLock(input.purchaseDate);
     const assetId = newId();
     const now = new Date().toISOString();
-    const costCentreVal = input.costCentreId ? `'${input.costCentreId}'` : 'NULL';
     const salvagePaise = input.salvageValuePaise || 0;
 
     this.sql.exec(
       `INSERT INTO fixed_assets (id, asset_name, asset_code, cost_centre_id, purchase_date, purchase_cost_paise, depreciation_method, depreciation_rate_basis_points, salvage_value_paise, accumulated_depreciation_paise, net_book_value_paise, asset_account_id, depreciation_expense_account_id, status, created_at)
-       VALUES ('${assetId}', '${input.assetName.replace(/'/g, "''")}', '${input.assetCode}', ${costCentreVal}, '${input.purchaseDate}', ${input.purchaseCostPaise}, '${input.depreciationMethod}', ${input.depreciationRateBasisPoints}, ${salvagePaise}, 0, ${input.purchaseCostPaise}, '${input.assetAccountId}', '${input.depreciationExpenseAccountId}', 'ACTIVE', '${now}')`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 'ACTIVE', ?)`,
+      assetId,
+      input.assetName,
+      input.assetCode,
+      input.costCentreId || null,
+      input.purchaseDate,
+      input.purchaseCostPaise,
+      input.depreciationMethod,
+      input.depreciationRateBasisPoints,
+      salvagePaise,
+      input.purchaseCostPaise,
+      input.assetAccountId,
+      input.depreciationExpenseAccountId,
+      now,
     );
 
     return { assetId };
@@ -1452,7 +1586,7 @@ export class AccountingService {
   }
 
   calculateAssetDepreciation(assetId: string): { depreciationPaise: number } {
-    const assetRes = this.sql.exec(`SELECT * FROM fixed_assets WHERE id = '${assetId}'`).next();
+    const assetRes = this.sql.exec(`SELECT * FROM fixed_assets WHERE id = ?`, assetId).next();
     if (!assetRes.value) throw new Error(`Asset ${assetId} not found`);
     const a = assetRes.value;
 
@@ -1475,7 +1609,7 @@ export class AccountingService {
     depreciationPaise: number;
     journalEntryId: string;
   } {
-    const assetRes = this.sql.exec(`SELECT * FROM fixed_assets WHERE id = '${assetId}'`).next();
+    const assetRes = this.sql.exec(`SELECT * FROM fixed_assets WHERE id = ?`, assetId).next();
     if (!assetRes.value) throw new Error(`Asset ${assetId} not found`);
     const a = assetRes.value;
 
@@ -1515,16 +1649,26 @@ export class AccountingService {
     // Update Fixed Asset accumulated & net book value
     this.sql.exec(
       `UPDATE fixed_assets
-       SET accumulated_depreciation_paise = accumulated_depreciation_paise + ${depreciationPaise},
-           net_book_value_paise = net_book_value_paise - ${depreciationPaise}
-       WHERE id = '${assetId}'`,
+       SET accumulated_depreciation_paise = accumulated_depreciation_paise + ?,
+           net_book_value_paise = net_book_value_paise - ?
+       WHERE id = ?`,
+      depreciationPaise,
+      depreciationPaise,
+      assetId,
     );
 
     // Record depreciation row
     const depRecordId = newId();
     this.sql.exec(
       `INSERT INTO fixed_asset_depreciations (id, fixed_asset_id, financial_year, depreciation_amount_paise, date, journal_entry_id, created_at)
-       VALUES ('${depRecordId}', '${assetId}', '${financialYear}', ${depreciationPaise}, '${today}', '${postRes.entryId}', '${now}')`,
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      depRecordId,
+      assetId,
+      financialYear,
+      depreciationPaise,
+      today,
+      postRes.entryId,
+      now,
     );
 
     return {
@@ -1543,10 +1687,17 @@ export class AccountingService {
 
   setInventoryValuationMethod(method: 'WEIGHTED_AVERAGE' | 'FIFO'): void {
     const now = new Date().toISOString();
+    const id = newId();
+    const val = JSON.stringify(method);
     this.sql.exec(
       `INSERT INTO settings (id, key, value_json, updated_at)
-       VALUES ('${newId()}', 'inventory_valuation_method', '"${method}"', '${now}')
-       ON CONFLICT(key) DO UPDATE SET value_json = '"${method}"', updated_at = '${now}'`,
+       VALUES (?, 'inventory_valuation_method', ?, ?)
+       ON CONFLICT(key) DO UPDATE SET value_json = ?, updated_at = ?`,
+      id,
+      val,
+      now,
+      val,
+      now,
     );
   }
 }
