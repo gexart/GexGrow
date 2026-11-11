@@ -62,7 +62,8 @@ export class CrmService {
 
     // Duplicate detection by phone
     const dupCursor = this.sql.exec(
-      `SELECT id, name, phone, stage FROM crm_leads WHERE phone = '${cleanedPhone}' AND stage != 'CLOSED_LOST' LIMIT 1`,
+      `SELECT id, name, phone, stage FROM crm_leads WHERE phone = ? AND stage != 'CLOSED_LOST' LIMIT 1`,
+      cleanedPhone,
     );
     const dupRow = dupCursor.next();
     if (!dupRow.done && dupRow.value) {
@@ -79,9 +80,14 @@ export class CrmService {
 
     // Round-robin assignment across team members in branch
     let assignedToId: string | null = null;
-    const teamCursor = this.sql.exec(
-      `SELECT id FROM team_members WHERE is_active = 1 ${input.branchId ? `AND branch_id = '${input.branchId}'` : ''} ORDER BY id ASC`,
-    );
+    let teamQuery = `SELECT id FROM team_members WHERE is_active = 1`;
+    const teamParams: any[] = [];
+    if (input.branchId) {
+      teamQuery += ` AND branch_id = ?`;
+      teamParams.push(input.branchId);
+    }
+    teamQuery += ` ORDER BY id ASC`;
+    const teamCursor = this.sql.exec(teamQuery, ...teamParams);
     const teamMembers: any[] = [];
     let tm = teamCursor.next();
     while (!tm.done && tm.value) {
@@ -97,24 +103,30 @@ export class CrmService {
 
     const id = `lead_${newId()}`;
     const now = new Date().toISOString();
-    const tagsJson = input.tags ? `'${JSON.stringify(input.tags)}'` : 'NULL';
-    const notesSql = input.notes ? `'${input.notes.replace(/'/g, "''")}'` : 'NULL';
-    const companySql = input.company ? `'${input.company.replace(/'/g, "''")}'` : 'NULL';
-    const emailSql = input.email ? `'${input.email.replace(/'/g, "''")}'` : 'NULL';
+    const tagsJson = input.tags ? JSON.stringify(input.tags) : null;
 
-    this.sql.exec(`
-      INSERT INTO crm_leads (
+    this.sql.exec(
+      `INSERT INTO crm_leads (
         id, name, company, phone, email, source, score, status, stage,
         assigned_to_id, branch_id, estimated_value_paise, probability_percent,
         tags, notes, created_at, updated_at
       )
-      VALUES (
-        '${id}', '${input.name.replace(/'/g, "''")}', ${companySql}, '${cleanedPhone}',
-        ${emailSql}, '${input.source || 'MANUAL'}', ${score}, 'NEW', 'PROSPECT',
-        ${assignedToId ? `'${assignedToId}'` : 'NULL'}, ${input.branchId ? `'${input.branchId}'` : 'NULL'},
-        ${input.estimatedValuePaise || 0}, 20, ${tagsJson}, ${notesSql}, '${now}', '${now}'
-      )
-    `);
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'NEW', 'PROSPECT', ?, ?, ?, 20, ?, ?, ?, ?)`,
+      id,
+      input.name,
+      input.company || null,
+      cleanedPhone,
+      input.email || null,
+      input.source || 'MANUAL',
+      score,
+      assignedToId,
+      input.branchId || null,
+      input.estimatedValuePaise || 0,
+      tagsJson,
+      input.notes || null,
+      now,
+      now,
+    );
 
     return {
       id,
@@ -135,15 +147,23 @@ export class CrmService {
 
   listLeads(filter?: { stage?: string; source?: string; search?: string }) {
     let query = `SELECT * FROM crm_leads WHERE 1=1`;
-    if (filter?.stage) query += ` AND stage = '${filter.stage}'`;
-    if (filter?.source) query += ` AND source = '${filter.source}'`;
+    const params: any[] = [];
+    if (filter?.stage) {
+      query += ` AND stage = ?`;
+      params.push(filter.stage);
+    }
+    if (filter?.source) {
+      query += ` AND source = ?`;
+      params.push(filter.source);
+    }
     if (filter?.search) {
-      const q = filter.search.replace(/'/g, "''");
-      query += ` AND (name LIKE '%${q}%' OR phone LIKE '%${q}%' OR company LIKE '%${q}%')`;
+      query += ` AND (name LIKE ? OR phone LIKE ? OR company LIKE ?)`;
+      const term = `%${filter.search}%`;
+      params.push(term, term, term);
     }
     query += ` ORDER BY created_at DESC`;
 
-    const cursor = this.sql.exec(query);
+    const cursor = this.sql.exec(query, ...params);
     const leads: any[] = [];
     let row = cursor.next();
     while (!row.done && row.value) {
@@ -158,7 +178,7 @@ export class CrmService {
   }
 
   convertLeadToParty(leadId: string) {
-    const leadCursor = this.sql.exec(`SELECT * FROM crm_leads WHERE id = '${leadId}' LIMIT 1`);
+    const leadCursor = this.sql.exec(`SELECT * FROM crm_leads WHERE id = ? LIMIT 1`, leadId);
     const leadRow = leadCursor.next();
     if (leadRow.done || !leadRow.value) throw new Error('Lead not found');
     const lead = leadRow.value;
@@ -166,23 +186,29 @@ export class CrmService {
     const partyId = `pty_${newId()}`;
     const now = new Date().toISOString();
 
-    this.sql.exec(`
-      INSERT INTO parties (id, type, name, company, phone, email, state_code, created_at, updated_at)
-      VALUES (
-        '${partyId}', 'CUSTOMER', '${String(lead.name).replace(/'/g, "''")}',
-        ${lead.company ? `'${String(lead.company).replace(/'/g, "''")}'` : 'NULL'},
-        '${lead.phone}', ${lead.email ? `'${lead.email}'` : 'NULL'}, '19', '${now}', '${now}'
-      )
-    `);
+    this.sql.exec(
+      `INSERT INTO parties (id, type, name, company, phone, email, state_code, created_at, updated_at)
+      VALUES (?, 'CUSTOMER', ?, ?, ?, ?, '19', ?, ?)`,
+      partyId,
+      String(lead.name),
+      lead.company ? String(lead.company) : null,
+      lead.phone,
+      lead.email || null,
+      now,
+      now,
+    );
 
-    this.sql.exec(`
-      UPDATE crm_leads
-      SET converted_party_id = '${partyId}',
+    this.sql.exec(
+      `UPDATE crm_leads
+      SET converted_party_id = ?,
           stage = 'CLOSED_WON',
           status = 'QUALIFIED',
-          updated_at = '${now}'
-      WHERE id = '${leadId}'
-    `);
+          updated_at = ?
+      WHERE id = ?`,
+      partyId,
+      now,
+      leadId,
+    );
 
     return { partyId, leadId };
   }
@@ -195,22 +221,24 @@ export class CrmService {
     const id = `deal_${newId()}`;
     const now = new Date().toISOString();
 
-    this.sql.exec(`
-      INSERT INTO crm_deals (
+    this.sql.exec(
+      `INSERT INTO crm_deals (
         id, title, lead_id, party_id, stage, value_paise, probability_percent,
         expected_close_date, branch_id, assigned_to_id, created_at, updated_at
       )
-      VALUES (
-        '${id}', '${input.title.replace(/'/g, "''")}',
-        ${input.leadId ? `'${input.leadId}'` : 'NULL'},
-        ${input.partyId ? `'${input.partyId}'` : 'NULL'},
-        'LEAD_IN', ${input.valuePaise || 0}, ${input.probabilityPercent || 20},
-        ${input.expectedCloseDate ? `'${input.expectedCloseDate}'` : 'NULL'},
-        ${input.branchId ? `'${input.branchId}'` : 'NULL'},
-        ${input.assignedToId ? `'${input.assignedToId}'` : 'NULL'},
-        '${now}', '${now}'
-      )
-    `);
+      VALUES (?, ?, ?, ?, 'LEAD_IN', ?, ?, ?, ?, ?, ?, ?)`,
+      id,
+      input.title,
+      input.leadId || null,
+      input.partyId || null,
+      input.valuePaise || 0,
+      input.probabilityPercent || 20,
+      input.expectedCloseDate || null,
+      input.branchId || null,
+      input.assignedToId || null,
+      now,
+      now,
+    );
 
     return {
       id,
@@ -236,16 +264,21 @@ export class CrmService {
     };
     const prob = probabilities[newStage] !== undefined ? probabilities[newStage] : 50;
     const now = new Date().toISOString();
-    const closedSql = newStage === 'WON' || newStage === 'LOST' ? `'${now}'` : 'NULL';
+    const closedAt = newStage === 'WON' || newStage === 'LOST' ? now : null;
 
-    this.sql.exec(`
-      UPDATE crm_deals
-      SET stage = '${newStage}',
-          probability_percent = ${prob},
-          closed_at = ${closedSql},
-          updated_at = '${now}'
-      WHERE id = '${dealId}'
-    `);
+    this.sql.exec(
+      `UPDATE crm_deals
+      SET stage = ?,
+          probability_percent = ?,
+          closed_at = ?,
+          updated_at = ?
+      WHERE id = ?`,
+      newStage,
+      prob,
+      closedAt,
+      now,
+      dealId,
+    );
 
     return { dealId, stage: newStage, probabilityPercent: prob };
   }
@@ -272,25 +305,24 @@ export class CrmService {
   createActivity(input: CreateActivityInput) {
     const id = `act_${newId()}`;
     const now = new Date().toISOString();
-    const descSql = input.description ? `'${input.description.replace(/'/g, "''")}'` : 'NULL';
-    const dueSql = input.dueDate ? `'${input.dueDate}'` : 'NULL';
 
-    this.sql.exec(`
-      INSERT INTO crm_activities (
+    this.sql.exec(
+      `INSERT INTO crm_activities (
         id, lead_id, party_id, deal_id, type, subject, description,
         due_date, status, created_by_id, created_at
       )
-      VALUES (
-        '${id}',
-        ${input.leadId ? `'${input.leadId}'` : 'NULL'},
-        ${input.partyId ? `'${input.partyId}'` : 'NULL'},
-        ${input.dealId ? `'${input.dealId}'` : 'NULL'},
-        '${input.type}', '${input.subject.replace(/'/g, "''")}', ${descSql},
-        ${dueSql}, 'PENDING',
-        ${input.createdById ? `'${input.createdById}'` : 'NULL'},
-        '${now}'
-      )
-    `);
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)`,
+      id,
+      input.leadId || null,
+      input.partyId || null,
+      input.dealId || null,
+      input.type,
+      input.subject,
+      input.description || null,
+      input.dueDate || null,
+      input.createdById || null,
+      now,
+    );
 
     return {
       id,
@@ -302,23 +334,35 @@ export class CrmService {
 
   completeActivity(id: string) {
     const now = new Date().toISOString();
-    this.sql.exec(`
-      UPDATE crm_activities
+    this.sql.exec(
+      `UPDATE crm_activities
       SET status = 'COMPLETED',
-          completed_at = '${now}'
-      WHERE id = '${id}'
-    `);
+          completed_at = ?
+      WHERE id = ?`,
+      now,
+      id,
+    );
     return { id, status: 'COMPLETED', completedAt: now };
   }
 
   listActivities(filter?: { status?: string; leadId?: string; partyId?: string }) {
     let query = `SELECT * FROM crm_activities WHERE 1=1`;
-    if (filter?.status) query += ` AND status = '${filter.status}'`;
-    if (filter?.leadId) query += ` AND lead_id = '${filter.leadId}'`;
-    if (filter?.partyId) query += ` AND party_id = '${filter.partyId}'`;
+    const params: any[] = [];
+    if (filter?.status) {
+      query += ` AND status = ?`;
+      params.push(filter.status);
+    }
+    if (filter?.leadId) {
+      query += ` AND lead_id = ?`;
+      params.push(filter.leadId);
+    }
+    if (filter?.partyId) {
+      query += ` AND party_id = ?`;
+      params.push(filter.partyId);
+    }
     query += ` ORDER BY created_at DESC`;
 
-    const cursor = this.sql.exec(query);
+    const cursor = this.sql.exec(query, ...params);
     const acts: any[] = [];
     let row = cursor.next();
     while (!row.done && row.value) {
@@ -370,7 +414,7 @@ export class CrmService {
 
     // 5. Overdue Tasks
     const nowIso = new Date().toISOString();
-    const overdueRow = sql.exec(`SELECT count(*) as c FROM crm_activities WHERE due_date < '${nowIso}' AND status = 'PENDING'`).next().value;
+    const overdueRow = sql.exec(`SELECT count(*) as c FROM crm_activities WHERE due_date < ? AND status = ?`, nowIso, 'PENDING').next().value;
     const overdueTasks = overdueRow ? Number(overdueRow.c || 0) : 0;
 
     // 6. Funnel & Lead Sources
@@ -415,10 +459,12 @@ export class CrmService {
 
     const id = `lp_${newId()}`;
     const now = new Date().toISOString();
-    this.sql.exec(`
-      INSERT INTO loyalty_programs (id, name, points_per_hundred_rupees, paise_per_point_redemption, min_redeem_points, max_redeem_percentage, is_active, created_at)
-      VALUES ('${id}', 'Standard Rewards', 5, 50, 100, 50, 1, '${now}')
-    `);
+    this.sql.exec(
+      `INSERT INTO loyalty_programs (id, name, points_per_hundred_rupees, paise_per_point_redemption, min_redeem_points, max_redeem_percentage, is_active, created_at)
+      VALUES (?, 'Standard Rewards', 5, 50, 100, 50, 1, ?)`,
+      id,
+      now,
+    );
     return {
       id,
       name: 'Standard Rewards',
@@ -436,25 +482,31 @@ export class CrmService {
     const points = Math.floor(invoiceTotalPaise / 10000) * rate;
     if (points <= 0) return { points: 0, balancePoints: 0 };
 
-    const partyCursor = this.sql.exec(`SELECT loyalty_points FROM parties WHERE id = '${partyId}' LIMIT 1`);
+    const partyCursor = this.sql.exec(`SELECT loyalty_points FROM parties WHERE id = ? LIMIT 1`, partyId);
     const partyRow = partyCursor.next();
     const currentPoints = partyRow.value ? Number(partyRow.value.loyalty_points || 0) : 0;
     const newBalance = currentPoints + points;
 
     const id = `ltx_${newId()}`;
     const now = new Date().toISOString();
-    this.sql.exec(`
-      INSERT INTO loyalty_transactions (id, party_id, invoice_id, type, points, balance_points, notes, created_at)
-      VALUES ('${id}', '${partyId}', '${invoiceId}', 'EARN', ${points}, ${newBalance}, 'Earned on invoice', '${now}')
-    `);
+    this.sql.exec(
+      `INSERT INTO loyalty_transactions (id, party_id, invoice_id, type, points, balance_points, notes, created_at)
+      VALUES (?, ?, ?, 'EARN', ?, ?, 'Earned on invoice', ?)`,
+      id,
+      partyId,
+      invoiceId,
+      points,
+      newBalance,
+      now,
+    );
 
-    this.sql.exec(`UPDATE parties SET loyalty_points = ${newBalance} WHERE id = '${partyId}'`);
+    this.sql.exec(`UPDATE parties SET loyalty_points = ? WHERE id = ?`, newBalance, partyId);
     return { points, balancePoints: newBalance };
   }
 
   redeemLoyaltyPoints(partyId: string, invoiceId: string, pointsToRedeem: number, invoiceTotalPaise: number) {
     const program = this.getOrCreateLoyaltyProgram();
-    const partyCursor = this.sql.exec(`SELECT loyalty_points FROM parties WHERE id = '${partyId}' LIMIT 1`);
+    const partyCursor = this.sql.exec(`SELECT loyalty_points FROM parties WHERE id = ? LIMIT 1`, partyId);
     const partyRow = partyCursor.next();
     const currentPoints = partyRow.value ? Number(partyRow.value.loyalty_points || 0) : 0;
 
@@ -479,12 +531,18 @@ export class CrmService {
     const id = `ltx_${newId()}`;
     const now = new Date().toISOString();
 
-    this.sql.exec(`
-      INSERT INTO loyalty_transactions (id, party_id, invoice_id, type, points, balance_points, notes, created_at)
-      VALUES ('${id}', '${partyId}', '${invoiceId}', 'REDEEM', -${pointsToRedeem}, ${newBalance}, 'Redeemed on invoice', '${now}')
-    `);
+    this.sql.exec(
+      `INSERT INTO loyalty_transactions (id, party_id, invoice_id, type, points, balance_points, notes, created_at)
+      VALUES (?, ?, ?, 'REDEEM', ?, ?, 'Redeemed on invoice', ?)`,
+      id,
+      partyId,
+      invoiceId,
+      -pointsToRedeem,
+      newBalance,
+      now,
+    );
 
-    this.sql.exec(`UPDATE parties SET loyalty_points = ${newBalance} WHERE id = '${partyId}'`);
+    this.sql.exec(`UPDATE parties SET loyalty_points = ? WHERE id = ?`, newBalance, partyId);
     return { pointsRedeemed: pointsToRedeem, discountPaise, balancePoints: newBalance };
   }
 
@@ -493,14 +551,17 @@ export class CrmService {
     const id = `gc_${newId()}`;
     const now = new Date().toISOString();
 
-    this.sql.exec(`
-      INSERT INTO gift_cards (id, code, initial_balance_paise, current_balance_paise, party_id, expiry_date, status, created_at)
-      VALUES (
-        '${id}', '${code}', ${initialBalancePaise}, ${initialBalancePaise},
-        ${partyId ? `'${partyId}'` : 'NULL'}, ${expiryDate ? `'${expiryDate}'` : 'NULL'},
-        'ACTIVE', '${now}'
-      )
-    `);
+    this.sql.exec(
+      `INSERT INTO gift_cards (id, code, initial_balance_paise, current_balance_paise, party_id, expiry_date, status, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', ?)`,
+      id,
+      code,
+      initialBalancePaise,
+      initialBalancePaise,
+      partyId || null,
+      expiryDate || null,
+      now,
+    );
 
     return {
       id,
@@ -511,7 +572,7 @@ export class CrmService {
   }
 
   redeemGiftCard(code: string, amountPaise: number) {
-    const gcCursor = this.sql.exec(`SELECT * FROM gift_cards WHERE code = '${code.trim()}' LIMIT 1`);
+    const gcCursor = this.sql.exec(`SELECT * FROM gift_cards WHERE code = ? LIMIT 1`, code.trim());
     const gcRow = gcCursor.next();
     if (gcRow.done || !gcRow.value) throw new Error('Gift card not found');
     const gc = gcRow.value;
@@ -522,7 +583,7 @@ export class CrmService {
 
     const newBal = current - amountPaise;
     const status = newBal === 0 ? 'REDEEMED' : 'ACTIVE';
-    this.sql.exec(`UPDATE gift_cards SET current_balance_paise = ${newBal}, status = '${status}' WHERE id = '${gc.id}'`);
+    this.sql.exec(`UPDATE gift_cards SET current_balance_paise = ?, status = ? WHERE id = ?`, newBal, status, gc.id);
 
     return {
       code,
@@ -539,16 +600,19 @@ export class CrmService {
   createCampaign(input: CreateCampaignInput) {
     const id = `cmp_${newId()}`;
     const now = new Date().toISOString();
-    const criteriaJson = input.segmentCriteria ? `'${JSON.stringify(input.segmentCriteria)}'` : 'NULL';
+    const criteriaJson = input.segmentCriteria ? JSON.stringify(input.segmentCriteria) : null;
 
-    this.sql.exec(`
-      INSERT INTO campaigns (id, name, channel, template_id, message_content, segment_criteria, status, created_at)
-      VALUES (
-        '${id}', '${input.name.replace(/'/g, "''")}', '${input.channel || 'WHATSAPP'}',
-        ${input.templateId ? `'${input.templateId}'` : 'NULL'},
-        '${input.messageContent.replace(/'/g, "''")}', ${criteriaJson}, 'DRAFT', '${now}'
-      )
-    `);
+    this.sql.exec(
+      `INSERT INTO campaigns (id, name, channel, template_id, message_content, segment_criteria, status, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, 'DRAFT', ?)`,
+      id,
+      input.name,
+      input.channel || 'WHATSAPP',
+      input.templateId || null,
+      input.messageContent,
+      criteriaJson,
+      now,
+    );
 
     return {
       id,
@@ -560,7 +624,7 @@ export class CrmService {
   }
 
   async triggerCampaign(campaignId: string) {
-    const cmpCursor = this.sql.exec(`SELECT * FROM campaigns WHERE id = '${campaignId}' LIMIT 1`);
+    const cmpCursor = this.sql.exec(`SELECT * FROM campaigns WHERE id = ? LIMIT 1`, campaignId);
     const cmpRow = cmpCursor.next();
     if (cmpRow.done || !cmpRow.value) throw new Error('Campaign not found');
     const cmp = cmpRow.value;
@@ -596,25 +660,36 @@ export class CrmService {
         failedCount++;
       }
 
-      this.sql.exec(`
-        INSERT INTO campaign_messages (id, campaign_id, recipient_phone, recipient_email, recipient_name, status, external_msg_id, error, sent_at, created_at)
-        VALUES (
-          '${msgId}', '${campaignId}', '${rec.phone}', ${rec.email ? `'${rec.email}'` : 'NULL'},
-          '${rec.name.replace(/'/g, "''")}', '${res.status}', ${res.messageId ? `'${res.messageId}'` : 'NULL'},
-          ${res.error ? `'${res.error.replace(/'/g, "''")}'` : 'NULL'}, '${now}', '${now}'
-        )
-      `);
+      this.sql.exec(
+        `INSERT INTO campaign_messages (id, campaign_id, recipient_phone, recipient_email, recipient_name, status, external_msg_id, error, sent_at, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        msgId,
+        campaignId,
+        rec.phone,
+        rec.email || null,
+        rec.name,
+        res.status,
+        res.messageId || null,
+        res.error || null,
+        now,
+        now,
+      );
     }
 
-    this.sql.exec(`
-      UPDATE campaigns
+    this.sql.exec(
+      `UPDATE campaigns
       SET status = 'COMPLETED',
-          total_recipients = ${recipients.length},
-          sent_count = ${sentCount},
-          delivered_count = ${sentCount},
-          failed_count = ${failedCount}
-      WHERE id = '${campaignId}'
-    `);
+          total_recipients = ?,
+          sent_count = ?,
+          delivered_count = ?,
+          failed_count = ?
+      WHERE id = ?`,
+      recipients.length,
+      sentCount,
+      sentCount,
+      failedCount,
+      campaignId,
+    );
 
     return {
       campaignId,
@@ -627,18 +702,21 @@ export class CrmService {
 
   handleIncomingOptOut(phone: string) {
     const cleaned = phone.replace(/[^0-9]/g, '');
-    this.sql.exec(`
-      UPDATE campaign_messages
+    const pattern = `%${cleaned.slice(-10)}%`;
+    this.sql.exec(
+      `UPDATE campaign_messages
       SET status = 'OPT_OUT'
-      WHERE recipient_phone LIKE '%${cleaned.slice(-10)}%'
-    `);
+      WHERE recipient_phone LIKE ?`,
+      pattern,
+    );
 
     // Increment opt_out_count on affected campaigns
-    this.sql.exec(`
-      UPDATE campaigns
+    this.sql.exec(
+      `UPDATE campaigns
       SET opt_out_count = opt_out_count + 1
-      WHERE id IN (SELECT campaign_id FROM campaign_messages WHERE recipient_phone LIKE '%${cleaned.slice(-10)}%')
-    `);
+      WHERE id IN (SELECT campaign_id FROM campaign_messages WHERE recipient_phone LIKE ?)`,
+      pattern,
+    );
 
     return { phone: cleaned, optedOut: true };
   }
@@ -657,18 +735,19 @@ export class CrmService {
   }) {
     const id = `fb_${newId()}`;
     const now = new Date().toISOString();
-    const commentSql = params.comment ? `'${params.comment.replace(/'/g, "''")}'` : 'NULL';
 
-    this.sql.exec(`
-      INSERT INTO customer_feedbacks (id, party_id, invoice_id, customer_name, customer_phone, rating, comment, google_review_clicked, created_at)
-      VALUES (
-        '${id}', ${params.partyId ? `'${params.partyId}'` : 'NULL'},
-        ${params.invoiceId ? `'${params.invoiceId}'` : 'NULL'},
-        '${params.customerName.replace(/'/g, "''")}',
-        ${params.customerPhone ? `'${params.customerPhone}'` : 'NULL'},
-        ${Math.min(5, Math.max(1, params.rating))}, ${commentSql}, 0, '${now}'
-      )
-    `);
+    this.sql.exec(
+      `INSERT INTO customer_feedbacks (id, party_id, invoice_id, customer_name, customer_phone, rating, comment, google_review_clicked, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+      id,
+      params.partyId || null,
+      params.invoiceId || null,
+      params.customerName,
+      params.customerPhone || null,
+      Math.min(5, Math.max(1, params.rating)),
+      params.comment || null,
+      now,
+    );
 
     const googleReviewUrl = params.rating >= 4 ? 'https://g.page/r/gexart-kolkata/review' : null;
 
@@ -694,4 +773,3 @@ export class CrmService {
     return fbs;
   }
 }
-

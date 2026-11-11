@@ -50,19 +50,23 @@ class MockCrmSql {
     );
   }
 
-  exec(rawSql: string): { next: () => { done: boolean; value: any } } {
+  exec(rawSql: string, ...bindings: any[]): { next: () => { done: boolean; value: any } } {
     const sql = rawSql.replace(/\s+/g, ' ').trim();
 
     // 1. Leads
     if (sql.startsWith('SELECT id, name, phone, stage FROM crm_leads WHERE phone =')) {
       const match = sql.match(/WHERE phone = '([^']+)'/);
-      const phone = match ? match[1] : '';
+      const phone = match ? match[1] : (bindings[0] || '');
       const l = this.leads.find((lead) => lead.phone === phone && lead.stage !== 'CLOSED_LOST');
       return this.cursor(l ? [l] : []);
     }
 
     if (sql.startsWith('SELECT id FROM team_members WHERE is_active = 1')) {
-      return this.cursor(this.teamMembers);
+      let rows = [...this.teamMembers];
+      if (sql.includes('branch_id = ?')) {
+        rows = rows.filter((m) => m.branch_id === bindings[0]);
+      }
+      return this.cursor(rows);
     }
 
     if (sql.startsWith('SELECT count(*) as c FROM crm_leads')) {
@@ -70,34 +74,73 @@ class MockCrmSql {
     }
 
     if (sql.startsWith('INSERT INTO crm_leads')) {
-      const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
-      if (valuesMatch) {
-        const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+      if (bindings.length >= 10) {
         const row = {
-          id: parts[0],
-          name: parts[1],
-          company: parts[2] === 'NULL' ? null : parts[2],
-          phone: parts[3],
-          email: parts[4] === 'NULL' ? null : parts[4],
-          source: parts[5],
-          score: Number(parts[6]),
-          status: parts[7],
-          stage: parts[8],
-          assigned_to_id: parts[9] === 'NULL' ? null : parts[9],
-          branch_id: parts[10] === 'NULL' ? null : parts[10],
-          estimated_value_paise: Number(parts[11]),
-          created_at: parts[15] || new Date().toISOString(),
+          id: bindings[0],
+          name: bindings[1],
+          company: bindings[2],
+          phone: bindings[3],
+          email: bindings[4],
+          source: bindings[5],
+          score: Number(bindings[6]),
+          status: 'NEW',
+          stage: 'PROSPECT',
+          assigned_to_id: bindings[7],
+          branch_id: bindings[8],
+          estimated_value_paise: Number(bindings[9]),
+          tags: bindings[10] ? JSON.parse(bindings[10]) : null,
+          notes: bindings[11],
+          created_at: bindings[12] || new Date().toISOString(),
         };
         this.leads.push(row);
+      } else {
+        const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
+        if (valuesMatch) {
+          const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+          const row = {
+            id: parts[0],
+            name: parts[1],
+            company: parts[2] === 'NULL' ? null : parts[2],
+            phone: parts[3],
+            email: parts[4] === 'NULL' ? null : parts[4],
+            source: parts[5],
+            score: Number(parts[6]),
+            status: parts[7],
+            stage: parts[8],
+            assigned_to_id: parts[9] === 'NULL' ? null : parts[9],
+            branch_id: parts[10] === 'NULL' ? null : parts[10],
+            estimated_value_paise: Number(parts[11]),
+            created_at: parts[15] || new Date().toISOString(),
+          };
+          this.leads.push(row);
+        }
       }
       return this.cursor([]);
     }
 
     if (sql.startsWith('SELECT * FROM crm_leads WHERE id =')) {
       const match = sql.match(/WHERE id = '([^']+)'/);
-      const id = match ? match[1] : '';
+      const id = match ? match[1] : (bindings[0] || '');
       const lead = this.leads.find((l) => l.id === id);
       return this.cursor(lead ? [lead] : []);
+    }
+
+    if (sql.startsWith('INSERT INTO parties')) {
+      if (bindings.length >= 5) {
+        this.parties.push({
+          id: bindings[0],
+          type: 'CUSTOMER',
+          name: bindings[1],
+          company: bindings[2],
+          phone: bindings[3],
+          email: bindings[4],
+          state_code: '19',
+          loyalty_points: 0,
+          deleted_at: null,
+          created_at: bindings[5] || new Date().toISOString(),
+        });
+      }
+      return this.cursor([]);
     }
 
     if (sql.startsWith('SELECT * FROM crm_leads WHERE 1=1')) {
@@ -106,44 +149,64 @@ class MockCrmSql {
 
     if (sql.startsWith('UPDATE crm_leads')) {
       const match = sql.match(/WHERE id = '([^']+)'/);
-      const id = match ? match[1] : '';
+      const id = match ? match[1] : (bindings[bindings.length - 1] || '');
       const lead = this.leads.find((l) => l.id === id);
       if (lead) {
-        if (sql.includes("stage = 'CLOSED_WON'")) lead.stage = 'CLOSED_WON';
-        if (sql.includes("status = 'QUALIFIED'")) lead.status = 'QUALIFIED';
+        if (sql.includes("stage = 'CLOSED_WON'") || bindings.includes('CLOSED_WON')) lead.stage = 'CLOSED_WON';
+        if (sql.includes("status = 'QUALIFIED'") || bindings.includes('QUALIFIED')) lead.status = 'QUALIFIED';
       }
       return this.cursor([]);
     }
 
     // 2. Deals
     if (sql.startsWith('INSERT INTO crm_deals')) {
-      const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
-      if (valuesMatch) {
-        const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+      if (bindings.length >= 6) {
         const deal = {
-          id: parts[0],
-          title: parts[1],
-          lead_id: parts[2] === 'NULL' ? null : parts[2],
-          party_id: parts[3] === 'NULL' ? null : parts[3],
-          stage: parts[4],
-          value_paise: Number(parts[5]),
-          probability_percent: Number(parts[6]),
-          created_at: new Date().toISOString(),
+          id: bindings[0],
+          title: bindings[1],
+          lead_id: bindings[2],
+          party_id: bindings[3],
+          stage: 'LEAD_IN',
+          value_paise: Number(bindings[4]),
+          probability_percent: Number(bindings[5]),
+          expected_close_date: bindings[6] || null,
+          branch_id: bindings[7] || null,
+          assigned_to_id: bindings[8] || null,
+          created_at: bindings[9] || new Date().toISOString(),
         };
         this.deals.push(deal);
+      } else {
+        const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
+        if (valuesMatch) {
+          const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+          const deal = {
+            id: parts[0],
+            title: parts[1],
+            lead_id: parts[2] === 'NULL' ? null : parts[2],
+            party_id: parts[3] === 'NULL' ? null : parts[3],
+            stage: parts[4],
+            value_paise: Number(parts[5]),
+            probability_percent: Number(parts[6]),
+            created_at: new Date().toISOString(),
+          };
+          this.deals.push(deal);
+        }
       }
       return this.cursor([]);
     }
 
     if (sql.startsWith('UPDATE crm_deals')) {
       const match = sql.match(/WHERE id = '([^']+)'/);
-      const id = match ? match[1] : '';
+      const id = match ? match[1] : (bindings[bindings.length - 1] || '');
       const deal = this.deals.find((d) => d.id === id);
       if (deal) {
         const stageMatch = sql.match(/stage = '([^']+)'/);
         if (stageMatch) deal.stage = stageMatch[1];
+        else if (bindings.length > 0) deal.stage = bindings[0];
+
         const probMatch = sql.match(/probability_percent = (\d+)/);
         if (probMatch) deal.probability_percent = Number(probMatch[1]);
+        else if (bindings.length > 1) deal.probability_percent = Number(bindings[1]);
       }
       return this.cursor([]);
     }
@@ -154,31 +217,48 @@ class MockCrmSql {
 
     // 3. Activities
     if (sql.startsWith('INSERT INTO crm_activities')) {
-      const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
-      if (valuesMatch) {
-        const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+      if (bindings.length >= 8) {
         const act = {
-          id: parts[0],
-          lead_id: parts[1] === 'NULL' ? null : parts[1],
-          party_id: parts[2] === 'NULL' ? null : parts[2],
-          deal_id: parts[3] === 'NULL' ? null : parts[3],
-          type: parts[4],
-          subject: parts[5],
-          description: parts[6] === 'NULL' ? null : parts[6],
-          due_date: parts[7] === 'NULL' ? null : parts[7],
-          status: parts[8],
-          created_at: parts[10] || new Date().toISOString(),
+          id: bindings[0],
+          lead_id: bindings[1],
+          party_id: bindings[2],
+          deal_id: bindings[3],
+          type: bindings[4],
+          subject: bindings[5],
+          description: bindings[6],
+          due_date: bindings[7],
+          status: 'PENDING',
+          created_by_id: bindings[8],
+          created_at: bindings[9] || new Date().toISOString(),
         };
         this.activities.push(act);
+      } else {
+        const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
+        if (valuesMatch) {
+          const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+          const act = {
+            id: parts[0],
+            lead_id: parts[1] === 'NULL' ? null : parts[1],
+            party_id: parts[2] === 'NULL' ? null : parts[2],
+            deal_id: parts[3] === 'NULL' ? null : parts[3],
+            type: parts[4],
+            subject: parts[5],
+            description: parts[6] === 'NULL' ? null : parts[6],
+            due_date: parts[7] === 'NULL' ? null : parts[7],
+            status: parts[8],
+            created_at: parts[10] || new Date().toISOString(),
+          };
+          this.activities.push(act);
+        }
       }
       return this.cursor([]);
     }
 
     if (sql.startsWith('UPDATE crm_activities')) {
       const match = sql.match(/WHERE id = '([^']+)'/);
-      const id = match ? match[1] : '';
+      const id = match ? match[1] : (bindings[bindings.length - 1] || '');
       const act = this.activities.find((a) => a.id === id);
-      if (act && sql.includes("status = 'COMPLETED'")) {
+      if (act && (sql.includes("status = 'COMPLETED'") || sql.includes("SET status = 'COMPLETED'"))) {
         act.status = 'COMPLETED';
       }
       return this.cursor([]);
@@ -243,7 +323,8 @@ class MockCrmSql {
     }
     if (sql.startsWith('INSERT INTO loyalty_programs')) {
       this.loyaltyPrograms.push({
-        id: 'lp_1',
+        id: bindings[0] || 'lp_1',
+        name: bindings[1] || 'Standard Rewards',
         points_per_hundred_rupees: 5,
         paise_per_point_redemption: 50,
         min_redeem_points: 100,
@@ -253,7 +334,7 @@ class MockCrmSql {
     }
     if (sql.startsWith('SELECT loyalty_points FROM parties WHERE id =')) {
       const match = sql.match(/WHERE id = '([^']+)'/);
-      const id = match ? match[1] : '';
+      const id = match ? match[1] : (bindings[0] || '');
       const p = this.parties.find((pty) => pty.id === id);
       return this.cursor(p ? [{ loyalty_points: p.loyalty_points }] : []);
     }
@@ -262,6 +343,11 @@ class MockCrmSql {
       if (match) {
         const pts = Number(match[1]);
         const id = match[2];
+        const p = this.parties.find((pty) => pty.id === id);
+        if (p) p.loyalty_points = pts;
+      } else if (bindings.length >= 2) {
+        const pts = Number(bindings[0]);
+        const id = bindings[1];
         const p = this.parties.find((pty) => pty.id === id);
         if (p) p.loyalty_points = pts;
       }
@@ -273,55 +359,81 @@ class MockCrmSql {
 
     // 6. Gift cards
     if (sql.startsWith('INSERT INTO gift_cards')) {
-      const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
-      if (valuesMatch) {
-        const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+      if (bindings.length >= 4) {
         this.giftCards.push({
-          id: parts[0],
-          code: parts[1],
-          initial_balance_paise: Number(parts[2]),
-          current_balance_paise: Number(parts[3]),
-          status: parts[6] || 'ACTIVE',
+          id: bindings[0],
+          code: bindings[1],
+          initial_balance_paise: Number(bindings[2]),
+          current_balance_paise: Number(bindings[3]),
+          status: 'ACTIVE',
         });
+      } else {
+        const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
+        if (valuesMatch) {
+          const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+          this.giftCards.push({
+            id: parts[0],
+            code: parts[1],
+            initial_balance_paise: Number(parts[2]),
+            current_balance_paise: Number(parts[3]),
+            status: parts[6] || 'ACTIVE',
+          });
+        }
       }
       return this.cursor([]);
     }
     if (sql.startsWith('SELECT * FROM gift_cards WHERE code =')) {
       const match = sql.match(/WHERE code = '([^']+)'/);
-      const code = match ? match[1] : '';
+      const code = match ? match[1] : (bindings[0] || '');
       const gc = this.giftCards.find((c) => c.code === code);
       return this.cursor(gc ? [gc] : []);
     }
     if (sql.startsWith('UPDATE gift_cards SET')) {
       const match = sql.match(/WHERE id = '([^']+)'/);
-      const id = match ? match[1] : '';
+      const id = match ? match[1] : (bindings[bindings.length - 1] || '');
       const gc = this.giftCards.find((c) => c.id === id);
       if (gc) {
         const balMatch = sql.match(/current_balance_paise = (\d+)/);
-        if (balMatch) gc.current_balance_paise = Number(balMatch[1]);
+        if (balMatch) {
+          gc.current_balance_paise = Number(balMatch[1]);
+        } else if (bindings.length >= 2) {
+          gc.current_balance_paise = Number(bindings[0]);
+          gc.status = bindings[1];
+        }
       }
       return this.cursor([]);
     }
 
     // 7. Campaigns & Feedback
     if (sql.startsWith('INSERT INTO campaigns')) {
-      const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
-      if (valuesMatch) {
-        const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+      if (bindings.length >= 5) {
         this.campaigns.push({
-          id: parts[0],
-          name: parts[1],
-          channel: parts[2],
-          message_content: parts[4],
+          id: bindings[0],
+          name: bindings[1],
+          channel: bindings[2],
+          message_content: bindings[4],
           status: 'DRAFT',
           opt_out_count: 0,
         });
+      } else {
+        const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
+        if (valuesMatch) {
+          const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+          this.campaigns.push({
+            id: parts[0],
+            name: parts[1],
+            channel: parts[2],
+            message_content: parts[4],
+            status: 'DRAFT',
+            opt_out_count: 0,
+          });
+        }
       }
       return this.cursor([]);
     }
     if (sql.startsWith('SELECT * FROM campaigns WHERE id =')) {
       const match = sql.match(/WHERE id = '([^']+)'/);
-      const id = match ? match[1] : '';
+      const id = match ? match[1] : (bindings[0] || '');
       const cmp = this.campaigns.find((c) => c.id === id);
       return this.cursor(cmp ? [cmp] : []);
     }
@@ -329,21 +441,30 @@ class MockCrmSql {
       return this.cursor(this.parties);
     }
     if (sql.startsWith('INSERT INTO campaign_messages')) {
-      const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
-      if (valuesMatch) {
-        const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+      if (bindings.length >= 6) {
         this.campaignMessages.push({
-          id: parts[0],
-          campaign_id: parts[1],
-          recipient_phone: parts[2],
-          status: parts[5],
+          id: bindings[0],
+          campaign_id: bindings[1],
+          recipient_phone: bindings[2],
+          status: bindings[5],
         });
+      } else {
+        const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
+        if (valuesMatch) {
+          const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+          this.campaignMessages.push({
+            id: parts[0],
+            campaign_id: parts[1],
+            recipient_phone: parts[2],
+            status: parts[5],
+          });
+        }
       }
       return this.cursor([]);
     }
     if (sql.startsWith('UPDATE campaigns SET status =')) {
       const match = sql.match(/WHERE id = '([^']+)'/);
-      const id = match ? match[1] : '';
+      const id = match ? match[1] : (bindings[bindings.length - 1] || '');
       const cmp = this.campaigns.find((c) => c.id === id);
       if (cmp) cmp.status = 'COMPLETED';
       return this.cursor([]);
@@ -362,15 +483,24 @@ class MockCrmSql {
     }
 
     if (sql.startsWith('INSERT INTO customer_feedbacks')) {
-      const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
-      if (valuesMatch) {
-        const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+      if (bindings.length >= 7) {
         this.customerFeedbacks.push({
-          id: parts[0],
-          customer_name: parts[3],
-          rating: Number(parts[5]),
-          comment: parts[6] === 'NULL' ? null : parts[6],
+          id: bindings[0],
+          customer_name: bindings[3],
+          rating: Number(bindings[5]),
+          comment: bindings[6],
         });
+      } else {
+        const valuesMatch = sql.match(/VALUES\s*\((.*)\)/s);
+        if (valuesMatch) {
+          const parts = splitSqlValues(valuesMatch[1]).map((p) => p.replace(/^'|'$/g, ''));
+          this.customerFeedbacks.push({
+            id: parts[0],
+            customer_name: parts[3],
+            rating: Number(parts[5]),
+            comment: parts[6] === 'NULL' ? null : parts[6],
+          });
+        }
       }
       return this.cursor([]);
     }
