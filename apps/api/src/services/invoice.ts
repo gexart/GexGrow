@@ -85,11 +85,11 @@ export class InvoiceService {
    * Generates a 32-character random secure share token
    */
   private generateShareToken(): string {
+    // Public invoice links must be unguessable: 36 chars from a CSPRNG (~214 bits).
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+    const bytes = crypto.getRandomValues(new Uint8Array(36));
     let token = '';
-    for (let i = 0; i < 36; i++) {
-      token += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
+    for (const b of bytes) token += chars.charAt(b % chars.length);
     return token;
   }
 
@@ -97,13 +97,10 @@ export class InvoiceService {
    * Helper to allocate next gapless document number inside the DO SQLite transaction
    */
   private nextDocNumber(docType: string, branchId?: string): { docNumber: string; seriesId: string } {
-    let query = `SELECT id, prefix, next_number, padding, financial_year FROM document_series WHERE doc_type = '${docType}'`;
-    if (branchId) {
-      query += ` AND branch_id = '${branchId}'`;
-    }
-    query += ' ORDER BY is_default DESC LIMIT 1';
-
-    const cursor = this.sql.exec(query);
+    const query = `SELECT id, prefix, next_number, padding, financial_year FROM document_series WHERE doc_type = ?${
+      branchId ? ' AND branch_id = ?' : ''
+    } ORDER BY is_default DESC LIMIT 1`;
+    const cursor = branchId ? this.sql.exec(query, docType, branchId) : this.sql.exec(query, docType);
     const row = cursor.next();
 
     if (row.done || !row.value) {
@@ -122,29 +119,33 @@ export class InvoiceService {
     const paddedNum = String(nextNum).padStart(padding, '0');
     const docNumber = `${prefix}${paddedNum}`;
 
-    this.sql.exec(
-      `UPDATE document_series SET next_number = next_number + 1, updated_at = '${new Date().toISOString()}' WHERE id = '${seriesId}'`,
-    );
+    this.sql.exec(`UPDATE document_series SET next_number = next_number + 1, updated_at = ? WHERE id = ?`, new Date().toISOString(), seriesId);
 
     return { docNumber, seriesId };
+  }
+
+  /** Id of the shared walk-in customer party, created on first use. */
+  private walkInPartyId(stateCode: string): string {
+    const row = this.sql.exec(`SELECT id FROM parties WHERE name = 'Walk-in Customer' AND type = 'CUSTOMER' LIMIT 1`).toArray()[0] as
+      | { id: string }
+      | undefined;
+    if (row) return row.id;
+    const id = `pty_walkin_${newId()}`;
+    const now = new Date().toISOString();
+    this.sql.exec(
+      `INSERT INTO parties (id, type, name, phone, state_code, created_at, updated_at) VALUES (?, 'CUSTOMER', 'Walk-in Customer', '', ?, ?, ?)`,
+      id, stateCode, now, now,
+    );
+    return id;
   }
 
   /**
    * Get Branch details (state code, GSTIN, name)
    */
   private getBranch(branchId: string): any {
-    const cursor = this.sql.exec(`SELECT * FROM branches WHERE id = '${branchId}'`);
-    const row = cursor.next();
-    if (!row.done && row.value) {
-      return row.value;
-    }
-    // Fallback default West Bengal branch
-    return {
-      id: branchId,
-      state_code: '19',
-      gstin: '19AABCU9603R1ZK',
-      name: 'Main Branch',
-    };
+    const row = this.sql.exec(`SELECT * FROM branches WHERE id = ?`, String(branchId)).toArray()[0];
+    if (!row) throw new Error('Branch not found');
+    return row;
   }
 
   /**
@@ -216,34 +217,30 @@ export class InvoiceService {
       status = 'PARTIALLY_PAID';
     }
 
+    // Counter / cash sales without a customer are booked to a shared "Walk-in Customer" party.
+    const partyId = input.partyId || this.walkInPartyId(buyerStateCode);
+    input = { ...input, partyId };
+
     // Allocate gapless sequential number
     const { docNumber: invoiceNo, seriesId } = this.nextDocNumber('INVOICE', input.branchId);
 
     const invoiceId = newId();
     const now = new Date().toISOString();
 
-    const partyIdVal = input.partyId ? `'${input.partyId}'` : 'NULL';
-    const partyGstinVal = input.partyGstin ? `'${input.partyGstin}'` : 'NULL';
-    const notesVal = input.notes ? `'${input.notes.replace(/'/g, "''")}'` : 'NULL';
-    const termsVal = input.terms ? `'${input.terms.replace(/'/g, "''")}'` : 'NULL';
-
-    // 1. Insert Invoice Header
-    this.sql.exec(`
-      INSERT INTO invoices (
+    // 1. Insert Invoice Header (all values bound)
+    this.sql.exec(
+      `INSERT INTO invoices (
         id, series_id, invoice_no, branch_id, warehouse_id, party_id,
         party_name, party_gstin, party_state_code, invoice_type, date, due_date,
         subtotal_paise, discount_paise, tax_total_paise, round_off_paise,
         total_paise, paid_amount_paise, balance_amount_paise, status,
         notes, terms, created_by_id, created_at, updated_at
-      ) VALUES (
-        '${invoiceId}', '${seriesId}', '${invoiceNo}', '${input.branchId}', '${input.warehouseId}',
-        ${partyIdVal}, '${input.partyName.replace(/'/g, "''")}', ${partyGstinVal}, '${buyerStateCode}',
-        '${input.invoiceType || 'REGULAR'}', '${input.date}', '${input.dueDate}',
-        ${subtotalPaise}, ${discountPaise}, ${taxTotalPaise}, ${roundOffPaise},
-        ${totalPaise}, ${paidPaise}, ${balancePaise}, '${status}',
-        ${notesVal}, ${termsVal}, '${input.createdById}', '${now}', '${now}'
-      )
-    `);
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      invoiceId, seriesId, invoiceNo, input.branchId, input.warehouseId, input.partyId ?? null,
+      input.partyName, input.partyGstin ?? null, buyerStateCode, input.invoiceType || 'REGULAR', input.date, input.dueDate,
+      subtotalPaise, discountPaise, taxTotalPaise, roundOffPaise, totalPaise, paidPaise, balancePaise, status,
+      input.notes ?? null, input.terms ?? null, input.createdById, now, now,
+    );
 
     // 2. Insert Invoice Lines
     const savedLines: any[] = [];
@@ -259,22 +256,17 @@ export class InvoiceService {
       const lineCessPaise = lineRes.cessAmount.mul(100).round().toNumber();
       const lineTotalPaise = lineRes.totalLineAmount.mul(100).round().toNumber();
 
-      const variantVal = it.variantId ? `'${it.variantId}'` : 'NULL';
-
-      this.sql.exec(`
-        INSERT INTO invoice_lines (
+      this.sql.exec(
+        `INSERT INTO invoice_lines (
           id, invoice_id, item_id, variant_id, name, hsn_sac,
           quantity_thousandths, unit_id, unit_price_paise, discount_paise,
           tax_rate_basis_points, cgst_amount_paise, sgst_amount_paise,
           igst_amount_paise, cess_amount_paise, line_total_paise
-        ) VALUES (
-          '${lineId}', '${invoiceId}', '${it.itemId}', ${variantVal},
-          '${it.name.replace(/'/g, "''")}', '${it.hsnSac || ''}',
-          ${it.quantityThousandths}, '${it.unitId}', ${it.unitPricePaise}, ${it.discountPaise || 0},
-          ${lineTaxRateBps}, ${lineCgstPaise}, ${lineSgstPaise},
-          ${lineIgstPaise}, ${lineCessPaise}, ${lineTotalPaise}
-        )
-      `);
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        lineId, invoiceId, it.itemId, it.variantId ?? null, it.name, it.hsnSac || '',
+        Math.trunc(it.quantityThousandths), it.unitId, Math.trunc(it.unitPricePaise), Math.trunc(it.discountPaise || 0),
+        lineTaxRateBps, lineCgstPaise, lineSgstPaise, lineIgstPaise, lineCessPaise, lineTotalPaise,
+      );
 
       savedLines.push({
         id: lineId,
@@ -319,19 +311,17 @@ export class InvoiceService {
     // 4. Generate Public Share Token
     const shareToken = this.generateShareToken();
     const tokenId = newId();
-    this.sql.exec(`
-      INSERT INTO invoice_share_tokens (id, invoice_id, token, view_count, created_at)
-      VALUES ('${tokenId}', '${invoiceId}', '${shareToken}', 0, '${now}')
-    `);
+    this.sql.exec(
+      `INSERT INTO invoice_share_tokens (id, invoice_id, token, view_count, created_at) VALUES (?, ?, ?, 0, ?)`,
+      tokenId, invoiceId, shareToken, now,
+    );
 
     // 5. Update Party Outstanding Balance (if party provided)
     if (input.partyId && balancePaise > 0) {
-      this.sql.exec(`
-        UPDATE parties 
-        SET opening_balance_paise = opening_balance_paise + ${balancePaise},
-            updated_at = '${now}'
-        WHERE id = '${input.partyId}'
-      `);
+      this.sql.exec(
+        `UPDATE parties SET opening_balance_paise = opening_balance_paise + ?, updated_at = ? WHERE id = ?`,
+        balancePaise, now, input.partyId,
+      );
     }
 
     const invoiceRecord = {
@@ -370,25 +360,12 @@ export class InvoiceService {
    * Fetch invoice by ID with line items, payments, and share token
    */
   getInvoice(id: string): any {
-    const cursor = this.sql.exec(`SELECT * FROM invoices WHERE id = '${id}' AND deleted_at IS NULL`);
-    const row = cursor.next();
-    if (row.done || !row.value) return null;
+    const inv = this.sql.exec(`SELECT * FROM invoices WHERE id = ? AND deleted_at IS NULL`, String(id)).toArray()[0];
+    if (!inv) return null;
 
-    const inv = row.value;
-
-    // Fetch lines
-    const lineCursor = this.sql.exec(`SELECT * FROM invoice_lines WHERE invoice_id = '${id}'`);
-    const lines: any[] = [];
-    let l = lineCursor.next();
-    while (!l.done && l.value) {
-      lines.push(l.value);
-      l = lineCursor.next();
-    }
-
-    // Fetch share token
-    const tokenCursor = this.sql.exec(`SELECT token, view_count FROM invoice_share_tokens WHERE invoice_id = '${id}' LIMIT 1`);
-    const tRow = tokenCursor.next();
-    const shareToken = !tRow.done && tRow.value ? String(tRow.value.token) : null;
+    const lines = this.sql.exec(`SELECT * FROM invoice_lines WHERE invoice_id = ?`, String(id)).toArray();
+    const tRow = this.sql.exec(`SELECT token, view_count FROM invoice_share_tokens WHERE invoice_id = ? LIMIT 1`, String(id)).toArray()[0];
+    const shareToken = tRow ? String(tRow.token) : null;
 
     return {
       ...inv,
@@ -407,51 +384,55 @@ export class InvoiceService {
     totals: { totalSalesPaise: number; totalPaidPaise: number; totalPendingPaise: number };
   } {
     let where = 'WHERE deleted_at IS NULL';
+    const args: unknown[] = [];
     if (params.status && params.status !== 'ALL') {
       if (params.status === 'PENDING') {
         where += " AND status IN ('UNPAID', 'PARTIALLY_PAID')";
       } else {
-        where += ` AND status = '${params.status}'`;
+        where += ' AND status = ?';
+        args.push(String(params.status));
       }
     }
     if (params.partyId) {
-      where += ` AND party_id = '${params.partyId}'`;
+      where += ' AND party_id = ?';
+      args.push(String(params.partyId));
     }
     if (params.startDate) {
-      where += ` AND date >= '${params.startDate}'`;
+      where += ' AND date >= ?';
+      args.push(String(params.startDate));
     }
     if (params.endDate) {
-      where += ` AND date <= '${params.endDate}'`;
+      where += ' AND date <= ?';
+      args.push(String(params.endDate));
     }
     if (params.search) {
-      const q = params.search.replace(/'/g, "''");
-      where += ` AND (invoice_no LIKE '%${q}%' OR party_name LIKE '%${q}%')`;
+      const q = `%${String(params.search).replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+      where += " AND (invoice_no LIKE ? ESCAPE '\\' OR party_name LIKE ? ESCAPE '\\')";
+      args.push(q, q);
     }
 
     // Calculate totals across filtered set
     const totalsCursor = this.sql.exec(`
-      SELECT 
+      SELECT
         COALESCE(SUM(total_paise), 0) as total_sales,
         COALESCE(SUM(paid_amount_paise), 0) as total_paid,
         COALESCE(SUM(balance_amount_paise), 0) as total_pending,
         COUNT(*) as count
       FROM invoices ${where}
-    `);
+    `, ...args);
     const tRow = totalsCursor.next();
     const totalSalesPaise = Number(tRow.value?.total_sales || 0);
     const totalPaidPaise = Number(tRow.value?.total_paid || 0);
     const totalPendingPaise = Number(tRow.value?.total_pending || 0);
     const totalCount = Number(tRow.value?.count || 0);
 
-    const limit = params.limit || 50;
-    const offset = params.offset || 0;
+    const limit = Math.min(Math.max(Math.trunc(params.limit ?? 50) || 50, 1), 500);
+    const offset = Math.max(Math.trunc(params.offset ?? 0) || 0, 0);
 
-    const listCursor = this.sql.exec(`
-      SELECT * FROM invoices 
-      ${where} 
-      ORDER BY date DESC, invoice_no DESC 
-      LIMIT ${limit} OFFSET ${offset}
-    `);
+    const listCursor = this.sql.exec(
+      `SELECT * FROM invoices ${where} ORDER BY date DESC, invoice_no DESC LIMIT ? OFFSET ?`,
+      ...args, limit, offset,
+    );
 
     const invoices: any[] = [];
     let row = listCursor.next();
@@ -479,37 +460,42 @@ export class InvoiceService {
     if (!inv) throw new Error('Invoice not found');
     if (inv.status === 'CANCELLED') throw new Error('Cannot record payment on a cancelled invoice');
 
+    const amount = Math.trunc(Number(input.amountPaise));
+    if (!Number.isFinite(amount) || amount <= 0) throw new Error('Payment amount must be greater than zero');
+    if (amount > Number(inv.balance_amount_paise || 0)) throw new Error('Payment is more than the balance due');
+
     const paymentId = newId();
     const now = new Date().toISOString();
-    const { docNumber: paymentNo } = this.nextDocNumber('PAYMENT', input.branchId);
+    const { docNumber: paymentNo } = this.nextDocNumber('PAYMENT_IN', input.branchId);
 
-    const newPaidPaise = Number(inv.paid_amount_paise || 0) + input.amountPaise;
+    const newPaidPaise = Number(inv.paid_amount_paise || 0) + amount;
     const newBalancePaise = Math.max(0, Number(inv.total_paise || 0) - newPaidPaise);
 
     const newStatus = newBalancePaise === 0 ? 'PAID' : 'PARTIALLY_PAID';
 
     // 1. Insert payment record
-    const payAccId = input.paymentAccountId || 'acc_1010'; // Default bank
-    this.sql.exec(`
-      INSERT INTO payments (
-        id, payment_no, branch_id, party_id, type, amount_paise,
-        date, payment_mode, account_id, notes, created_by_id, created_at
-      ) VALUES (
-        '${paymentId}', '${paymentNo}', '${input.branchId}', '${inv.party_id || ''}', 'IN',
-        ${input.amountPaise}, '${input.date}', '${input.paymentMode}', '${payAccId}',
-        ${input.notes ? `'${input.notes.replace(/'/g, "''")}'` : 'NULL'}, '${input.createdById}', '${now}'
-      )
-    `);
+    // Money account: the one given, else Cash (1001) for cash and Bank (1010) for everything else.
+    const payAccId =
+      input.paymentAccountId ||
+      String(
+        (this.sql
+          .exec(`SELECT id FROM accounts WHERE code = ? LIMIT 1`, input.paymentMode === 'CASH' ? '1001' : '1010')
+          .toArray()[0] as { id: string } | undefined)?.id ?? '',
+      );
+    if (!payAccId) throw new Error('No cash/bank account configured');
+    this.sql.exec(
+      `INSERT INTO payments (
+        id, payment_no, branch_id, party_id, type, mode, amount_paise, date, invoice_id, account_id, notes, created_by_id, created_at
+      ) VALUES (?, ?, ?, ?, 'IN', ?, ?, ?, ?, ?, ?, ?, ?)`,
+      paymentId, paymentNo, input.branchId, inv.party_id, input.paymentMode, amount, input.date, input.invoiceId,
+      payAccId, input.notes ?? null, input.createdById, now,
+    );
 
     // 2. Update invoice status & balances
-    this.sql.exec(`
-      UPDATE invoices 
-      SET paid_amount_paise = ${newPaidPaise},
-          balance_amount_paise = ${newBalancePaise},
-          status = '${newStatus}',
-          updated_at = '${now}'
-      WHERE id = '${input.invoiceId}'
-    `);
+    this.sql.exec(
+      `UPDATE invoices SET paid_amount_paise = ?, balance_amount_paise = ?, status = ?, updated_at = ? WHERE id = ?`,
+      newPaidPaise, newBalancePaise, newStatus, now, input.invoiceId,
+    );
 
     // 3. Post Double-Entry Journal Entry
     this.postingService.postPaymentIn({
@@ -519,7 +505,7 @@ export class InvoiceService {
       branchId: input.branchId,
       partyId: inv.party_id,
       paymentAccountId: payAccId,
-      amountPaise: input.amountPaise,
+      amountPaise: amount,
       narration: `Payment received for ${inv.invoice_no}`,
     });
 
@@ -544,25 +530,18 @@ export class InvoiceService {
     const returnTotalPaise = input.totalAmountPaise || Number(inv.total_paise || 0);
 
     // 1. Insert Credit Note
-    this.sql.exec(`
-      INSERT INTO credit_notes (
-        id, note_no, invoice_id, branch_id, party_id, date,
-        reason, total_paise, status, created_at
-      ) VALUES (
-        '${noteId}', '${noteNo}', '${input.invoiceId}', '${input.branchId}',
-        '${inv.party_id || ''}', '${input.date}', '${input.reason.replace(/'/g, "''")}',
-        ${returnTotalPaise}, 'ACTIVE', '${now}'
-      )
-    `);
+    if (!(returnTotalPaise > 0) || returnTotalPaise > Number(inv.total_paise || 0)) {
+      throw new Error('Credit note amount must be between zero and the invoice total');
+    }
+    this.sql.exec(
+      `INSERT INTO credit_notes (id, note_no, invoice_id, branch_id, party_id, date, reason, total_paise, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?)`,
+      noteId, noteNo, input.invoiceId, input.branchId, inv.party_id, input.date, input.reason, Math.trunc(returnTotalPaise), now,
+    );
 
     // 2. Adjust invoice balance
     const updatedBalance = Math.max(0, Number(inv.balance_amount_paise || 0) - returnTotalPaise);
-    this.sql.exec(`
-      UPDATE invoices
-      SET balance_amount_paise = ${updatedBalance},
-          updated_at = '${now}'
-      WHERE id = '${input.invoiceId}'
-    `);
+    this.sql.exec(`UPDATE invoices SET balance_amount_paise = ?, updated_at = ? WHERE id = ?`, updatedBalance, now, input.invoiceId);
 
     // 3. Post Double-Entry Journal Lines
     const branch = this.getBranch(input.branchId);
@@ -606,13 +585,11 @@ export class InvoiceService {
     this.postingService.reverseDocument('INVOICE', id, `Cancellation: ${reason}`);
 
     // 2. Mark cancelled
-    this.sql.exec(`
-      UPDATE invoices 
-      SET status = 'CANCELLED',
-          notes = CASE WHEN notes IS NULL THEN 'Cancelled: ${reason.replace(/'/g, "''")}' ELSE notes || ' | Cancelled: ${reason.replace(/'/g, "''")}' END,
-          updated_at = '${now}'
-      WHERE id = '${id}'
-    `);
+    this.sql.exec(
+      `UPDATE invoices SET status = 'CANCELLED',
+         notes = CASE WHEN notes IS NULL THEN ? ELSE notes || ' | ' || ? END, updated_at = ? WHERE id = ?`,
+      `Cancelled: ${reason}`, `Cancelled: ${reason}`, now, id,
+    );
 
     return true;
   }
@@ -621,22 +598,15 @@ export class InvoiceService {
    * Resolve public share token: increments view count and marks viewed_at
    */
   getPublicInvoice(token: string): any {
-    const cursor = this.sql.exec(`SELECT * FROM invoice_share_tokens WHERE token = '${token}'`);
-    const row = cursor.next();
-    if (row.done || !row.value) return null;
-
-    const tokenRecord = row.value;
+    if (!/^[A-Za-z0-9]{20,64}$/.test(String(token))) return null;
+    const tokenRecord = this.sql.exec(`SELECT * FROM invoice_share_tokens WHERE token = ?`, String(token)).toArray()[0];
+    if (!tokenRecord) return null;
     const invoiceId = String(tokenRecord.invoice_id);
 
     // Increment view count
     const now = new Date().toISOString();
     const newViewCount = Number(tokenRecord.view_count || 0) + 1;
-    this.sql.exec(`
-      UPDATE invoice_share_tokens 
-      SET view_count = ${newViewCount},
-          viewed_at = '${now}'
-      WHERE id = '${tokenRecord.id}'
-    `);
+    this.sql.exec(`UPDATE invoice_share_tokens SET view_count = ?, viewed_at = ? WHERE id = ?`, newViewCount, now, String(tokenRecord.id));
 
     const inv = this.getInvoice(invoiceId);
     if (!inv) return null;
@@ -644,10 +614,14 @@ export class InvoiceService {
     // Get default bank/UPI for payment QR code
     const bnkCursor = this.sql.exec("SELECT * FROM bank_accounts WHERE is_default = 1 AND deleted_at IS NULL LIMIT 1");
     const bnkRow = bnkCursor.next();
-    const upiId = !bnkRow.done && bnkRow.value?.upi_id ? String(bnkRow.value.upi_id) : 'business@upi';
+    const upiId = !bnkRow.done && bnkRow.value?.upi_id ? String(bnkRow.value.upi_id) : null;
+    const payee = this.sql.exec(`SELECT name FROM branches WHERE id = ? LIMIT 1`, String(inv.branch_id)).toArray()[0] as { name: string } | undefined;
 
     const cleanAmount = (Number(inv.balance_amount_paise || inv.total_paise) / 100).toFixed(2);
-    const upiDeepLink = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(inv.party_name)}&am=${cleanAmount}&cu=INR&tn=${encodeURIComponent(inv.invoice_no)}`;
+    // Pay the BUSINESS (payee), never the customer; no UPI link when the business has not set a UPI ID.
+    const upiDeepLink = upiId
+      ? `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payee?.name ?? '')}&am=${cleanAmount}&cu=INR&tn=${encodeURIComponent(inv.invoice_no)}`
+      : null;
 
     return {
       invoice: inv,
