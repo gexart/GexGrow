@@ -41,52 +41,46 @@ export interface PartyLedgerEntry {
 export class PartyService {
   constructor(private sql: any) {}
 
+  private static likeEscape(s: string): string {
+    return s.replace(/[\\%_]/g, (m) => `\\${m}`);
+  }
+
   create(data: PartyInput): PartyRecord {
     const id = `pty_${newId()}`;
     const now = new Date().toISOString();
 
-    if (data.gstin && data.gstin.trim()) {
-      const gstinVal = validateGstin(data.gstin.trim());
-      if (!gstinVal.isValid) {
-        throw new Error(`Invalid GSTIN: ${gstinVal.error}`);
-      }
+    const gstin = data.gstin?.trim().toUpperCase() || null;
+    if (gstin) {
+      const gstinVal = validateGstin(gstin);
+      if (!gstinVal.isValid) throw new Error(`Invalid GSTIN: ${gstinVal.error}`);
     }
-
-    const type = data.type || 'CUSTOMER';
-    const name = data.name.trim().replace(/'/g, "''");
-    const company = data.company ? `'${data.company.trim().replace(/'/g, "''")}'` : 'NULL';
-    const phone = data.phone.trim().replace(/'/g, "''");
-    const email = data.email ? `'${data.email.trim().replace(/'/g, "''")}'` : 'NULL';
-    const gstin = data.gstin ? `'${data.gstin.trim().toUpperCase()}'` : 'NULL';
-    const pan = data.pan
-      ? `'${data.pan.trim().toUpperCase()}'`
-      : data.gstin && data.gstin.length === 15
-        ? `'${data.gstin.substring(2, 12).toUpperCase()}'`
-        : 'NULL';
-    const billing = data.billingAddress
-      ? `'${data.billingAddress.trim().replace(/'/g, "''")}'`
-      : 'NULL';
-    const shipping = data.shippingAddress
-      ? `'${data.shippingAddress.trim().replace(/'/g, "''")}'`
-      : 'NULL';
-    const stateCode = data.stateCode.trim();
-    const creditLimit = data.creditLimitPaise || 0;
-    const creditDays = data.creditDays || 0;
-    const openingBal = data.openingBalancePaise || 0;
-    const openingType = data.openingBalanceType || 'RECEIVE';
-    const tagsJson = JSON.stringify(data.tags || []).replace(/'/g, "''");
-    const notes = data.notes ? `'${data.notes.trim().replace(/'/g, "''")}'` : 'NULL';
+    const pan = data.pan?.trim().toUpperCase() || (gstin && gstin.length === 15 ? gstin.substring(2, 12) : null);
 
     this.sql.exec(
       `INSERT INTO parties (
         id, type, name, company, phone, email, gstin, pan, billing_address, shipping_address,
         state_code, credit_limit_paise, credit_days, opening_balance_paise, opening_balance_type,
         tags_json, notes, loyalty_points, created_at, updated_at
-      ) VALUES (
-        '${id}', '${type}', '${name}', ${company}, '${phone}', ${email}, ${gstin}, ${pan}, ${billing}, ${shipping},
-        '${stateCode}', ${creditLimit}, ${creditDays}, ${openingBal}, '${openingType}',
-        '${tagsJson}', ${notes}, 0, '${now}', '${now}'
-      )`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+      id,
+      data.type === 'VENDOR' || data.type === 'BOTH' ? data.type : 'CUSTOMER',
+      data.name.trim(),
+      data.company?.trim() || null,
+      data.phone.trim(),
+      data.email?.trim() || null,
+      gstin,
+      pan,
+      data.billingAddress?.trim() || null,
+      data.shippingAddress?.trim() || null,
+      data.stateCode.trim(),
+      Math.trunc(data.creditLimitPaise || 0),
+      Math.trunc(data.creditDays || 0),
+      Math.trunc(data.openingBalancePaise || 0),
+      data.openingBalanceType === 'PAY' ? 'PAY' : 'RECEIVE',
+      JSON.stringify(data.tags || []),
+      data.notes?.trim() || null,
+      now,
+      now,
     );
 
     return this.getById(id)!;
@@ -98,74 +92,43 @@ export class PartyService {
 
     if (data.gstin && data.gstin.trim()) {
       const gstinVal = validateGstin(data.gstin.trim());
-      if (!gstinVal.isValid) {
-        throw new Error(`Invalid GSTIN: ${gstinVal.error}`);
-      }
+      if (!gstinVal.isValid) throw new Error(`Invalid GSTIN: ${gstinVal.error}`);
     }
 
-    const now = new Date().toISOString();
-    const updates: string[] = [`updated_at = '${now}'`];
+    // Column names come only from this fixed list; values are always bound.
+    const sets: string[] = ['updated_at = ?'];
+    const args: unknown[] = [new Date().toISOString()];
+    const set = (col: string, v: unknown) => {
+      sets.push(`${col} = ?`);
+      args.push(v);
+    };
+    if (data.type) set('type', data.type === 'VENDOR' || data.type === 'BOTH' ? data.type : 'CUSTOMER');
+    if (data.name) set('name', data.name.trim());
+    if (data.company !== undefined) set('company', data.company?.trim() || null);
+    if (data.phone) set('phone', data.phone.trim());
+    if (data.email !== undefined) set('email', data.email?.trim() || null);
+    if (data.gstin !== undefined) set('gstin', data.gstin?.trim().toUpperCase() || null);
+    if (data.billingAddress !== undefined) set('billing_address', data.billingAddress?.trim() || null);
+    if (data.shippingAddress !== undefined) set('shipping_address', data.shippingAddress?.trim() || null);
+    if (data.stateCode) set('state_code', data.stateCode.trim());
+    if (data.creditLimitPaise !== undefined) set('credit_limit_paise', Math.trunc(data.creditLimitPaise || 0));
+    if (data.creditDays !== undefined) set('credit_days', Math.trunc(data.creditDays || 0));
+    if (data.notes !== undefined) set('notes', data.notes?.trim() || null);
+    if (data.tags !== undefined) set('tags_json', JSON.stringify(data.tags || []));
 
-    if (data.type) updates.push(`type = '${data.type}'`);
-    if (data.name) updates.push(`name = '${data.name.trim().replace(/'/g, "''")}'`);
-    if (data.company !== undefined) {
-      updates.push(
-        data.company ? `company = '${data.company.trim().replace(/'/g, "''")}'` : 'company = NULL',
-      );
-    }
-    if (data.phone) updates.push(`phone = '${data.phone.trim().replace(/'/g, "''")}'`);
-    if (data.email !== undefined) {
-      updates.push(
-        data.email ? `email = '${data.email.trim().replace(/'/g, "''")}'` : 'email = NULL',
-      );
-    }
-    if (data.gstin !== undefined) {
-      updates.push(
-        data.gstin ? `gstin = '${data.gstin.trim().toUpperCase()}'` : 'gstin = NULL',
-      );
-    }
-    if (data.billingAddress !== undefined) {
-      updates.push(
-        data.billingAddress
-          ? `billing_address = '${data.billingAddress.trim().replace(/'/g, "''")}'`
-          : 'billing_address = NULL',
-      );
-    }
-    if (data.shippingAddress !== undefined) {
-      updates.push(
-        data.shippingAddress
-          ? `shipping_address = '${data.shippingAddress.trim().replace(/'/g, "''")}'`
-          : 'shipping_address = NULL',
-      );
-    }
-    if (data.stateCode) updates.push(`state_code = '${data.stateCode.trim()}'`);
-    if (data.creditLimitPaise !== undefined) {
-      updates.push(`credit_limit_paise = ${data.creditLimitPaise}`);
-    }
-    if (data.creditDays !== undefined) updates.push(`credit_days = ${data.creditDays}`);
-    if (data.notes !== undefined) {
-      updates.push(
-        data.notes ? `notes = '${data.notes.trim().replace(/'/g, "''")}'` : 'notes = NULL',
-      );
-    }
-
-    this.sql.exec(`UPDATE parties SET ${updates.join(', ')} WHERE id = '${id}'`);
+    this.sql.exec(`UPDATE parties SET ${sets.join(', ')} WHERE id = ?`, ...args, id);
     return this.getById(id)!;
   }
 
   delete(id: string): boolean {
     const now = new Date().toISOString();
-    this.sql.exec(`UPDATE parties SET deleted_at = '${now}', updated_at = '${now}' WHERE id = '${id}'`);
+    this.sql.exec(`UPDATE parties SET deleted_at = ?, updated_at = ? WHERE id = ?`, now, now, id);
     return true;
   }
 
   getById(id: string): PartyRecord | null {
-    const cursor = this.sql.exec(
-      `SELECT * FROM parties WHERE id = '${id}' AND deleted_at IS NULL LIMIT 1`,
-    );
-    const row = cursor.next();
-    if (row.done || !row.value) return null;
-    return this.mapRow(row.value);
+    const row = this.sql.exec(`SELECT * FROM parties WHERE id = ? AND deleted_at IS NULL LIMIT 1`, String(id)).toArray()[0];
+    return row ? this.mapRow(row) : null;
   }
 
   list(options: {
@@ -174,42 +137,35 @@ export class PartyService {
     limit?: number;
     offset?: number;
   } = {}): { parties: PartyRecord[]; total: number } {
-    const limit = options.limit || 50;
-    const offset = options.offset || 0;
+    const limit = Math.min(Math.max(Math.trunc(options.limit ?? 50) || 50, 1), 500);
+    const offset = Math.max(Math.trunc(options.offset ?? 0) || 0, 0);
     const conditions = ['deleted_at IS NULL'];
+    const args: unknown[] = [];
 
     if (options.type && options.type !== 'ALL') {
-      conditions.push(`(type = '${options.type}' OR type = 'BOTH')`);
+      conditions.push(`(type = ? OR type = 'BOTH')`);
+      args.push(String(options.type));
     }
-
     if (options.search && options.search.trim()) {
-      const q = options.search.trim().replace(/'/g, "''").toLowerCase();
+      const q = `%${PartyService.likeEscape(options.search.trim().toLowerCase())}%`;
       conditions.push(
-        `(lower(name) LIKE '%${q}%' OR phone LIKE '%${q}%' OR lower(company) LIKE '%${q}%' OR lower(gstin) LIKE '%${q}%')`,
+        `(lower(name) LIKE ? ESCAPE '\\' OR phone LIKE ? ESCAPE '\\' OR lower(company) LIKE ? ESCAPE '\\' OR lower(gstin) LIKE ? ESCAPE '\\')`,
       );
+      args.push(q, q, q, q);
     }
 
     const whereClause = conditions.join(' AND ');
-    const countCursor = this.sql.exec(`SELECT count(*) as total FROM parties WHERE ${whereClause}`);
-    const countRow = countCursor.next();
-    const total = countRow.value ? Number(countRow.value.total) : 0;
-
-    const dataCursor = this.sql.exec(
-      `SELECT * FROM parties WHERE ${whereClause} ORDER BY name ASC LIMIT ${limit} OFFSET ${offset}`,
-    );
-
-    const parties: PartyRecord[] = [];
-    let row = dataCursor.next();
-    while (!row.done && row.value) {
-      parties.push(this.mapRow(row.value));
-      row = dataCursor.next();
-    }
-
-    return { parties, total };
+    const countRow = this.sql.exec(`SELECT count(*) as total FROM parties WHERE ${whereClause}`, ...args).toArray()[0];
+    const total = countRow ? Number(countRow.total) : 0;
+    const rows = this.sql
+      .exec(`SELECT * FROM parties WHERE ${whereClause} ORDER BY name ASC LIMIT ? OFFSET ?`, ...args, limit, offset)
+      .toArray();
+    return { parties: rows.map((r: any) => this.mapRow(r)), total };
   }
 
   /**
-   * Retrieves party statement / ledger with running balance
+   * Party statement with running balance (positive = party owes us, negative = we owe the party).
+   * Sales invoices and payments made raise it; credit notes, purchase bills, debit notes reverse, payments received lower it.
    */
   getLedger(partyId: string): {
     party: PartyRecord;
@@ -220,65 +176,46 @@ export class PartyService {
     const party = this.getById(partyId);
     if (!party) throw new Error(`Party ${partyId} not found`);
 
-    let runningBalance =
-      party.openingBalanceType === 'RECEIVE'
-        ? party.openingBalancePaise || 0
-        : -(party.openingBalancePaise || 0);
+    const opening = party.openingBalanceType === 'PAY' ? -(party.openingBalancePaise || 0) : party.openingBalancePaise || 0;
+    const rows = this.sql
+      .exec(
+        `SELECT id, date, 'INVOICE' AS type, invoice_no AS doc_no, total_paise AS debit, 0 AS credit, 'Sales invoice ' || invoice_no AS narration, created_at
+           FROM invoices WHERE party_id = ? AND deleted_at IS NULL AND status != 'CANCELLED'
+         UNION ALL
+         SELECT id, date, 'CREDIT_NOTE', note_no, 0, total_paise, 'Credit note ' || note_no, created_at
+           FROM credit_notes WHERE party_id = ? AND status != 'CANCELLED'
+         UNION ALL
+         SELECT id, date, 'PURCHASE_BILL', bill_no, 0, total_paise, 'Purchase bill ' || bill_no, created_at
+           FROM purchase_bills WHERE party_id = ? AND status != 'CANCELLED'
+         UNION ALL
+         SELECT id, date, 'DEBIT_NOTE', note_no, total_paise, 0, 'Debit note ' || note_no, created_at
+           FROM debit_notes WHERE party_id = ?
+         UNION ALL
+         SELECT id, date, CASE type WHEN 'IN' THEN 'PAYMENT_RECEIVED' ELSE 'PAYMENT_MADE' END, payment_no,
+                CASE type WHEN 'IN' THEN 0 ELSE amount_paise END, CASE type WHEN 'IN' THEN amount_paise ELSE 0 END,
+                'Payment ' || CASE type WHEN 'IN' THEN 'received' ELSE 'made' END || ' via ' || mode, created_at
+           FROM payments WHERE party_id = ?
+         ORDER BY date ASC, created_at ASC`,
+        partyId, partyId, partyId, partyId, partyId,
+      )
+      .toArray() as { id: string; date: string; type: string; doc_no: string; debit: number; credit: number; narration: string }[];
 
-    const entries: PartyLedgerEntry[] = [];
+    let running = opening;
+    const entries: PartyLedgerEntry[] = rows.map((r) => {
+      running += Number(r.debit) - Number(r.credit);
+      return {
+        id: String(r.id),
+        date: String(r.date),
+        type: r.type,
+        docNumber: String(r.doc_no),
+        debitPaise: Number(r.debit),
+        creditPaise: Number(r.credit),
+        balancePaise: running,
+        narration: r.narration,
+      };
+    });
 
-    // Query invoices for this party
-    const invCursor = this.sql.exec(
-      `SELECT id, invoice_number, invoice_date, total_paise, balance_amount_paise, status
-       FROM invoices WHERE party_id = '${partyId}' AND deleted_at IS NULL ORDER BY invoice_date ASC`,
-    );
-    let invRow = invCursor.next();
-    while (!invRow.done && invRow.value) {
-      const inv = invRow.value;
-      const total = Number(inv.total_paise || 0);
-      runningBalance += total;
-      entries.push({
-        id: String(inv.id),
-        date: String(inv.invoice_date),
-        type: 'INVOICE',
-        docNumber: String(inv.invoice_number),
-        debitPaise: total,
-        creditPaise: 0,
-        balancePaise: runningBalance,
-        narration: `Sales Invoice #${inv.invoice_number}`,
-      });
-      invRow = invCursor.next();
-    }
-
-    // Query payments received from this party
-    const payCursor = this.sql.exec(
-      `SELECT id, payment_number, payment_date, amount_paise, payment_mode
-       FROM payments WHERE party_id = '${partyId}' AND deleted_at IS NULL ORDER BY payment_date ASC`,
-    );
-    let payRow = payCursor.next();
-    while (!payRow.done && payRow.value) {
-      const pay = payRow.value;
-      const amt = Number(pay.amount_paise || 0);
-      runningBalance -= amt;
-      entries.push({
-        id: String(pay.id),
-        date: String(pay.payment_date),
-        type: 'PAYMENT_RECEIVED',
-        docNumber: String(pay.payment_number),
-        debitPaise: 0,
-        creditPaise: amt,
-        balancePaise: runningBalance,
-        narration: `Payment received via ${pay.payment_mode}`,
-      });
-      payRow = payCursor.next();
-    }
-
-    return {
-      party,
-      openingBalancePaise: party.openingBalancePaise || 0,
-      entries,
-      currentOutstandingPaise: runningBalance,
-    };
+    return { party, openingBalancePaise: party.openingBalancePaise || 0, entries, currentOutstandingPaise: running };
   }
 
   private mapRow(row: any): PartyRecord {

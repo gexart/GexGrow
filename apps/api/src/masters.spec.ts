@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { PartyService } from './services/party';
 import { ItemService } from './services/item';
 import { createSeededBusinessSql } from './test-utils/business-db';
+import { InvoiceService } from './services/invoice';
 import { BankService } from './services/bank';
 
 function splitSqlValues(str: string): string[] {
@@ -25,256 +26,10 @@ function splitSqlValues(str: string): string[] {
 }
 
 // In-memory mock SQLite engine to simulate Cloudflare DO ctx.storage.sql
-class MockSqliteStorage {
-  private tables = new Map<string, any[]>();
-
-  constructor() {
-    this.tables.set('parties', []);
-    this.tables.set('items', []);
-    this.tables.set('bank_accounts', []);
-    this.tables.set('invoices', []);
-    this.tables.set('payments', []);
-    this.tables.set('units', []);
-    this.tables.set('tax_rates', []);
-  }
-
-  exec(statement: string): { next: () => { done: boolean; value?: any } } {
-    const trimmed = statement.trim();
-
-    // 1. INSERT INTO items
-    if (trimmed.startsWith('INSERT INTO items')) {
-      const match = trimmed.match(/VALUES\s*\((.*)\)/s);
-      if (match && match[1]) {
-        const parts = splitSqlValues(match[1]);
-        const id = parts[0]?.replace(/'/g, '');
-        const name = parts[1]?.replace(/'/g, '');
-        const type = parts[2]?.replace(/'/g, '');
-        const sku = parts[5] === 'NULL' ? null : parts[5]?.replace(/'/g, '');
-        const barcode = parts[6] === 'NULL' ? null : parts[6]?.replace(/'/g, '');
-        const hsn = parts[7]?.replace(/'/g, '');
-        const unitId = parts[8]?.replace(/'/g, '');
-        const salePrice = parseInt(parts[11] || '0', 10);
-        const purchasePrice = parseInt(parts[12] || '0', 10);
-        const taxRateId = parts[16]?.replace(/'/g, '');
-
-        const item = {
-          id,
-          name,
-          type,
-          sku,
-          barcode,
-          hsn_sac: hsn,
-          unit_id: unitId,
-          sale_price_paise: salePrice,
-          purchase_price_paise: purchasePrice,
-          tax_rate_id: taxRateId,
-          price_includes_tax: 0,
-          is_active: 1,
-          show_in_pos: 1,
-          show_in_restaurant: 0,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-          deleted_at: null,
-        };
-        this.tables.get('items')!.push(item);
-      }
-      return { next: () => ({ done: true }) };
-    }
-
-    // 2. INSERT INTO parties
-    if (trimmed.startsWith('INSERT INTO parties')) {
-      const match = trimmed.match(/VALUES\s*\((.*)\)/s);
-      if (match && match[1]) {
-        const parts = splitSqlValues(match[1]);
-        const id = parts[0]?.replace(/'/g, '');
-        const type = parts[1]?.replace(/'/g, '');
-        const name = parts[2]?.replace(/'/g, '');
-        const company = parts[3] === 'NULL' ? null : parts[3]?.replace(/'/g, '');
-        const phone = parts[4]?.replace(/'/g, '');
-        const email = parts[5] === 'NULL' ? null : parts[5]?.replace(/'/g, '');
-        const gstin = parts[6] === 'NULL' ? null : parts[6]?.replace(/'/g, '');
-        const pan = parts[7] === 'NULL' ? null : parts[7]?.replace(/'/g, '');
-        const billingAddress = parts[8] === 'NULL' ? null : parts[8]?.replace(/'/g, '');
-        const shippingAddress = parts[9] === 'NULL' ? null : parts[9]?.replace(/'/g, '');
-        const stateCode = parts[10]?.replace(/'/g, '');
-        const creditLimit = parseInt(parts[11] || '0', 10);
-        const creditDays = parseInt(parts[12] || '0', 10);
-        const openingBal = parseInt(parts[13] || '0', 10);
-        const openingType = parts[14]?.replace(/'/g, '');
-
-        const party = {
-          id,
-          type,
-          name,
-          company,
-          phone,
-          email,
-          gstin,
-          pan,
-          billing_address: billingAddress,
-          shipping_address: shippingAddress,
-          state_code: stateCode,
-          credit_limit_paise: creditLimit,
-          credit_days: creditDays,
-          opening_balance_paise: openingBal,
-          opening_balance_type: openingType,
-          loyalty_points: 0,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-          deleted_at: null,
-        };
-        this.tables.get('parties')!.push(party);
-      }
-      return { next: () => ({ done: true }) };
-    }
-
-    // 3. INSERT INTO bank_accounts
-    if (trimmed.startsWith('INSERT INTO bank_accounts')) {
-      const match = trimmed.match(/VALUES\s*\((.*)\)/s);
-      if (match && match[1]) {
-        const parts = splitSqlValues(match[1]);
-        const id = parts[0]?.replace(/'/g, '');
-        const name = parts[1]?.replace(/'/g, '');
-        const type = parts[2]?.replace(/'/g, '');
-        const encAcc = parts[3] === 'NULL' ? null : parts[3]?.replace(/'/g, '');
-        const last4 = parts[4] === 'NULL' ? null : parts[4]?.replace(/'/g, '');
-        const ifsc = parts[5] === 'NULL' ? null : parts[5]?.replace(/'/g, '');
-
-        const bnk = {
-          id,
-          name,
-          account_type: type,
-          account_number_encrypted: encAcc,
-          last_4: last4,
-          ifsc,
-          opening_balance_paise: 0,
-          current_balance_paise: 0,
-          is_default: 1,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-          deleted_at: null,
-        };
-        this.tables.get('bank_accounts')!.push(bnk);
-      }
-      return { next: () => ({ done: true }) };
-    }
-
-    // 4. SELECT count(*) FROM items
-    if (trimmed.includes('SELECT count(*) as total FROM items')) {
-      const count = this.tables.get('items')!.filter((i) => !i.deleted_at).length;
-      let returned = false;
-      return {
-        next: () => {
-          if (!returned) {
-            returned = true;
-            return { done: false, value: { total: count } };
-          }
-          return { done: true };
-        },
-      };
-    }
-
-    // 5. SELECT * FROM items WHERE barcode or sku or name
-    if (trimmed.startsWith('SELECT * FROM items')) {
-      let filtered = this.tables.get('items')!.filter((i) => !i.deleted_at);
-
-      if (trimmed.includes("barcode = '") || trimmed.includes("sku = '") || trimmed.includes("lower(name) LIKE")) {
-        const queryMatch = trimmed.match(/barcode = '([^']+)'/);
-        const skuMatch = trimmed.match(/sku = '([^']+)'/);
-        const nameMatch = trimmed.match(/lower\(name\) LIKE '([^'%]+)/);
-
-        const target = (queryMatch ? queryMatch[1] : skuMatch ? skuMatch[1] : nameMatch ? nameMatch[1] : '').toLowerCase();
-
-        filtered = filtered.filter(
-          (i) =>
-            (i.barcode && i.barcode.toLowerCase() === target) ||
-            (i.sku && i.sku.toLowerCase() === target) ||
-            (i.name && i.name.toLowerCase().includes(target)),
-        );
-      }
-
-      let idx = 0;
-      return {
-        next: () => {
-          if (idx < filtered.length) {
-            return { done: false, value: filtered[idx++] };
-          }
-          return { done: true };
-        },
-      };
-    }
-
-    // 6. SELECT * FROM parties
-    if (trimmed.startsWith('SELECT * FROM parties')) {
-      const matchId = trimmed.match(/id = '([^']+)'/);
-      let list = this.tables.get('parties')!.filter((p) => !p.deleted_at);
-      if (matchId) {
-        list = list.filter((p) => p.id === matchId[1]);
-      }
-      let idx = 0;
-      return {
-        next: () => {
-          if (idx < list.length) {
-            return { done: false, value: list[idx++] };
-          }
-          return { done: true };
-        },
-      };
-    }
-
-    // 7. SELECT from bank_accounts
-    if (trimmed.includes('FROM bank_accounts')) {
-      const matchId = trimmed.match(/id = '([^']+)'/);
-      let list = this.tables.get('bank_accounts')!.filter((b) => !b.deleted_at);
-      if (matchId) {
-        list = list.filter((b) => b.id === matchId[1]);
-      }
-      let idx = 0;
-      return {
-        next: () => {
-          if (idx < list.length) {
-            return { done: false, value: list[idx++] };
-          }
-          return { done: true };
-        },
-      };
-    }
-
-    // 8. Invoices / Payments for ledger
-    if (trimmed.startsWith('SELECT id, invoice_number')) {
-      const invoices = this.tables.get('invoices') || [];
-      let idx = 0;
-      return {
-        next: () => {
-          if (idx < invoices.length) {
-            return { done: false, value: invoices[idx++] };
-          }
-          return { done: true };
-        },
-      };
-    }
-
-    if (trimmed.startsWith('SELECT id, payment_number')) {
-      const payments = this.tables.get('payments') || [];
-      let idx = 0;
-      return {
-        next: () => {
-          if (idx < payments.length) {
-            return { done: false, value: payments[idx++] };
-          }
-          return { done: true };
-        },
-      };
-    }
-
-    return { next: () => ({ done: true }) };
-  }
-}
-
 describe('Step 6: Masters (Parties, Items, Units, Taxes, Banks, Import) — AGENTS.md §3 & §4', () => {
-  const mockSql = new MockSqliteStorage();
+  const mockSql = createSeededBusinessSql();
   const partyService = new PartyService(mockSql);
-  const itemService = new ItemService(createSeededBusinessSql());
+  const itemService = new ItemService(mockSql);
   const secret = 'aes-bank-encryption-key-for-business-do-master-test';
   const bankService = new BankService(mockSql, secret);
 
@@ -309,23 +64,27 @@ describe('Step 6: Masters (Parties, Items, Units, Taxes, Banks, Import) — AGEN
   });
 
   it('2. computes Party Ledger and running outstanding balance', () => {
-    // Seed an invoice and payment in mockSql
-    (mockSql as any).tables.get('invoices').push({
-      id: 'inv_1',
-      invoice_number: 'GX/26-27/0001',
-      invoice_date: '2026-04-05',
-      total_paise: 1180000, // ₹11,800.00
-      balance_amount_paise: 180000,
-      status: 'PARTIAL',
+    // Real invoice (₹11,800) and a real ₹10,000 UPI payment through the billing service
+    const party0 = partyService.list().parties[0]!;
+    const branch = mockSql.raw.prepare('SELECT id FROM branches WHERE is_default = 1').get() as { id: string };
+    const wh = mockSql.raw.prepare('SELECT id FROM warehouses LIMIT 1').get() as { id: string };
+    const now = new Date().toISOString();
+    mockSql.raw
+      .prepare(`INSERT INTO items (id, name, type, unit_id, tax_rate_id, sale_price_paise, is_active, created_at, updated_at) VALUES ('itm_l', 'Paint', 'GOODS', 'unit_pcs', 'tax_18', 1000000, 1, ?, ?)`)
+      .run(now, now);
+    const invoices = new InvoiceService(mockSql);
+    const inv = invoices.createInvoice({
+      branchId: branch.id,
+      warehouseId: wh.id,
+      partyId: party0.id,
+      partyName: party0.name,
+      partyStateCode: '19',
+      date: '2026-04-05',
+      dueDate: '2026-04-20',
+      items: [{ itemId: 'itm_l', name: 'Paint', hsnSac: '3208', quantityThousandths: 1000, unitId: 'unit_pcs', unitPricePaise: 1000000, taxRatePercent: 18 }],
+      createdById: 'u1',
     });
-
-    (mockSql as any).tables.get('payments').push({
-      id: 'pay_1',
-      payment_number: 'REC/26-27/0001',
-      payment_date: '2026-04-06',
-      amount_paise: 1000000, // ₹10,000.00
-      payment_mode: 'UPI',
-    });
+    invoices.recordPayment({ invoiceId: String(inv.invoice.id), amountPaise: 1000000, paymentMode: 'UPI', branchId: branch.id, date: '2026-04-06', createdById: 'u1' });
 
     const party = partyService.list().parties[0];
     expect(party).toBeDefined();

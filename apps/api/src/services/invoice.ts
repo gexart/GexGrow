@@ -316,13 +316,8 @@ export class InvoiceService {
       tokenId, invoiceId, shareToken, now,
     );
 
-    // 5. Update Party Outstanding Balance (if party provided)
-    if (input.partyId && balancePaise > 0) {
-      this.sql.exec(
-        `UPDATE parties SET opening_balance_paise = opening_balance_paise + ?, updated_at = ? WHERE id = ?`,
-        balancePaise, now, input.partyId,
-      );
-    }
+    // Party outstanding is derived from the ledger (opening balance + documents − payments);
+    // the opening balance itself is never modified by transactions.
 
     const invoiceRecord = {
       id: invoiceId,

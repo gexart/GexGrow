@@ -38,80 +38,66 @@ export class BankService {
     const id = `bnk_${newId()}`;
     const now = new Date().toISOString();
 
-    const name = data.name.trim().replace(/'/g, "''");
-    const accountType = data.accountType || 'BANK';
+    const accountType = data.accountType === 'CASH' ? 'CASH' : 'BANK';
     const cleanAccNo = data.accountNumber?.trim() || '';
     const last4 = cleanAccNo.length >= 4 ? cleanAccNo.slice(-4) : cleanAccNo;
-    const encryptedAcc = cleanAccNo
-      ? await encryptAesGcm(cleanAccNo, this.encryptionSecret)
-      : null;
-
-    const ifsc = data.ifsc ? `'${data.ifsc.trim().toUpperCase()}'` : 'NULL';
-    const branch = data.branch ? `'${data.branch.trim().replace(/'/g, "''")}'` : 'NULL';
-    const upiId = data.upiId ? `'${data.upiId.trim()}'` : 'NULL';
-    const openingBal = data.openingBalancePaise || 0;
+    const encryptedAcc = cleanAccNo ? await encryptAesGcm(cleanAccNo, this.encryptionSecret) : null;
     const isDefault = data.isDefault ? 1 : 0;
-    const encVal = encryptedAcc ? `'${encryptedAcc}'` : 'NULL';
-    const last4Val = last4 ? `'${last4}'` : 'NULL';
 
     if (isDefault) {
-      // Clear other default bank accounts
-      this.sql.exec("UPDATE bank_accounts SET is_default = 0 WHERE account_type = 'BANK'");
+      // Only one default bank account
+      this.sql.exec(`UPDATE bank_accounts SET is_default = 0 WHERE account_type = 'BANK'`);
     }
 
     this.sql.exec(
       `INSERT INTO bank_accounts (
         id, name, account_type, account_number_encrypted, last_4, ifsc, branch, upi_id,
         opening_balance_paise, current_balance_paise, is_default, created_at, updated_at
-      ) VALUES (
-        '${id}', '${name}', '${accountType}', ${encVal}, ${last4Val}, ${ifsc}, ${branch}, ${upiId},
-        ${openingBal}, ${openingBal}, ${isDefault}, '${now}', '${now}'
-      )`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id,
+      data.name.trim(),
+      accountType,
+      encryptedAcc,
+      last4 || null,
+      data.ifsc?.trim().toUpperCase() || null,
+      data.branch?.trim() || null,
+      data.upiId?.trim() || null,
+      Math.trunc(data.openingBalancePaise || 0),
+      Math.trunc(data.openingBalancePaise || 0),
+      isDefault,
+      now,
+      now,
     );
 
     return (await this.getById(id))!;
   }
 
   async getById(id: string): Promise<BankAccountRecord | null> {
-    const cursor = this.sql.exec(
-      `SELECT * FROM bank_accounts WHERE id = '${id}' AND deleted_at IS NULL LIMIT 1`,
-    );
-    const row = cursor.next();
-    if (row.done || !row.value) return null;
-    return this.mapRow(row.value);
+    const row = this.sql.exec(`SELECT * FROM bank_accounts WHERE id = ? AND deleted_at IS NULL LIMIT 1`, String(id)).toArray()[0];
+    return row ? this.mapRow(row) : null;
   }
 
   /**
    * Decrypts the full account number for owner display
    */
   async revealAccountNumber(id: string): Promise<string | null> {
-    const cursor = this.sql.exec(
-      `SELECT account_number_encrypted FROM bank_accounts WHERE id = '${id}' AND deleted_at IS NULL LIMIT 1`,
-    );
-    const row = cursor.next();
-    if (row.done || !row.value || !row.value.account_number_encrypted) return null;
-    return decryptAesGcm(String(row.value.account_number_encrypted), this.encryptionSecret);
+    const row = this.sql
+      .exec(`SELECT account_number_encrypted FROM bank_accounts WHERE id = ? AND deleted_at IS NULL LIMIT 1`, String(id))
+      .toArray()[0];
+    if (!row || !row.account_number_encrypted) return null;
+    return decryptAesGcm(String(row.account_number_encrypted), this.encryptionSecret);
   }
 
   list(): BankAccountRecord[] {
-    const cursor = this.sql.exec(
-      'SELECT * FROM bank_accounts WHERE deleted_at IS NULL ORDER BY is_default DESC, name ASC',
-    );
-
-    const accounts: BankAccountRecord[] = [];
-    let row = cursor.next();
-    while (!row.done && row.value) {
-      accounts.push(this.mapRow(row.value));
-      row = cursor.next();
-    }
-    return accounts;
+    return this.sql
+      .exec('SELECT * FROM bank_accounts WHERE deleted_at IS NULL ORDER BY is_default DESC, name ASC')
+      .toArray()
+      .map((r: any) => this.mapRow(r));
   }
 
   delete(id: string): boolean {
     const now = new Date().toISOString();
-    this.sql.exec(
-      `UPDATE bank_accounts SET deleted_at = '${now}', updated_at = '${now}' WHERE id = '${id}'`,
-    );
+    this.sql.exec(`UPDATE bank_accounts SET deleted_at = ?, updated_at = ? WHERE id = ?`, now, now, String(id));
     return true;
   }
 
