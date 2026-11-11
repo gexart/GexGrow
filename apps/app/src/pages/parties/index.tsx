@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button, DataTable, StatusPill, ColumnDef } from '@gexpro/ui';
 import { PartySheet } from '../../components/masters/party-sheet';
 import { Plus, Search, FileText, Phone, Mail, Building } from 'lucide-react';
+import { reportLoadError } from '../../lib/api';
 
 interface Party {
   id: string;
@@ -45,33 +46,8 @@ export function PartiesPage() {
       if (res.ok && data.parties) {
         setParties(data.parties);
       } else {
-        // Fallback default sample party for preview
-        setParties([
-          {
-            id: 'pty_sample_1',
-            name: 'Rohan Banerjee',
-            company: 'Banerjee Retailers',
-            type: 'CUSTOMER',
-            phone: '+919830022222',
-            email: 'rohan@banerjeeretail.com',
-            gstin: '19AABCU9603R1ZK',
-            stateCode: '19',
-            openingBalancePaise: 500000,
-            openingBalanceType: 'RECEIVE',
-          },
-          {
-            id: 'pty_sample_2',
-            name: 'Metro Wholesale Traders',
-            company: 'Metro Traders Pvt Ltd',
-            type: 'VENDOR',
-            phone: '+919830088888',
-            email: 'orders@metrotraders.com',
-            gstin: '19AAACM1234F1Z5',
-            stateCode: '19',
-            openingBalancePaise: 2500000,
-            openingBalanceType: 'PAY',
-          },
-        ]);
+        setParties([]);
+        if (!res.ok) reportLoadError(res.status);
       }
     } catch {
       // Fallback

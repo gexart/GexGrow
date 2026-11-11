@@ -9,6 +9,7 @@ import {
   Barcode,
   AlertTriangle,
 } from 'lucide-react';
+import { reportLoadError } from '../../lib/api';
 
 interface Item {
   id: string;
@@ -58,63 +59,8 @@ export function ItemsPage() {
       if (res.ok && data.items) {
         setItems(data.items);
       } else {
-        // Fallback sample items for UI preview
-        setItems([
-          {
-            id: 'itm_sample_1',
-            name: 'Amul Butter 500g',
-            type: 'GOODS',
-            brand: 'Amul',
-            sku: 'SKU-AMUL-500',
-            barcode: '8901262010054',
-            hsnSac: '0405',
-            unitId: 'unit_pcs',
-            salePricePaise: 27500, // ₹275.00
-            purchasePricePaise: 24500,
-            mrpPaise: 28500,
-            taxRateId: 'tax_1800',
-            priceIncludesTax: true,
-            openingStockThousandths: 45000, // 45 pcs
-            lowStockLevelThousandths: 10000,
-            isActive: true,
-            showInPos: true,
-          },
-          {
-            id: 'itm_sample_2',
-            name: 'Parle-G Gold Biscuit 1kg',
-            type: 'GOODS',
-            brand: 'Parle',
-            sku: 'SKU-PARLE-1KG',
-            barcode: '8901719101014',
-            hsnSac: '1905',
-            unitId: 'unit_pcs',
-            salePricePaise: 12000, // ₹120.00
-            purchasePricePaise: 9500,
-            mrpPaise: 13000,
-            taxRateId: 'tax_1800',
-            priceIncludesTax: false,
-            openingStockThousandths: 8000, // 8 pcs (Low Stock)
-            lowStockLevelThousandths: 15000,
-            isActive: true,
-            showInPos: true,
-          },
-          {
-            id: 'itm_sample_3',
-            name: 'Store AC Maintenance & Servicing',
-            type: 'SERVICE',
-            hsnSac: '9987',
-            unitId: 'unit_serve',
-            salePricePaise: 150000, // ₹1,500.00
-            purchasePricePaise: 0,
-            mrpPaise: 150000,
-            taxRateId: 'tax_1800',
-            priceIncludesTax: false,
-            openingStockThousandths: 0,
-            lowStockLevelThousandths: 0,
-            isActive: true,
-            showInPos: false,
-          },
-        ]);
+        setItems([]);
+        if (!res.ok) reportLoadError(res.status);
       }
     } catch {
       // Fallback

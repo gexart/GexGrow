@@ -2,23 +2,16 @@ import {
   Building2,
   Check,
   ChevronDown,
-  CreditCard,
-  FilePlus,
-  FileText,
   HelpCircle,
   Keyboard,
   LogOut,
   Menu,
   Moon,
-  PackagePlus,
   Plus,
-  Receipt,
   Search,
   Settings,
-  ShoppingCart,
   Sun,
   User,
-  UserPlus,
   Wifi,
   WifiOff,
   RefreshCw,
@@ -42,6 +35,8 @@ import {
 import { useTheme } from '../../context/theme-context';
 import { brandUrl } from '../../lib/brand';
 import { useSession } from '../../lib/session';
+import { buildQuickCreate } from '@gexpro/shared';
+import { ICONS } from './sidebar';
 
 export interface TopBarProps {
   onToggleSidebar?: () => void;
@@ -52,7 +47,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleSidebar,
   onOpenCommandPalette,
 }) => {
-  const { user } = useSession();
+  const { user, company } = useSession();
+  const quickCreate = company ? buildQuickCreate({ modules: company.modules, permissions: company.permissions }) : [];
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
@@ -149,7 +145,8 @@ export const TopBar: React.FC<TopBarProps> = ({
           <span className="hidden sm:inline">Ask AI</span>
         </button>
 
-        {/* Branch Selector */}
+        {/* Branch Selector (multi-branch module only) */}
+        {company?.modules.includes('multi_branch') && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
@@ -179,6 +176,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
+        )}
 
         {/* + New Button with Dropdown */}
         <DropdownMenu>
@@ -196,89 +194,18 @@ export const TopBar: React.FC<TopBarProps> = ({
               Create New
             </DropdownMenuLabel>
             <DropdownMenuGroup>
-              <DropdownMenuItem
-                onClick={() => navigate('/sales/invoices/new')}
-                className="cursor-pointer gap-2 py-2"
-              >
-                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-orange-50 text-flux-orange dark:bg-orange-950/40">
-                  <FilePlus className="h-4 w-4" />
-                </div>
-                <div>
-                  <div className="font-medium text-xs">Sales Invoice</div>
-                  <div className="text-[10px] text-muted-foreground">GST bill for customer</div>
-                </div>
-              </DropdownMenuItem>
-
-              <DropdownMenuItem
-                onClick={() => navigate('/pos')}
-                className="cursor-pointer gap-2 py-2"
-              >
-                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-blue-50 text-blue-600 dark:bg-blue-950/40">
-                  <ShoppingCart className="h-4 w-4" />
-                </div>
-                <div>
-                  <div className="font-medium text-xs">POS Quick Bill</div>
-                  <div className="text-[10px] text-muted-foreground">Fast retail billing</div>
-                </div>
-              </DropdownMenuItem>
-
-              <DropdownMenuItem
-                onClick={() => navigate('/sales/quotations/new')}
-                className="cursor-pointer gap-2 py-2"
-              >
-                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-slate-100 text-slate-700 dark:bg-slate-800">
-                  <FileText className="h-4 w-4" />
-                </div>
-                <div>
-                  <div className="font-medium text-xs">Quotation / Estimate</div>
-                  <div className="text-[10px] text-muted-foreground">Proforma proposal</div>
-                </div>
-              </DropdownMenuItem>
-
-              <DropdownMenuItem
-                onClick={() => navigate('/purchases/new')}
-                className="cursor-pointer gap-2 py-2"
-              >
-                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40">
-                  <Receipt className="h-4 w-4" />
-                </div>
-                <div>
-                  <div className="font-medium text-xs">Purchase Bill</div>
-                  <div className="text-[10px] text-muted-foreground">Vendor inventory bill</div>
-                </div>
-              </DropdownMenuItem>
-
-              <DropdownMenuItem
-                onClick={() => navigate('/expenses/new')}
-                className="cursor-pointer gap-2 py-2"
-              >
-                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-rose-50 text-rose-600 dark:bg-rose-950/40">
-                  <CreditCard className="h-4 w-4" />
-                </div>
-                <div>
-                  <div className="font-medium text-xs">Record Expense</div>
-                  <div className="text-[10px] text-muted-foreground">Rent, tea, travel etc.</div>
-                </div>
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-
-            <DropdownMenuSeparator />
-
-            <DropdownMenuGroup>
-              <DropdownMenuItem
-                onClick={() => navigate('/parties/new')}
-                className="cursor-pointer gap-2 py-1.5"
-              >
-                <UserPlus className="h-4 w-4 text-muted-foreground" />
-                <span className="text-xs font-medium">Add Customer / Vendor</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => navigate('/inventory/items/new')}
-                className="cursor-pointer gap-2 py-1.5"
-              >
-                <PackagePlus className="h-4 w-4 text-muted-foreground" />
-                <span className="text-xs font-medium">Add Item / Product</span>
-              </DropdownMenuItem>
+              {quickCreate.map((q) => {
+                const Icon = ICONS[q.icon];
+                return (
+                  <DropdownMenuItem key={q.id} onClick={() => navigate(q.route)} className="cursor-pointer gap-2 py-2">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-md bg-orange-50 text-flux-orange dark:bg-orange-950/40">
+                      <Icon className="h-4 w-4" strokeWidth={1.75} />
+                    </span>
+                    <span className="flex-1 font-medium text-xs">{q.label}</span>
+                    {q.hint && <kbd className="text-[10px] text-muted-foreground">{q.hint}</kbd>}
+                  </DropdownMenuItem>
+                );
+              })}
             </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>

@@ -134,3 +134,8 @@ export function installFetchAuth() {
     return original(input, { ...init, headers, credentials: init?.credentials ?? 'include' });
   };
 }
+
+/** Pages call this when a list fails to load; AppShell shows one clear, dismissible banner (never fake data). */
+export function reportLoadError(status?: number) {
+  window.dispatchEvent(new CustomEvent('gexgrow:load-error', { detail: { status } }));
+}

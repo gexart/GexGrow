@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   QrCode,
 } from 'lucide-react';
+import { reportLoadError } from '../../lib/api';
 
 interface BankAccount {
   id: string;
@@ -64,30 +65,8 @@ export function BankingPage() {
       if (res.ok && data.bankAccounts && data.bankAccounts.length > 0) {
         setAccounts(data.bankAccounts);
       } else {
-        // Fallback default accounts
-        setAccounts([
-          {
-            id: 'bnk_sample_1',
-            name: 'HDFC Bank Current Account',
-            accountType: 'BANK',
-            maskedAccountNumber: '•••• 4321',
-            last4: '4321',
-            ifsc: 'HDFC0000123',
-            branch: 'Park Street, Kolkata',
-            upiId: 'gexpro@okhdfcbank',
-            openingBalancePaise: 45000000, // ₹4,50,000.00
-            currentBalancePaise: 45000000,
-            isDefault: true,
-          },
-          {
-            id: 'bnk_sample_2',
-            name: 'Main Counter Cash Register',
-            accountType: 'CASH',
-            openingBalancePaise: 2500000, // ₹25,000.00
-            currentBalancePaise: 2500000,
-            isDefault: false,
-          },
-        ]);
+        setAccounts([]);
+        if (!res.ok) reportLoadError(res.status);
       }
     } catch {
       // Fallback

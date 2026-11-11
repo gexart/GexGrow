@@ -7,6 +7,7 @@ import {
   Eye,
 } from 'lucide-react';
 import { formatIndianCurrency } from '@gexpro/shared';
+import { reportLoadError } from '../../lib/api';
 
 interface InvoiceListItem {
   id: string;
@@ -55,68 +56,8 @@ export function SalesInvoicesPage() {
         setInvoices(data.invoices || []);
         if (data.totals) setTotals(data.totals);
       } else {
-        // Fallback sample data matching Swipe
-        const demo: InvoiceListItem[] = [
-          {
-            id: 'inv_sample_1',
-            invoice_no: 'GX/26-27/0001',
-            party_name: 'Banerjee Supermarket',
-            party_gstin: '19AABCU9603R1ZK',
-            party_state_code: '19',
-            date: '2026-04-10',
-            due_date: '2026-04-25',
-            total_paise: 1180000, // ₹11,800.00
-            paid_amount_paise: 0,
-            balance_amount_paise: 1180000,
-            status: 'UNPAID',
-          },
-          {
-            id: 'inv_sample_2',
-            invoice_no: 'GX/26-27/0002',
-            party_name: 'Bangalore Tech Labs',
-            party_gstin: '29ABCDE1234F1Z5',
-            party_state_code: '29',
-            date: '2026-04-12',
-            due_date: '2026-04-20',
-            total_paise: 5900000, // ₹59,000.00
-            paid_amount_paise: 5900000,
-            balance_amount_paise: 0,
-            status: 'PAID',
-          },
-          {
-            id: 'inv_sample_3',
-            invoice_no: 'GX/26-27/0003',
-            party_name: 'Walk-in Cash Customer',
-            party_state_code: '19',
-            date: '2026-04-14',
-            due_date: '2026-04-14',
-            total_paise: 245000, // ₹2,450.00
-            paid_amount_paise: 245000,
-            balance_amount_paise: 0,
-            status: 'PAID',
-          },
-          {
-            id: 'inv_sample_4',
-            invoice_no: 'GX/26-27/0004',
-            party_name: 'Dutt Enterprises',
-            party_gstin: '19AAACD4321A1Z2',
-            party_state_code: '19',
-            date: '2026-04-18',
-            due_date: '2026-04-30',
-            total_paise: 3540000, // ₹35,400.00
-            paid_amount_paise: 1540000,
-            balance_amount_paise: 2000000,
-            status: 'PARTIALLY_PAID',
-          },
-        ];
-        setInvoices(demo);
-        const totSales = demo.reduce((s, i) => s + i.total_paise, 0);
-        const totPaid = demo.reduce((s, i) => s + i.paid_amount_paise, 0);
-        setTotals({
-          totalSalesPaise: totSales,
-          totalPaidPaise: totPaid,
-          totalPendingPaise: totSales - totPaid,
-        });
+        setInvoices([]);
+        if (!res.ok) reportLoadError(res.status);
       }
     } catch {
       // Fallback

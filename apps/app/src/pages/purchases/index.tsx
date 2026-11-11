@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button, Input, StatusPill, StickyTotalsBar, TabsWithCounts } from '@gexpro/ui';
 import { Plus, Search, Eye, ShoppingCart, ArrowDownLeft } from 'lucide-react';
 import { formatIndianCurrency } from '@gexpro/shared';
+import { reportLoadError } from '../../lib/api';
 
 interface PurchaseBillItem {
   id: string;
@@ -39,51 +40,8 @@ export function PurchasesListPage() {
         const data = await res.json();
         setBills(data.bills || []);
       } else {
-        // Mock fallback for preview/testing
-        setBills([
-          {
-            id: 'pb-1',
-            bill_no: 'PB/26-27/0001',
-            vendor_bill_no: 'BPW-9912',
-            party_name: 'Bengal Provisions Wholesale',
-            party_gstin: '19AABCB1234F1Z5',
-            date: new Date().toISOString(),
-            due_date: new Date(Date.now() + 15 * 86400000).toISOString(),
-            warehouse_name: 'Main Central Warehouse',
-            total_paise: 1400000,
-            paid_amount_paise: 500000,
-            status: 'PARTIALLY_PAID',
-            itc_eligibility: 'ELIGIBLE',
-          },
-          {
-            id: 'pb-2',
-            bill_no: 'PB/26-27/0002',
-            vendor_bill_no: 'BTC-4410',
-            party_name: 'Bombay Traders Corp',
-            party_gstin: '27AABCT9876C1ZM',
-            date: new Date(Date.now() - 3 * 86400000).toISOString(),
-            due_date: new Date(Date.now() + 20 * 86400000).toISOString(),
-            warehouse_name: 'Main Central Warehouse',
-            total_paise: 560000,
-            paid_amount_paise: 560000,
-            status: 'PAID',
-            itc_eligibility: 'ELIGIBLE',
-          },
-          {
-            id: 'pb-3',
-            bill_no: 'PB/26-27/0003',
-            vendor_bill_no: 'KOL-8831',
-            party_name: 'Kolkata Dairy Co-op',
-            party_gstin: '19AABCK8831D1ZZ',
-            date: new Date(Date.now() - 5 * 86400000).toISOString(),
-            due_date: new Date(Date.now() + 10 * 86400000).toISOString(),
-            warehouse_name: 'Main Central Warehouse',
-            total_paise: 280000,
-            paid_amount_paise: 0,
-            status: 'UNPAID',
-            itc_eligibility: 'BLOCKED_17_5',
-          },
-        ]);
+        setBills([]);
+        if (!res.ok) reportLoadError(res.status);
       }
     } catch {
       // offline fallback

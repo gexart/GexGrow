@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Button, Input, KpiCard, Dialog, DialogContent, DialogHeader, DialogTitle } from '@gexpro/ui';
 import { Plus, Search, ArrowDownLeft, Check, ShieldCheck, CreditCard, Building } from 'lucide-react';
 import { formatIndianCurrency } from '@gexpro/shared';
+import { reportLoadError } from '../../lib/api';
 
 interface ExpenseItem {
   id: string;
@@ -52,64 +53,8 @@ export function ExpensesPage() {
         const data = await res.json();
         setExpenses(data.expenses || []);
       } else {
-        // Mock fallback for preview
-        setExpenses([
-          {
-            id: 'exp-1',
-            expense_no: 'EXP/26-27/0001',
-            date: new Date().toISOString(),
-            category_account_id: 'acc_5101',
-            category_name: 'Rent Expense',
-            payment_account_name: 'HDFC Current Bank',
-            amount_paise: 5900000,
-            tax_amount_paise: 900000,
-            payment_mode: 'BANK',
-            reference_no: 'RTGS-99120',
-            payee: 'Park Street Commercial Properties',
-            notes: 'Monthly office rent with 18% GST',
-          },
-          {
-            id: 'exp-2',
-            expense_no: 'EXP/26-27/0002',
-            date: new Date(Date.now() - 2 * 86400000).toISOString(),
-            category_account_id: 'acc_5103',
-            category_name: 'Electricity & Utilities',
-            payment_account_name: 'HDFC Current Bank',
-            amount_paise: 1245000,
-            tax_amount_paise: 0,
-            payment_mode: 'UPI',
-            reference_no: 'CESC-BILL-09',
-            payee: 'CESC Kolkata',
-            notes: 'Electricity bill for October',
-          },
-          {
-            id: 'exp-3',
-            expense_no: 'EXP/26-27/0003',
-            date: new Date(Date.now() - 4 * 86400000).toISOString(),
-            category_account_id: 'acc_5199',
-            category_name: 'Miscellaneous Expenses',
-            payment_account_name: 'Cash in Hand',
-            amount_paise: 75000,
-            tax_amount_paise: 0,
-            payment_mode: 'CASH',
-            payee: 'Local Chai Stall',
-            notes: 'Office tea & refreshments for staff',
-          },
-          {
-            id: 'exp-4',
-            expense_no: 'EXP/26-27/0004',
-            date: new Date(Date.now() - 7 * 86400000).toISOString(),
-            category_account_id: 'acc_5104',
-            category_name: 'Internet & Telephone',
-            payment_account_name: 'HDFC Current Bank',
-            amount_paise: 117900,
-            tax_amount_paise: 17900,
-            payment_mode: 'UPI',
-            reference_no: 'AIRTEL-FIBER',
-            payee: 'Airtel Broadband Services',
-            notes: 'High speed fiber plan',
-          },
-        ]);
+        setExpenses([]);
+        if (!res.ok) reportLoadError(res.status);
       }
     } catch {
       // offline fallback
