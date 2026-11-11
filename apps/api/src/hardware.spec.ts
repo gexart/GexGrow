@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { HardwarePaymentService } from './services/hardware-payments';
 import { hardwareRouter } from './routes/hardware';
+import { createSeededBusinessSql } from './test-utils/business-db';
 
 class MockHardwareSql {
   public invoices: any[] = [];
@@ -69,25 +70,31 @@ describe('Hardware & Payment Integrations (Phase 2 Step 10)', () => {
     expect(res.qrImageUrl).toContain('api.qrserver.com');
   });
 
-  it('10.3: auto-marks bill paid and records payment entry on UPI webhook', () => {
-    const res = service.handlePaymentWebhook({
-      invoiceId: 'inv_hw_1',
-      amountPaise: 157500,
-      paymentMode: 'UPI',
-      referenceNo: 'UPI-BANK-RRN-998877',
-    });
+  it('10.3: records UPI payments against the invoice by the amount actually received', () => {
+    const db = createSeededBusinessSql();
+    const now = new Date().toISOString();
+    const branch = db.raw.prepare('SELECT id FROM branches WHERE is_default = 1').get() as { id: string };
+    const wh = db.raw.prepare('SELECT id FROM warehouses LIMIT 1').get() as { id: string };
+    const series = db.raw.prepare("SELECT id FROM document_series WHERE doc_type = 'INVOICE'").get() as { id: string };
+    db.raw.prepare(`INSERT INTO parties (id, type, name, phone, state_code, created_at, updated_at) VALUES ('pty_1', 'CUSTOMER', 'Asha', '9830000001', '19', ?, ?)`).run(now, now);
+    db.raw
+      .prepare(
+        `INSERT INTO invoices (id, series_id, invoice_no, branch_id, warehouse_id, party_id, party_name, party_state_code, date, due_date,
+           subtotal_paise, total_paise, paid_amount_paise, balance_amount_paise, status, created_by_id, created_at, updated_at)
+         VALUES ('inv_hw_1', ?, 'GX/26-27/0101', ?, ?, 'pty_1', 'Asha', '19', '2026-11-11', '2026-11-11', 157500, 157500, 0, 157500, 'UNPAID', 'u', ?, ?)`,
+      )
+      .run(series.id, branch.id, wh.id, now, now);
+    const svc = new HardwarePaymentService(db);
 
-    expect(res.success).toBe(true);
-    expect(res.newStatus).toBe('PAID');
+    const part = svc.handlePaymentWebhook({ invoiceId: 'inv_hw_1', amountPaise: 57500, paymentMode: 'UPI', referenceNo: 'RRN-1' });
+    expect(part.newStatus).toBe('PARTIALLY_PAID');
+    const full = svc.handlePaymentWebhook({ invoiceId: 'inv_hw_1', amountPaise: 100000, paymentMode: 'UPI', referenceNo: 'RRN-2' });
+    expect(full.newStatus).toBe('PAID');
 
-    // Verify invoice updated in DB
-    const inv = sql.invoices[0];
-    expect(inv.status).toBe('PAID');
-    expect(inv.amount_paid_paise).toBe(157500);
-    expect(inv.balance_due_paise).toBe(0);
-
-    // Verify payment record created
-    expect(sql.payments.length).toBe(1);
+    const inv = db.raw.prepare("SELECT status, paid_amount_paise, balance_amount_paise FROM invoices WHERE id = 'inv_hw_1'").get();
+    expect(inv).toEqual({ status: 'PAID', paid_amount_paise: 157500, balance_amount_paise: 0 });
+    expect((db.raw.prepare('SELECT COUNT(*) AS n FROM payments').get() as { n: number }).n).toBe(2);
+    expect(() => svc.handlePaymentWebhook({ invoiceId: "x' OR '1'='1", amountPaise: 1, paymentMode: 'UPI' })).toThrow(/not found/);
   });
 
   it('10.4: pushes transaction to EDC Card Terminal (Pine Labs / Razorpay POS)', async () => {

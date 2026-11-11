@@ -42,7 +42,6 @@ const PUBLIC_ENDPOINTS: { method: string; re: RegExp }[] = [
   { method: 'POST', re: /^\/ecommerce\/abandoned-cart$/ },
   { method: 'POST', re: /^\/online-orders\/webhook$/ },
   { method: 'POST', re: /^\/online-orders\/table-qr\/order$/ },
-  { method: 'POST', re: /^\/hardware\/upi\/webhook$/ },
   { method: 'GET', re: /^\/platform\/docs\/openapi\.json$/ },
 ];
 

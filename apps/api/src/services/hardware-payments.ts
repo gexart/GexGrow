@@ -83,35 +83,38 @@ export class HardwarePaymentService {
     referenceNo?: string;
   }): { success: boolean; invoiceId: string; newStatus: string } {
     const now = new Date().toISOString();
+    const inv = this.sql
+      .exec(`SELECT id, invoice_no, branch_id, party_id, total_paise, paid_amount_paise FROM invoices WHERE id = ? LIMIT 1`, String(payload.invoiceId))
+      .toArray()[0] as { id: string; invoice_no: string; branch_id: string; party_id: string; total_paise: number; paid_amount_paise: number } | undefined;
+    if (!inv) throw new Error('Invoice not found');
+    const amount = Math.trunc(Number(payload.amountPaise) || 0);
+    if (amount <= 0) throw new Error('Invalid amount');
+    const paid = Math.min(Number(inv.total_paise), Number(inv.paid_amount_paise) + amount);
+    const balance = Number(inv.total_paise) - paid;
+    const status = balance === 0 ? 'PAID' : 'PARTIALLY_PAID';
 
-    // 1. Mark invoice as PAID
-    this.sql.exec(`
-      UPDATE invoices
-      SET status = 'PAID',
-          amount_paid_paise = total_paise,
-          balance_due_paise = 0,
-          updated_at = '${now}'
-      WHERE id = '${payload.invoiceId}'
-    `);
+    // 1. Update invoice by the amount actually received (never blindly mark PAID)
+    this.sql.exec(
+      `UPDATE invoices SET paid_amount_paise = ?, balance_amount_paise = ?, status = ?, updated_at = ? WHERE id = ?`,
+      paid, balance, status, now, inv.id,
+    );
 
-    // 2. Record payment receipt entry
-    const pmtId = `pmt_upi_${newId()}`;
-    this.sql.exec(`
-      INSERT INTO payments (
-        id, branch_id, party_id, doc_type, doc_id, doc_no,
-        payment_date, payment_mode, amount_paise, reference_no, created_at, updated_at
-      )
-      VALUES (
-        '${pmtId}', 'br_default', 'party_walk_in', 'INVOICE', '${payload.invoiceId}', 'AUTO-UPI',
-        '${now.substring(0, 10)}', '${payload.paymentMode || 'UPI'}', ${payload.amountPaise},
-        '${payload.referenceNo || 'UPI-REF-' + Date.now()}', '${now}', '${now}'
-      )
-    `);
+    // 2. Record the receipt (money lands in the bank account ledger)
+    const bank = this.sql
+      .exec(`SELECT id FROM accounts WHERE subtype = 'BANK' ORDER BY is_system DESC LIMIT 1`)
+      .toArray()[0] as { id: string } | undefined;
+    if (!bank) throw new Error('No bank account configured');
+    this.sql.exec(
+      `INSERT INTO payments (id, payment_no, branch_id, party_id, type, mode, amount_paise, date, reference_no, invoice_id, account_id, created_by_id, created_at)
+       VALUES (?, ?, ?, ?, 'IN', ?, ?, ?, ?, ?, ?, 'upi_webhook', ?)`,
+      `pmt_upi_${newId()}`, `UPI/${newId().slice(0, 10).toUpperCase()}`, inv.branch_id, inv.party_id, String(payload.paymentMode || 'UPI'),
+      amount, now.substring(0, 10), String(payload.referenceNo || `UPI-${Date.now()}`), inv.id, bank.id, now,
+    );
 
     return {
       success: true,
       invoiceId: payload.invoiceId,
-      newStatus: 'PAID',
+      newStatus: status,
     };
   }
 }
