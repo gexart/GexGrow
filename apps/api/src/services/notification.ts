@@ -88,7 +88,7 @@ export class NotificationService {
    */
   markAsRead(id: string): { success: boolean } {
     if (this.sql?.exec) {
-      this.sql.exec(`UPDATE notifications SET is_read = 1 WHERE id = '${id}'`);
+      this.sql.exec(`UPDATE notifications SET is_read = 1 WHERE id = ?`, String(id));
     }
     return { success: true };
   }
@@ -124,8 +124,8 @@ export class NotificationService {
 
     if (this.sql?.exec) {
       this.sql.exec(
-        `INSERT INTO notifications (id, title, message, type, is_read, link, created_at)
-         VALUES ('${item.id}', '${item.title.replace(/'/g, "''")}', '${item.message.replace(/'/g, "''")}', '${item.type}', 0, ${item.link ? `'${item.link}'` : 'NULL'}, '${item.createdAt}')`,
+        `INSERT INTO notifications (id, title, message, type, is_read, link, created_at) VALUES (?, ?, ?, ?, 0, ?, ?)`,
+        item.id, item.title, item.message, item.type, item.link ?? null, item.createdAt,
       );
     }
 
