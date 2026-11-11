@@ -49,3 +49,6 @@ Thumbs.db
 *.sln
 *.sw?
 
+
+# Local dev test login (never commit)
+docs/DEV_TEST_ACCOUNT.local.md
