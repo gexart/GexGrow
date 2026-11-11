@@ -3,7 +3,7 @@ import path from 'path';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-const apiPort = process.env.VITE_API_PORT || process.env.API_PORT || '8787';
+const apiPort = process.env.VITE_API_PORT || process.env.API_PORT || '8788';
 
 export default defineConfig({
   plugins: [
