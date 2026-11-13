@@ -25,7 +25,6 @@ async function main() {
     'projects',
     'crm',
     'hr_payroll',
-    'ecommerce',
     'manufacturing',
     'multi_branch',
     'integrations',

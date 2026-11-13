@@ -112,9 +112,11 @@ describe('Step 14: Multi-Branch, Custom Roles & Settings Suite (real SQLite)', (
     expect(member.name).toBe('Amit Sharma');
     expect(member.roleKey).toBe('cashier');
     expect(member.hasPosPin).toBe(true);
-    // Secure verification: PIN is hashed and matches via PBKDF2
-    expect(member.posPinHash).not.toBe('1234');
-    const isValid = await verifyPassword('1234', member.posPinHash);
+    // Secure verification: the hash is never returned, but the stored PIN is a PBKDF2 hash that matches
+    expect('posPinHash' in member).toBe(false);
+    const stored = ((await settingsService.getSetting('team_members', [])) as any[]).find((m) => m.id === member.id);
+    expect(stored.posPinHash).not.toBe('1234');
+    const isValid = await verifyPassword('1234', stored.posPinHash);
     expect(isValid).toBe(true);
   });
 
@@ -124,5 +126,28 @@ describe('Step 14: Multi-Branch, Custom Roles & Settings Suite (real SQLite)', (
     expect(exportData.branches.length).toBeGreaterThan(0);
     expect(exportData.settings).toBeDefined();
     expect(exportData.settings.business_name).toBe('Gexart Technologies');
+  });
+
+  it('per-module roles: saved on invite, changed per module, PIN hash never returned', async () => {
+    const added = await settingsService.inviteTeamMember({
+      name: 'Ravi Captain',
+      phone: '+919800000001',
+      roleKey: 'waiter',
+      moduleRoles: { restaurant: 'captain', pos_retail: 'cashier' },
+      posPin: '4321',
+    });
+    expect(added.moduleRoles).toEqual({ restaurant: 'captain', pos_retail: 'cashier' });
+    expect('posPinHash' in added).toBe(false);
+
+    const listed = await settingsService.listTeamMembers();
+    const ravi = listed.find((m: any) => m.id === added.id);
+    expect(ravi.hasPosPin).toBe(true);
+    expect('posPinHash' in ravi).toBe(false);
+
+    const upgraded = await settingsService.setMemberModuleRole(added.id, 'restaurant', 'manager');
+    expect(upgraded.moduleRoles.restaurant).toBe('manager');
+    const removed = await settingsService.setMemberModuleRole(added.id, 'pos_retail', '');
+    expect(removed.moduleRoles).toEqual({ restaurant: 'manager' });
+    await expect(settingsService.setMemberModuleRole('tm_missing', 'crm', 'sales_rep')).rejects.toThrow('MEMBER_NOT_FOUND');
   });
 });

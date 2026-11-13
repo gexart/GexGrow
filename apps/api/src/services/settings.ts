@@ -24,6 +24,8 @@ export interface TeamMemberInput {
   roleKey: 'owner' | 'admin' | 'manager' | 'cashier' | 'waiter' | 'accountant' | 'staff';
   branchIds?: string[];
   posPin?: string;
+  /** Per-workspace role, e.g. { restaurant: 'captain', pos_retail: 'cashier' }. Absent workspace = no access. */
+  moduleRoles?: Record<string, string>;
 }
 
 export class SettingsService {
@@ -273,7 +275,8 @@ export class SettingsService {
         },
       ];
     }
-    return members;
+    // Never return PIN hashes to the browser.
+    return members.map(({ posPinHash: _hidden, ...safe }) => safe);
   }
 
   async inviteTeamMember(input: TeamMemberInput): Promise<any> {
@@ -292,6 +295,7 @@ export class SettingsService {
       email: input.email || '',
       roleKey: input.roleKey,
       branchIds: input.branchIds || ['*'],
+      moduleRoles: input.moduleRoles ?? {},
       hasPosPin: Boolean(posPinHash),
       posPinHash,
       status: 'ACTIVE',
@@ -300,7 +304,22 @@ export class SettingsService {
 
     currentMembers.push(newMember);
     await this.setSetting('team_members', currentMembers);
-    return newMember;
+    const { posPinHash: _hidden, ...safe } = newMember;
+    return safe;
+  }
+
+  /** Change one member's role inside one workspace ('' removes their access to it). */
+  async setMemberModuleRole(memberId: string, workspace: string, role: string): Promise<any> {
+    const members = (await this.getSetting('team_members', [])) as any[];
+    const m = members.find((x) => x.id === memberId);
+    if (!m) throw new Error('MEMBER_NOT_FOUND');
+    const roles: Record<string, string> = { ...(m.moduleRoles ?? {}) };
+    if (role) roles[workspace] = role;
+    else delete roles[workspace];
+    m.moduleRoles = roles;
+    await this.setSetting('team_members', members);
+    const { posPinHash: _hidden, ...safe } = m;
+    return safe;
   }
 
   // 5. Full Business Data Export (JSON format)

@@ -4,8 +4,9 @@ import { CommandPalette, CommandItem } from '@gexpro/ui';
 import { MobileNav } from './mobile-nav';
 import { Sidebar } from './sidebar';
 import { TopBar } from './top-bar';
-import { buildNavigation, buildQuickCreate } from '@gexpro/shared';
+import { buildQuickCreate, buildWorkspaceNavigation, buildWorkspaceQuickCreate, enabledWorkspaces } from '@gexpro/shared';
 import { useSession } from '../../lib/session';
+import { useWorkspace } from '../../lib/workspace';
 import { cn } from '../../utils';
 
 export interface AppShellProps {
@@ -27,15 +28,30 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   }, []);
 
   const { company } = useSession();
+  const { workspace, sharing } = useWorkspace();
   const commandItems: CommandItem[] = React.useMemo(() => {
     if (!company) return [];
-    const vis = { modules: company.modules, permissions: company.permissions };
-    const nav = buildNavigation(vis).flatMap((m) =>
-      m.items.map((i) => ({ id: `nav-${i.id}`, title: i.label, category: m.label, onSelect: () => navigate(i.route) })),
-    );
-    const create = buildQuickCreate(vis).map((q) => ({ id: `new-${q.id}`, title: `New ${q.label}`, category: 'Create', onSelect: () => navigate(q.route) }));
-    return [...create, ...nav, { id: 'nav-subscription', title: 'Subscription & modules', category: 'Settings', onSelect: () => navigate('/settings/subscription') }];
-  }, [company, navigate]);
+    const vis = { modules: company.modules, permissions: company.permissions, sharing };
+    // Search covers the open module only; on Module Home it lists the modules themselves.
+    const modules = enabledWorkspaces(company.modules).map((w) => ({
+      id: `ws-${w.key}`, title: w.name, category: 'Modules', onSelect: () => navigate(w.home),
+    }));
+    const nav = workspace
+      ? buildWorkspaceNavigation(workspace, vis).flatMap((m) =>
+          m.items.map((i) => ({ id: `nav-${i.id}`, title: i.label, category: m.label, onSelect: () => navigate(i.route) })),
+        )
+      : [];
+    const create = (workspace ? buildWorkspaceQuickCreate(workspace, vis) : buildQuickCreate(vis)).map((q) => ({
+      id: `new-${q.id}`, title: `New ${q.label}`, category: 'Create', onSelect: () => navigate(q.route),
+    }));
+    return [
+      ...create,
+      ...nav,
+      ...modules,
+      { id: 'nav-admin', title: 'Master Admin: users & data sharing', category: 'Settings', onSelect: () => navigate('/admin-center') },
+      { id: 'nav-subscription', title: 'Subscription & modules', category: 'Settings', onSelect: () => navigate('/settings/subscription') },
+    ];
+  }, [company, navigate, workspace, sharing]);
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0B111D] text-foreground font-sans flex flex-col antialiased selection:bg-orange-500 selection:text-white">
@@ -66,7 +82,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
         />
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 w-full mx-auto">
           {loadError !== null && (
             <div role="alert" className="mb-4 flex items-center gap-3 rounded-xl border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger">
               <span className="flex-1">

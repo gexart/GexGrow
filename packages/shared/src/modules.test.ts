@@ -5,6 +5,11 @@ import {
   accessModeFor,
   buildNavigation,
   buildQuickCreate,
+  buildWorkspaceNavigation,
+  enabledWorkspaces,
+  normalizeDataSharing,
+  workspaceForRoute,
+  type ModuleKey,
   moduleForApiPath,
   moduleForRoute,
   normalizeModules,
@@ -60,6 +65,45 @@ describe('module manifest', () => {
   it('filters nav by permission', () => {
     const nav = buildNavigation({ modules: ['billing', 'pos_retail'], permissions: ['pos.use'] });
     expect(nav.flatMap((m) => m.items.map((i) => i.id))).toEqual(['dashboard', 'pos']);
+  });
+
+  it('no longer sells the Online Store module', () => {
+    expect((MODULE_KEYS as readonly string[]).includes('ecommerce')).toBe(false);
+    expect(normalizeModules(['ecommerce'])).toEqual(['billing']);
+  });
+
+  it('opens one workspace at a time with only its own navigation', () => {
+    const v = { modules: ['billing', 'restaurant', 'online_orders', 'pos_retail'] as ModuleKey[], permissions: ['*'] };
+    const rest = buildWorkspaceNavigation('restaurant', v).flatMap((m) => m.items.map((i) => i.route));
+    expect(rest).toContain('/restaurant/tables');
+    expect(rest).toContain('/restaurant/online-orders');
+    expect(rest).toContain('/restaurant/customers');
+    expect(rest).toContain('/restaurant/users');
+    expect(rest.some((r) => r.startsWith('/sales') || r.startsWith('/pos'))).toBe(false);
+    const pos = buildWorkspaceNavigation('pos_retail', v).flatMap((m) => m.items.map((i) => i.route));
+    expect(pos).toEqual(expect.arrayContaining(['/pos', '/pos/customers', '/pos/products', '/pos/users']));
+    expect(enabledWorkspaces(v.modules).map((w) => w.key)).toEqual(['billing', 'pos_retail', 'restaurant']);
+  });
+
+  it('hides shared lists Master Admin did not grant', () => {
+    const sharing = normalizeDataSharing({ restaurant: { customers: 'none' }, billing: { customers: 'none' } });
+    expect(sharing.billing.customers).toBe('edit');
+    const rest = buildWorkspaceNavigation('restaurant', { modules: ['billing', 'restaurant'], permissions: ['*'], sharing })
+      .flatMap((m) => m.items.map((i) => i.route));
+    expect(rest).not.toContain('/restaurant/customers');
+    expect(rest).toContain('/restaurant/products');
+    expect(normalizeDataSharing({ pos_retail: { products: 'hack' } }).pos_retail.products).toBe('add');
+  });
+
+  it('maps routes to workspaces', () => {
+    expect(workspaceForRoute('/')).toBeNull();
+    expect(workspaceForRoute('/restaurant/tables')).toBe('restaurant');
+    expect(workspaceForRoute('/restaurant/online-orders')).toBe('restaurant');
+    expect(workspaceForRoute('/pos/customers')).toBe('pos_retail');
+    expect(workspaceForRoute('/sales/invoices')).toBe('billing');
+    expect(workspaceForRoute('/settings', 'restaurant')).toBe('restaurant');
+    expect(workspaceForRoute('/inventory/stock', 'billing')).toBe('billing');
+    expect(workspaceForRoute('/inventory/stock', 'restaurant')).toBe('inventory');
   });
 
   it('recommends presets per business type', () => {

@@ -145,7 +145,6 @@ export class CohortAnalyticsService {
         pos: 68,
         restaurant: 42,
         crm: 38,
-        ecommerce: 31,
         hr: 28,
         mfg: 19,
       },

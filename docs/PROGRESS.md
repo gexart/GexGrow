@@ -58,3 +58,15 @@
 | 2–3 Frontend | COMPLETE | Real session + API client (`apps/app/src/lib/api.ts`, `lib/session.tsx`), route guard with `RequireWorkspace`, manifest-driven sidebar with company switcher, `/upgrade/:module`, signup stepper, real Subscription and Profile pages, real dashboard, sample-data fallbacks eliminated, customer & vendor routing active. |
 | 4–5 Billing & Modules Depth | COMPLETE | Real double-entry accounting with trial balance diff = 0, bank recon, GSTR-1/3B/2B recon, Tally XML export, E-Invoice IRN + QR, E-Way bills, CRM Kanban + WhatsApp campaigns with opt-out, HR attendance with geofencing + EPF/ESI/PT payroll, BOM manufacturing, online ordering (Swiggy/Zomato), e-commerce storefront, offline sync with zero-gap IDB, and hardware printing bridges. |
 | 6–7 Quality, Hardening & Verification | COMPLETE | 281 tests passing across monorepo (`@gexpro/api`: 229, `@gexpro/shared`: 41, `@gexpro/app`: 9, `@gexpro/web`: 1, `@gexpro/admin`: 1). Turborepo typecheck (8/8 packages) and build (7/7 packages) 100% clean. |
+
+## ROADMAP Part 1 — Steps 1 + 2 (docs/ROADMAP.md) — 2026-11-13
+
+| Item | Status | Notes |
+|---|---|---|
+| Module Home (`/`) | DONE | Big card per bought module (`WORKSPACES` in `packages/shared/src/modules.ts`); locked cards → `/upgrade/:module`. Billing dashboard moved to `/dashboard`. |
+| Single-module workspaces | DONE | Sidebar, + New, Ctrl+K and mobile tabs show only the open module (`buildWorkspaceNavigation`, `lib/workspace.tsx`). "All modules" button returns Home. |
+| Master Admin (`/admin-center`) | DONE | Users × modules role matrix + Data sharing matrix. Owner/admin/user.manage only (API 403 otherwise). |
+| Per-module Users & Roles | DONE | `/users`, `/pos/users`, `/restaurant/users`, … with ready-made module roles; stored as `moduleRoles` on team members. PIN hashes no longer returned by the API. |
+| Shared customers / vendors / products | DONE (UI-level) | `GET/PUT /api/settings/data-sharing`; module list pages (`/pos/customers`, `/restaurant/products`, …) show the same master list only when granted. **Pending:** view-only/add-only enforcement inside the list pages and on `/api/masters/*`. |
+| POS workspace | PARTIAL | Sidebar: POS Billing, Customers, Products, Devices & Offline, Users & Roles. **Pending:** returns, bill history, shifts, offers, POS reports screens (Step 2 remainder). |
+| Online Store removed | DONE | Module, routes, page, API router, service, DO methods, tests, seed entry removed. DB tables kept (deployed DOs already have them). |

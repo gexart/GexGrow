@@ -17,6 +17,8 @@ import {
   CheckCircle2,
   LogOut,
   Smartphone,
+  Users,
+  Boxes,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useSession } from '../../lib/session';
@@ -345,6 +347,18 @@ export function PosRegisterPage() {
             Cash Drawer (₹{(cashInDrawerPaise / 100).toFixed(0)})
           </Button>
 
+          <Link to="/pos/customers" className="hidden md:block">
+            <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground hover:text-foreground">
+              <Users className="h-4 w-4" />
+              Customers
+            </Button>
+          </Link>
+          <Link to="/pos/products" className="hidden md:block">
+            <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground hover:text-foreground">
+              <Boxes className="h-4 w-4" />
+              Products
+            </Button>
+          </Link>
           <Link to="/">
             <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground hover:text-foreground">
               <LogOut className="h-4 w-4" />

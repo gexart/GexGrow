@@ -20,7 +20,6 @@ export const MODULE_KEYS = [
   'projects',
   'crm',
   'hr_payroll',
-  'ecommerce',
   'manufacturing',
   'multi_branch',
   'integrations',
@@ -42,14 +41,14 @@ export type IconName =
 export type MenuId =
   | 'dashboard' | 'sales' | 'quotations' | 'purchases' | 'expenses' | 'items' | 'inventory' | 'payments'
   | 'customers' | 'vendors' | 'accounting' | 'compliance' | 'projects' | 'pos' | 'restaurant' | 'crm'
-  | 'hr' | 'ecommerce' | 'manufacturing' | 'insights' | 'reports' | 'integrations';
+  | 'hr' | 'manufacturing' | 'users' | 'insights' | 'reports' | 'integrations';
 
 export interface MenuDef {
   id: MenuId;
   label: string;
   icon: IconName;
   /** Sidebar section label (uppercase small caption). Menus with the same section are grouped. */
-  section: 'main' | 'sell' | 'buy' | 'stock' | 'money' | 'people' | 'grow' | 'insight';
+  section: 'main' | 'sell' | 'buy' | 'stock' | 'money' | 'people' | 'grow' | 'insight' | 'admin';
   order: number;
 }
 
@@ -60,7 +59,6 @@ export const MENUS: MenuDef[] = [
   { id: 'quotations', label: 'Quotations+', icon: 'FilePen', section: 'sell', order: 11 },
   { id: 'pos', label: 'Retail POS', icon: 'Store', section: 'sell', order: 12 },
   { id: 'restaurant', label: 'Restaurant', icon: 'UtensilsCrossed', section: 'sell', order: 13 },
-  { id: 'ecommerce', label: 'Online Store', icon: 'ShoppingBag', section: 'sell', order: 14 },
   { id: 'purchases', label: 'Purchases', icon: 'ShoppingCart', section: 'buy', order: 20 },
   { id: 'expenses', label: 'Expenses+', icon: 'Receipt', section: 'buy', order: 21 },
   { id: 'items', label: 'Products & Services', icon: 'Boxes', section: 'stock', order: 30 },
@@ -77,6 +75,7 @@ export const MENUS: MenuDef[] = [
   { id: 'insights', label: 'Insights', icon: 'Sparkles', section: 'insight', order: 70 },
   { id: 'reports', label: 'Reports', icon: 'BarChart3', section: 'insight', order: 71 },
   { id: 'integrations', label: 'Integrations', icon: 'Plug', section: 'insight', order: 72 },
+  { id: 'users', label: 'Users & Roles', icon: 'UserCog', section: 'admin', order: 90 },
 ];
 
 export const SECTION_LABELS: Record<MenuDef['section'], string> = {
@@ -88,6 +87,7 @@ export const SECTION_LABELS: Record<MenuDef['section'], string> = {
   people: 'People',
   grow: 'Grow',
   insight: 'Insights',
+  admin: 'Admin',
 };
 
 export interface NavItem {
@@ -165,11 +165,11 @@ export const MODULES: ModuleDef[] = [
       '/accounting', '/payments', '/documents', '/insights', '/integrations', '/platform',
     ],
     routePrefixes: [
-      '/', '/sales', '/purchases', '/expenses', '/income', '/items', '/payments', '/customers', '/vendors', '/parties',
+      '/', '/dashboard', '/admin-center', '/sales', '/purchases', '/expenses', '/income', '/items', '/payments', '/customers', '/vendors', '/parties',
       '/accounting', '/reports', '/insights', '/integrations', '/settings', '/subscription', '/banking',
     ],
     nav: [
-      { id: 'dashboard', menu: 'dashboard', label: 'Dashboard', route: '/' },
+      { id: 'dashboard', menu: 'dashboard', label: 'Dashboard', route: '/dashboard' },
       { id: 'invoices', menu: 'sales', label: 'Invoices', route: '/sales/invoices', permission: 'invoice.view' },
       { id: 'credit-notes', menu: 'sales', label: 'Credit Notes', route: '/sales/credit-notes', permission: 'invoice.view' },
       { id: 'recurring', menu: 'sales', label: 'Subscriptions', route: '/sales/subscriptions', permission: 'invoice.view' },
@@ -277,7 +277,10 @@ export const MODULES: ModuleDef[] = [
     requires: [],
     apiPrefixes: ['/pos', '/offline', '/hardware'],
     routePrefixes: ['/pos', '/settings/offline'],
-    nav: [{ id: 'pos', menu: 'pos', label: 'POS Billing', route: '/pos', permission: 'pos.use' }],
+    nav: [
+      { id: 'pos', menu: 'pos', label: 'POS Billing', route: '/pos', permission: 'pos.use' },
+      { id: 'pos-devices', menu: 'pos', label: 'Devices & Offline', route: '/settings/offline', permission: 'settings.manage' },
+    ],
     quickCreate: [{ id: 'pos-bill', label: 'POS Bill', route: '/pos', icon: 'Store', permission: 'pos.use', hint: 'F2' }],
     reports: [{ id: 'shift-report', label: 'Shift / Z report', category: 'POS', route: '/reports/pos-shifts' }],
     onboarding: [{ id: 'pos', title: 'Open your first POS shift', route: '/pos' }],
@@ -451,29 +454,6 @@ export const MODULES: ModuleDef[] = [
     onboarding: [{ id: 'employee', title: 'Add your employees', route: '/hr?new=1' }],
   },
   {
-    key: 'ecommerce',
-    name: 'Online Store',
-    icon: 'ShoppingBag',
-    tagline: 'Your own online shop with Razorpay, COD and shipping.',
-    description: 'Publish your catalogue as an online store, take Razorpay/COD orders, ship with Shiprocket, recover abandoned carts — orders become invoices automatically.',
-    features: ['Online store on your own link', 'Razorpay & COD checkout', 'Shiprocket shipping', 'Coupons & abandoned carts', 'Orders auto-convert to invoices'],
-    priceMonthlyPaise: P(599),
-    priceYearlyPaise: P(5990),
-    isCore: false,
-    requires: [],
-    apiPrefixes: ['/ecommerce'],
-    routePrefixes: ['/ecommerce'],
-    nav: [
-      { id: 'ecom-orders', menu: 'ecommerce', label: 'Web Orders', route: '/ecommerce/orders', permission: 'invoice.view' },
-      { id: 'ecom-catalog', menu: 'ecommerce', label: 'Catalogue', route: '/ecommerce/catalog', permission: 'item.manage' },
-      { id: 'ecom-coupons', menu: 'ecommerce', label: 'Coupons', route: '/ecommerce/coupons', permission: 'item.manage' },
-      { id: 'ecom-settings', menu: 'ecommerce', label: 'Store Settings', route: '/ecommerce/settings', permission: 'settings.manage' },
-    ],
-    quickCreate: [],
-    reports: [],
-    onboarding: [{ id: 'store', title: 'Publish your online store', route: '/ecommerce/settings' }],
-  },
-  {
     key: 'manufacturing',
     name: 'Manufacturing',
     icon: 'Factory',
@@ -637,6 +617,211 @@ export function buildOnboarding(modules: readonly ModuleKey[]) {
 }
 
 // ---------------------------------------------------------------------------
+// Workspaces — Module Home shows one card per workspace; opening a card shows ONLY that workspace's
+// navigation. A workspace groups a main module with its add-ons (e.g. Restaurant + Online Orders).
+// ---------------------------------------------------------------------------
+export const WORKSPACE_KEYS = [
+  'billing', 'pos_retail', 'restaurant', 'inventory', 'crm', 'hr_payroll', 'manufacturing', 'projects',
+] as const;
+export type WorkspaceKey = (typeof WORKSPACE_KEYS)[number];
+
+/** Master lists shared across workspaces (one list per business). */
+export const SHARED_LISTS = ['customers', 'vendors', 'products'] as const;
+export type SharedList = (typeof SHARED_LISTS)[number];
+export type ShareLevel = 'none' | 'view' | 'add' | 'edit';
+export const SHARE_LEVELS: readonly ShareLevel[] = ['none', 'view', 'add', 'edit'];
+export type DataSharing = Record<WorkspaceKey, Record<SharedList, ShareLevel>>;
+
+export interface WorkspaceDef {
+  key: WorkspaceKey;
+  name: string;
+  icon: IconName;
+  tagline: string;
+  /** Card accent colour (hex). */
+  accent: string;
+  /** Route opened when the card is clicked. */
+  home: string;
+  /** Module whose purchase unlocks the workspace. */
+  primary: ModuleKey;
+  /** Modules whose nav items appear inside this workspace (only the enabled ones). */
+  modules: ModuleKey[];
+  /** Route of this workspace's Users & Roles page. */
+  usersRoute: string;
+  /** Routes where this workspace shows the shared master lists (when Master Admin allows). */
+  listRoutes: Partial<Record<SharedList, string>>;
+  /** Route prefixes that belong to this workspace even though another module owns them. */
+  extraPrefixes: string[];
+}
+
+export const WORKSPACES: WorkspaceDef[] = [
+  {
+    key: 'billing', name: 'Billing & Accounting', icon: 'FileText', accent: '#FF7A1A', home: '/dashboard', primary: 'billing',
+    tagline: 'Invoices, quotations, purchases, payments, GST and books',
+    modules: ['billing', 'compliance', 'accounting_pro', 'inventory', 'multi_branch', 'integrations'],
+    usersRoute: '/users', listRoutes: {}, extraPrefixes: [],
+  },
+  {
+    key: 'pos_retail', name: 'Retail POS', icon: 'Store', accent: '#3B82F6', home: '/pos', primary: 'pos_retail',
+    tagline: 'Fast counter billing, customers, products and shifts',
+    modules: ['pos_retail'],
+    usersRoute: '/pos/users', listRoutes: { customers: '/pos/customers', products: '/pos/products' },
+    extraPrefixes: ['/settings/offline'],
+  },
+  {
+    key: 'restaurant', name: 'Restaurant', icon: 'UtensilsCrossed', accent: '#E5484D', home: '/restaurant/tables', primary: 'restaurant',
+    tagline: 'Tables, KOT, kitchen display, menu, Swiggy & Zomato',
+    modules: ['restaurant', 'online_orders'],
+    usersRoute: '/restaurant/users', listRoutes: { customers: '/restaurant/customers', products: '/restaurant/products' },
+    extraPrefixes: ['/kds'],
+  },
+  {
+    key: 'inventory', name: 'Inventory', icon: 'Warehouse', accent: '#12B76A', home: '/inventory/stock', primary: 'inventory',
+    tagline: 'Stock, warehouses, batches, transfers and barcodes',
+    modules: ['inventory'],
+    usersRoute: '/inventory/users', listRoutes: { products: '/inventory/products', vendors: '/inventory/vendors' },
+    extraPrefixes: [],
+  },
+  {
+    key: 'crm', name: 'CRM & Loyalty', icon: 'TrendingUp', accent: '#8B5CF6', home: '/crm/pipeline', primary: 'crm',
+    tagline: 'Leads, pipeline, loyalty and WhatsApp campaigns',
+    modules: ['crm'],
+    usersRoute: '/crm/users', listRoutes: { customers: '/crm/customers' }, extraPrefixes: [],
+  },
+  {
+    key: 'hr_payroll', name: 'HR & Payroll', icon: 'UserCog', accent: '#0EA5E9', home: '/hr', primary: 'hr_payroll',
+    tagline: 'Employees, attendance, leave and payroll',
+    modules: ['hr_payroll'],
+    usersRoute: '/hr/users', listRoutes: {}, extraPrefixes: [],
+  },
+  {
+    key: 'manufacturing', name: 'Manufacturing', icon: 'Factory', accent: '#F5A524', home: '/mfg/boms', primary: 'manufacturing',
+    tagline: 'BOM, production orders, job work and costing',
+    modules: ['manufacturing'],
+    usersRoute: '/mfg/users', listRoutes: { products: '/mfg/products' }, extraPrefixes: [],
+  },
+  {
+    key: 'projects', name: 'Projects', icon: 'FolderKanban', accent: '#14B8A6', home: '/projects', primary: 'projects',
+    tagline: 'Projects, tasks, timesheets and project billing',
+    modules: ['projects'],
+    usersRoute: '/projects/users', listRoutes: { customers: '/projects/customers' }, extraPrefixes: [],
+  },
+];
+
+export const WORKSPACE_MAP: Record<WorkspaceKey, WorkspaceDef> = Object.fromEntries(WORKSPACES.map((w) => [w.key, w])) as Record<
+  WorkspaceKey,
+  WorkspaceDef
+>;
+
+export function isWorkspaceKey(v: string): v is WorkspaceKey {
+  return (WORKSPACE_KEYS as readonly string[]).includes(v);
+}
+
+/** Default sharing: Billing owns the master lists; other workspaces get what they usually need. */
+export function defaultDataSharing(): DataSharing {
+  return {
+    billing: { customers: 'edit', vendors: 'edit', products: 'edit' },
+    pos_retail: { customers: 'add', vendors: 'none', products: 'add' },
+    restaurant: { customers: 'add', vendors: 'none', products: 'add' },
+    inventory: { customers: 'none', vendors: 'view', products: 'edit' },
+    crm: { customers: 'edit', vendors: 'none', products: 'none' },
+    hr_payroll: { customers: 'none', vendors: 'none', products: 'none' },
+    manufacturing: { customers: 'none', vendors: 'none', products: 'view' },
+    projects: { customers: 'view', vendors: 'none', products: 'none' },
+  };
+}
+
+/** Merge a stored (possibly partial / untrusted) sharing config over the defaults. Billing always keeps full edit. */
+export function normalizeDataSharing(input: unknown): DataSharing {
+  const out = defaultDataSharing();
+  if (input && typeof input === 'object') {
+    for (const ws of WORKSPACE_KEYS) {
+      const row = (input as Record<string, unknown>)[ws];
+      if (!row || typeof row !== 'object') continue;
+      for (const list of SHARED_LISTS) {
+        const lvl = (row as Record<string, unknown>)[list];
+        if (typeof lvl === 'string' && (SHARE_LEVELS as readonly string[]).includes(lvl)) out[ws][list] = lvl as ShareLevel;
+      }
+    }
+  }
+  out.billing = { customers: 'edit', vendors: 'edit', products: 'edit' };
+  return out;
+}
+
+const routeHit = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
+
+/** Routes shared by every workspace (they keep whichever workspace the user is in). */
+const NEUTRAL_PREFIXES = ['/settings', '/subscription', '/upgrade', '/admin-center', '/reports'];
+
+/**
+ * Workspace for a route. `/` (Module Home) → null. Neutral routes keep `current`.
+ * Otherwise the route's owning module decides, preferring `current` when it contains that module.
+ */
+export function workspaceForRoute(path: string, current: WorkspaceKey | null = null): WorkspaceKey | null {
+  if (path === '/') return null;
+  for (const w of WORKSPACES) {
+    if (w.usersRoute !== '/users' && routeHit(path, w.usersRoute)) return w.key;
+    if (Object.values(w.listRoutes).some((r) => r !== undefined && routeHit(path, r))) return w.key;
+    if (w.extraPrefixes.some((p) => routeHit(path, p))) return w.key;
+  }
+  if (NEUTRAL_PREFIXES.some((p) => routeHit(path, p))) return current ?? 'billing';
+  const owner = moduleForRoute(path);
+  if (current && WORKSPACE_MAP[current].modules.includes(owner)) return current;
+  return (WORKSPACES.find((w) => w.primary === owner) ?? WORKSPACES.find((w) => w.modules.includes(owner)))?.key ?? 'billing';
+}
+
+/** Workspaces whose primary module the business has bought. */
+export function enabledWorkspaces(modules: readonly ModuleKey[]): WorkspaceDef[] {
+  return WORKSPACES.filter((w) => modules.includes(w.primary));
+}
+
+/** Workspace a list route belongs to, plus the access level Master Admin granted there. */
+export function sharedListAccess(path: string, sharing: DataSharing): { workspace: WorkspaceKey; list: SharedList; level: ShareLevel } | null {
+  for (const w of WORKSPACES) {
+    for (const list of SHARED_LISTS) {
+      const r = w.listRoutes[list];
+      if (r !== undefined && routeHit(path, r)) return { workspace: w.key, list, level: sharing[w.key][list] };
+    }
+  }
+  return null;
+}
+
+const LIST_LABEL: Record<SharedList, { label: string; menu: MenuId; perm: string }> = {
+  customers: { label: 'Customers', menu: 'customers', perm: 'party.view' },
+  vendors: { label: 'Vendors', menu: 'vendors', perm: 'party.view' },
+  products: { label: 'Products', menu: 'items', perm: 'item.view' },
+};
+
+export interface WorkspaceVisibility extends Visibility {
+  sharing?: DataSharing;
+}
+
+/** Sidebar for ONE workspace: its modules' items + shared lists Master Admin allows + Users & Roles. */
+export function buildWorkspaceNavigation(ws: WorkspaceKey, v: WorkspaceVisibility): BuiltMenu[] {
+  const def = WORKSPACE_MAP[ws];
+  const enabled = new Set(v.modules.filter((m) => def.modules.includes(m)));
+  const items: NavItem[] = MODULES.filter((m) => enabled.has(m.key)).flatMap((m) => m.nav);
+  const sharing = v.sharing ?? defaultDataSharing();
+  for (const list of SHARED_LISTS) {
+    const route = def.listRoutes[list];
+    if (route !== undefined && sharing[ws][list] !== 'none') {
+      const l = LIST_LABEL[list];
+      items.push({ id: `${ws}-${list}`, menu: l.menu, label: l.label, route, permission: l.perm });
+    }
+  }
+  items.push({ id: `${ws}-users`, menu: 'users', label: 'Users & Roles', route: def.usersRoute, permission: 'user.manage' });
+  const visible = items.filter((n) => permitted(n.permission, v.permissions));
+  return MENUS.map((menu) => ({ ...menu, items: visible.filter((i) => i.menu === menu.id) }))
+    .filter((m) => m.items.length > 0)
+    .sort((a, b) => a.order - b.order);
+}
+
+/** + New menu for ONE workspace. */
+export function buildWorkspaceQuickCreate(ws: WorkspaceKey, v: Visibility): QuickCreate[] {
+  const def = WORKSPACE_MAP[ws];
+  return buildQuickCreate({ modules: v.modules.filter((m) => def.modules.includes(m)), permissions: v.permissions });
+}
+
+// ---------------------------------------------------------------------------
 // Business types & recommended presets (signup step "Choose modules")
 // ---------------------------------------------------------------------------
 export const BUSINESS_TYPES = [
@@ -646,7 +831,6 @@ export const BUSINESS_TYPES = [
   { id: 'SERVICES', label: 'Services / Agency / Consultant', recommended: ['billing', 'projects', 'crm'] },
   { id: 'MANUFACTURING', label: 'Manufacturer', recommended: ['billing', 'inventory', 'manufacturing', 'compliance'] },
   { id: 'PHARMACY', label: 'Pharmacy / Medical store', recommended: ['billing', 'inventory', 'pos_retail'] },
-  { id: 'ECOMMERCE', label: 'Online seller / D2C brand', recommended: ['billing', 'inventory', 'ecommerce', 'integrations'] },
   { id: 'OTHER', label: 'Other business', recommended: ['billing'] },
 ] as const satisfies readonly { id: string; label: string; recommended: readonly ModuleKey[] }[];
 

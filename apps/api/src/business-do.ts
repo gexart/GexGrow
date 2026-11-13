@@ -73,7 +73,6 @@ import {
 import { HrService, CreateEmployeeInput, RecordAttendanceInput } from './services/hr';
 import { MfgService, CreateBomInput, IssueMaterialInput } from './services/mfg';
 import { OnlineOrderService, IncomingOrderInput } from './services/online-ordering';
-import { EcommerceService, StoreSettingsInput, CreateWebOrderInput } from './services/ecommerce';
 import { OfflineSyncService, RegisterDeviceInput, SyncBatchInput } from './services/offline-sync';
 import type { Gstr2bRecord } from '@gexpro/shared';
 import type { Env } from './types';
@@ -330,10 +329,6 @@ export class BusinessDO extends DurableObject {
 
   private get onlineOrderService(): OnlineOrderService {
     return new OnlineOrderService((this.ctx.storage as any).sql);
-  }
-
-  private get ecommerceService(): EcommerceService {
-    return new EcommerceService((this.ctx.storage as any).sql);
   }
 
   private get offlineSyncService(): OfflineSyncService {
@@ -1004,6 +999,10 @@ export class BusinessDO extends DurableObject {
     });
   }
 
+  async setMemberModuleRole(memberId: string, workspace: string, role: string): Promise<any> {
+    return this.settingsService.setMemberModuleRole(memberId, workspace, role);
+  }
+
   async exportAllBusinessData(): Promise<any> {
     return this.settingsService.exportAllData();
   }
@@ -1435,78 +1434,6 @@ export class BusinessDO extends DurableObject {
   async placeTableQrOrder(sessionToken: string, items: any[]): Promise<any> {
     return (this.ctx.storage as any).transactionSync(async () => {
       return this.onlineOrderService.placeTableQrOrder(sessionToken, items);
-    });
-  }
-
-  // ==========================================
-  // E-COMMERCE STORE & WEB ORDERS (Step 2.7)
-  // ==========================================
-
-  async saveStoreSettings(params: StoreSettingsInput): Promise<any> {
-    return (this.ctx.storage as any).transactionSync(() => {
-      return this.ecommerceService.saveStoreSettings(params);
-    });
-  }
-
-  async getStoreSettings(): Promise<any> {
-    return this.ecommerceService.getStoreSettings();
-  }
-
-  async publishEcommerceItem(params: any): Promise<any> {
-    return (this.ctx.storage as any).transactionSync(() => {
-      return this.ecommerceService.publishItem(params);
-    });
-  }
-
-  async listPublishedCatalog(): Promise<any[]> {
-    return this.ecommerceService.listPublishedCatalog();
-  }
-
-  async createEcommerceCoupon(params: any): Promise<any> {
-    return (this.ctx.storage as any).transactionSync(() => {
-      return this.ecommerceService.createCoupon(params);
-    });
-  }
-
-  async validateEcommerceCoupon(code: string, subtotalPaise: number): Promise<any> {
-    return this.ecommerceService.validateCoupon(code, subtotalPaise);
-  }
-
-  async checkEcommercePincode(pincode: string): Promise<any> {
-    return this.ecommerceService.checkPincode(pincode);
-  }
-
-  async createWebOrder(input: CreateWebOrderInput): Promise<any> {
-    return (this.ctx.storage as any).transactionSync(async () => {
-      return this.ecommerceService.createWebOrder(input);
-    });
-  }
-
-  async confirmWebOrderPayment(orderId: string, razorpayPaymentId: string, branchId?: string): Promise<any> {
-    return (this.ctx.storage as any).transactionSync(async () => {
-      return this.ecommerceService.confirmPayment(orderId, razorpayPaymentId, branchId);
-    });
-  }
-
-  async updateWebOrderStatus(orderId: string, newStatus: string): Promise<any> {
-    return (this.ctx.storage as any).transactionSync(async () => {
-      return this.ecommerceService.updateOrderStatus(orderId, newStatus);
-    });
-  }
-
-  async listWebOrders(status?: string): Promise<any[]> {
-    return this.ecommerceService.listWebOrders(status);
-  }
-
-  async trackAbandonedCart(customerPhone: string, items: any[], cartTotalPaise: number, customerEmail?: string): Promise<any> {
-    return (this.ctx.storage as any).transactionSync(() => {
-      return this.ecommerceService.trackAbandonedCart(customerPhone, items, cartTotalPaise, customerEmail);
-    });
-  }
-
-  async sendAbandonedCartReminders(): Promise<any> {
-    return (this.ctx.storage as any).transactionSync(() => {
-      return this.ecommerceService.sendAbandonedCartReminders();
     });
   }
 

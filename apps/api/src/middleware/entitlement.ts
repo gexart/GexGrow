@@ -35,11 +35,6 @@ export const isDevOrTestEnv = (env: Partial<Env> | undefined) =>
  */
 const PUBLIC_ENDPOINTS: { method: string; re: RegExp }[] = [
   { method: 'GET', re: /^\/sales\/public\/[^/]+$/ },
-  { method: 'GET', re: /^\/ecommerce\/storefront\/[^/]+$/ },
-  { method: 'GET', re: /^\/ecommerce\/pincode\/[^/]+$/ },
-  { method: 'POST', re: /^\/ecommerce\/coupons\/validate$/ },
-  { method: 'POST', re: /^\/ecommerce\/orders$/ },
-  { method: 'POST', re: /^\/ecommerce\/abandoned-cart$/ },
   { method: 'POST', re: /^\/online-orders\/webhook$/ },
   { method: 'POST', re: /^\/online-orders\/table-qr\/order$/ },
   { method: 'GET', re: /^\/platform\/docs\/openapi\.json$/ },

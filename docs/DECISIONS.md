@@ -46,3 +46,11 @@ This document records all architectural choices, assumptions, and trade-offs mad
   never accepted as access tokens). Login OTP never creates accounts and does not reveal whether an account exists.
 - Refresh token is delivered only as an HttpOnly cookie (`gexgrow_refresh`), not in JSON.
 - Legacy `/api/saas/*` routes unmounted (trusted client module lists and mock signatures). `SaasService` kept only for its unit-tested GST maths.
+
+## 2026-11-13 — Module Home, workspaces, Master Admin (ROADMAP Part 1 steps 1–2)
+- After login `/` is the **Module Home**; each bought module opens as its own **workspace** with only its own navigation.
+  Workspaces group a primary module with add-ons (Restaurant + Online Orders; Billing + E-Invoice, Accounting Pro, Inventory, Multi-branch, Integrations).
+  Inventory also has its own workspace. Settings/Subscription/Reports/Master Admin are neutral and keep the current workspace.
+- **Online Store (ecommerce) dropped** by owner decision. Its SQLite tables stay in the BusinessDO migrations so existing DOs are untouched.
+- **Per-module roles** are stored on the team member (`moduleRoles: { restaurant: 'captain', … }`); the company-level `roleKey` is the strongest base role among them. Owner/admin always have every module.
+- **Data sharing**: one master list of customers/vendors/products per business. `settings.data_sharing` holds per-workspace levels (none/view/add/edit); Billing is always `edit`. Only the Master Admin can change it.

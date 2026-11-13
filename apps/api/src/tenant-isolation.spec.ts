@@ -118,7 +118,6 @@ describe('Security: tenant isolation', () => {
     '/api/pos/shifts/current',
     '/api/settings/members',
     '/api/online-orders/orders',
-    '/api/ecommerce/orders',
     '/api/offline/devices',
     '/api/platform/approvals/requests',
   ])('user of A gets 403 on business B: %s', async (path) => {

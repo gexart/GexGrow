@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
+import { normalizeDataSharing, WORKSPACE_KEYS } from '@gexpro/shared';
 import type { Env } from '../types';
 import type { BusinessVariables } from '../middleware/tenant';
 
@@ -101,9 +102,56 @@ const inviteMemberSchema = z.object({
   roleKey: z.enum(['owner', 'admin', 'manager', 'cashier', 'waiter', 'accountant', 'staff']),
   branchIds: z.array(z.string()).optional(),
   posPin: z.string().min(4).max(6).optional(),
+  moduleRoles: z.record(z.enum(WORKSPACE_KEYS), z.string().min(1).max(40)).optional(),
+});
+
+/** Master Admin = company owner/admin (permission '*') or anyone holding user.manage. */
+const isMasterAdmin = (c: any): boolean => {
+  const m = c.get('membership') as { roleKey?: string; permissions?: string[] } | undefined;
+  if (!m) return false;
+  return m.roleKey === 'owner' || m.roleKey === 'admin' || !!m.permissions?.includes('*') || !!m.permissions?.includes('user.manage');
+};
+
+// GET /api/settings/data-sharing — which workspace may see/add/edit customers, vendors, products
+settingsRoutes.get('/data-sharing', async (c) => {
+  const stub = getStub(c);
+  const settings = (await (stub as any).getAllSettings()) as Record<string, unknown>;
+  return c.json({ sharing: normalizeDataSharing(settings?.data_sharing) });
+});
+
+// PUT /api/settings/data-sharing — Master Admin only
+const shareLevel = z.enum(['none', 'view', 'add', 'edit']);
+const sharingSchema = z.record(
+  z.enum(WORKSPACE_KEYS),
+  z.object({ customers: shareLevel.optional(), vendors: shareLevel.optional(), products: shareLevel.optional() }),
+);
+settingsRoutes.put('/data-sharing', async (c) => {
+  if (!isMasterAdmin(c)) return c.json({ error: 'Only the Master Admin can change data sharing', code: 'FORBIDDEN' }, 403);
+  const parsed = sharingSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Validation failed', details: parsed.error.flatten() }, 400);
+  const sharing = normalizeDataSharing(parsed.data);
+  const stub = getStub(c);
+  await (stub as any).setSetting('data_sharing', sharing);
+  return c.json({ sharing });
+});
+
+// PUT /api/settings/members/:id/module-role — set or remove (role '') a member's role in one workspace
+const moduleRoleSchema = z.object({ workspace: z.enum(WORKSPACE_KEYS), role: z.string().max(40) });
+settingsRoutes.put('/members/:id/module-role', async (c) => {
+  if (!isMasterAdmin(c)) return c.json({ error: 'Only the Master Admin can change user roles', code: 'FORBIDDEN' }, 403);
+  const parsed = moduleRoleSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Validation failed', details: parsed.error.flatten() }, 400);
+  const stub = getStub(c);
+  try {
+    const member = await (stub as any).setMemberModuleRole(c.req.param('id'), parsed.data.workspace, parsed.data.role);
+    return c.json({ member });
+  } catch {
+    return c.json({ error: 'Member not found', code: 'NOT_FOUND' }, 404);
+  }
 });
 
 settingsRoutes.post('/members/invite', async (c) => {
+  if (!isMasterAdmin(c)) return c.json({ error: 'Only the Master Admin can add users', code: 'FORBIDDEN' }, 403);
   const stub = getStub(c);
   const body = await c.req.json();
   const parsed = inviteMemberSchema.safeParse(body);

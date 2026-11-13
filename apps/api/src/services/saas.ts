@@ -96,16 +96,6 @@ export const SAAS_MODULES: ModuleInfo[] = [
     isComingSoon: true,
     category: 'expansion',
   },
-  {
-    code: 'ecommerce',
-    name: 'Online Store & WhatsApp Ordering',
-    description: 'Direct-to-consumer digital storefront, catalog sync, online payment gateway & automated orders',
-    priceMonthlyPaise: 79900,
-    priceYearlyPaise: 799000,
-    isCore: false,
-    isComingSoon: true,
-    category: 'expansion',
-  },
 ];
 
 export interface CartCalculationInput {

@@ -1,15 +1,11 @@
-import {
-  Boxes,
-  FileText,
-  Home,
-  MoreHorizontal,
-  ShoppingCart,
-  X,
-} from 'lucide-react';
+import { Home, MoreHorizontal, X } from 'lucide-react';
 import * as React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { buildWorkspaceNavigation } from '@gexpro/shared';
+import { useSession } from '../../lib/session';
+import { useWorkspace } from '../../lib/workspace';
 import { cn } from '../../utils';
-import { Sidebar } from './sidebar';
+import { ICONS, Sidebar } from './sidebar';
 
 export interface MobileNavProps {
   isDrawerOpen: boolean;
@@ -25,37 +21,23 @@ export const MobileNav: React.FC<MobileNavProps> = ({
   const location = useLocation();
   const navigate = useNavigate();
 
-  const tabs = [
-    {
-      id: 'home',
-      label: 'Home',
-      icon: <Home className="h-5 w-5" />,
-      path: '/',
-    },
-    {
-      id: 'sales',
-      label: 'Sales',
-      icon: <FileText className="h-5 w-5" />,
-      path: '/sales',
-    },
-    {
-      id: 'pos',
-      label: 'POS',
-      icon: <ShoppingCart className="h-5 w-5" />,
-      path: '/pos',
-    },
-    {
-      id: 'items',
-      label: 'Items',
-      icon: <Boxes className="h-5 w-5" />,
-      path: '/inventory/items',
-    },
-    {
-      id: 'more',
-      label: 'More',
-      icon: <MoreHorizontal className="h-5 w-5" />,
-      action: onOpenDrawer,
-    },
+  const { company } = useSession();
+  const { workspace, sharing } = useWorkspace();
+  // Bottom tabs: Home (all modules) + the first 3 screens of the open module + More.
+  const moduleTabs =
+    company && workspace
+      ? buildWorkspaceNavigation(workspace, { modules: company.modules, permissions: company.permissions, sharing })
+          .flatMap((m) => m.items.map((i) => ({ item: i, icon: m.icon })))
+          .slice(0, 3)
+          .map(({ item, icon }) => {
+            const Icon = ICONS[icon];
+            return { id: item.id, label: item.label.split(' ')[0] ?? item.label, icon: <Icon className="h-5 w-5" />, path: item.route };
+          })
+      : [];
+  const tabs: { id: string; label: string; icon: React.ReactNode; path?: string; action?: () => void }[] = [
+    { id: 'home', label: 'Modules', icon: <Home className="h-5 w-5" />, path: '/' },
+    ...moduleTabs,
+    { id: 'more', label: 'More', icon: <MoreHorizontal className="h-5 w-5" />, action: onOpenDrawer },
   ];
 
   const isTabActive = (path?: string) => {

@@ -37,9 +37,13 @@ import { OfflineSettingsPage } from './pages/settings/offline';
 import { CrmPage } from './pages/crm';
 import { HrPage } from './pages/hr';
 import { MfgPage } from './pages/mfg';
-import { EcommercePage } from './pages/ecommerce';
 import { EmptyState } from '@gexpro/ui';
 import { RequireWorkspace, SessionProvider } from './lib/session';
+import { WorkspaceProvider } from './lib/workspace';
+import { HomePage } from './pages/home';
+import { AdminCenterPage } from './pages/admin/admin-center';
+import { ModuleUsersPage } from './pages/admin/module-users';
+import { SharedListPage } from './pages/admin/shared-list';
 import { UpgradePage } from './pages/upgrade';
 
 function ModulePlaceholder({ title, description }: { title: string; description: string }) {
@@ -70,7 +74,6 @@ export function App() {
           <Route path="/i/:token" element={<PublicInvoiceViewPage />} />
           <Route path="/pos/display" element={<RequireWorkspace><CustomerDisplayPage /></RequireWorkspace>} />
           <Route path="/pos" element={<RequireWorkspace><PosRegisterPage /></RequireWorkspace>} />
-          <Route path="/pos/*" element={<RequireWorkspace><PosRegisterPage /></RequireWorkspace>} />
           <Route path="/kds" element={<RequireWorkspace><KitchenDisplayPage /></RequireWorkspace>} />
           <Route path="/kds/*" element={<RequireWorkspace><KitchenDisplayPage /></RequireWorkspace>} />
 
@@ -79,9 +82,29 @@ export function App() {
             path="/*"
             element={
               <RequireWorkspace>
+              <WorkspaceProvider>
               <AppShell>
                 <Routes>
-                  <Route path="/" element={<DashboardPage />} />
+                  <Route path="/" element={<HomePage />} />
+                  <Route path="/dashboard" element={<DashboardPage />} />
+                  <Route path="/admin-center" element={<AdminCenterPage />} />
+                  <Route path="/users" element={<ModuleUsersPage workspace="billing" />} />
+                  <Route path="/pos/users" element={<ModuleUsersPage workspace="pos_retail" />} />
+                  <Route path="/restaurant/users" element={<ModuleUsersPage workspace="restaurant" />} />
+                  <Route path="/inventory/users" element={<ModuleUsersPage workspace="inventory" />} />
+                  <Route path="/crm/users" element={<ModuleUsersPage workspace="crm" />} />
+                  <Route path="/hr/users" element={<ModuleUsersPage workspace="hr_payroll" />} />
+                  <Route path="/mfg/users" element={<ModuleUsersPage workspace="manufacturing" />} />
+                  <Route path="/projects/users" element={<ModuleUsersPage workspace="projects" />} />
+                  <Route path="/pos/customers" element={<SharedListPage />} />
+                  <Route path="/pos/products" element={<SharedListPage />} />
+                  <Route path="/restaurant/customers" element={<SharedListPage />} />
+                  <Route path="/restaurant/products" element={<SharedListPage />} />
+                  <Route path="/inventory/products" element={<SharedListPage />} />
+                  <Route path="/inventory/vendors" element={<SharedListPage />} />
+                  <Route path="/crm/customers" element={<SharedListPage />} />
+                  <Route path="/mfg/products" element={<SharedListPage />} />
+                  <Route path="/projects/customers" element={<SharedListPage />} />
                   <Route path="/upgrade/:module" element={<UpgradePage />} />
                   {import.meta.env.DEV && <Route path="/dev/ui" element={<DevUiPage />} />}
                   <Route path="/settings/profile" element={<ProfilePage />} />
@@ -102,8 +125,6 @@ export function App() {
                     path="/sales/*"
                     element={<SalesInvoicesPage />}
                   />
-                  <Route path="/pos" element={<PosRegisterPage />} />
-                  <Route path="/pos/*" element={<PosRegisterPage />} />
                   <Route path="/restaurant" element={<RestaurantTablesPage />} />
                   <Route path="/restaurant/tables" element={<RestaurantTablesPage />} />
                   <Route path="/restaurant/kds" element={<KitchenDisplayPage />} />
@@ -127,13 +148,6 @@ export function App() {
                   <Route path="/mfg/costing" element={<MfgPage defaultTab="COSTING" />} />
                   <Route path="/mfg/menu-matrix" element={<MfgPage defaultTab="MENU_MATRIX" />} />
                   <Route path="/mfg/*" element={<MfgPage />} />
-                  <Route path="/ecommerce" element={<EcommercePage />} />
-                  <Route path="/ecommerce/orders" element={<EcommercePage defaultTab="ORDERS" />} />
-                  <Route path="/ecommerce/catalog" element={<EcommercePage defaultTab="CATALOG" />} />
-                  <Route path="/ecommerce/settings" element={<EcommercePage defaultTab="SETTINGS" />} />
-                  <Route path="/ecommerce/coupons" element={<EcommercePage defaultTab="COUPONS" />} />
-                  <Route path="/ecommerce/abandoned-carts" element={<EcommercePage defaultTab="ABANDONED_CARTS" />} />
-                  <Route path="/ecommerce/*" element={<EcommercePage />} />
                   <Route path="/crm" element={<CrmPage />} />
                   <Route path="/crm/pipeline" element={<CrmPage defaultTab="PIPELINE" />} />
                   <Route path="/crm/leads" element={<CrmPage defaultTab="LEADS" />} />
@@ -179,6 +193,7 @@ export function App() {
                   />
                 </Routes>
               </AppShell>
+              </WorkspaceProvider>
               </RequireWorkspace>
             }
           />

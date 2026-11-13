@@ -35,7 +35,8 @@ import {
 import { useTheme } from '../../context/theme-context';
 import { brandUrl } from '../../lib/brand';
 import { useSession } from '../../lib/session';
-import { buildQuickCreate } from '@gexpro/shared';
+import { buildQuickCreate, buildWorkspaceQuickCreate } from '@gexpro/shared';
+import { useWorkspace } from '../../lib/workspace';
 import { ICONS } from './sidebar';
 
 export interface TopBarProps {
@@ -48,7 +49,9 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenCommandPalette,
 }) => {
   const { user, company } = useSession();
-  const quickCreate = company ? buildQuickCreate({ modules: company.modules, permissions: company.permissions }) : [];
+  const { workspace } = useWorkspace();
+  const vis = company ? { modules: company.modules, permissions: company.permissions } : null;
+  const quickCreate = vis ? (workspace ? buildWorkspaceQuickCreate(workspace, vis) : buildQuickCreate(vis)) : [];
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
