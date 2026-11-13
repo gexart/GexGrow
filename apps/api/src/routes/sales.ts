@@ -51,7 +51,7 @@ salesRoutes.get('/invoices/:id', async (c) => {
   // Seller = this company (D1) + the invoice's branch (address, GSTIN). Printed on the invoice.
   const businessId = c.get('businessId') as string | undefined;
   const biz = businessId && c.env.DB
-    ? await c.env.DB.prepare('SELECT legal_name, trade_name, gstin, address, pincode, phone, email, state_code FROM businesses WHERE id = ?')
+    ? await c.env.DB.prepare('SELECT legal_name, trade_name, gstin, address, pincode, phone, alt_phone, email, website, state_code FROM businesses WHERE id = ?')
         .bind(businessId)
         .first<Record<string, string | null>>()
     : null;
@@ -63,8 +63,9 @@ salesRoutes.get('/invoices/:id', async (c) => {
         gstin: br?.gstin || biz.gstin || undefined,
         stateCode: br?.state_code || biz.state_code || '',
         address: br?.address || [biz.address, biz.pincode].filter(Boolean).join(' - '),
-        phone: br?.phone || biz.phone || '',
+        phone: [br?.phone || biz.phone, biz.alt_phone].filter(Boolean).join(', '),
         email: biz.email || undefined,
+        website: biz.website || undefined,
       }
     : null;
 

@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { normalizeDataSharing, validateNumberTemplate, WORKSPACE_KEYS } from '@gexpro/shared';
+import { billingSettingsSchema, normalizeBillingSettings, normalizeDataSharing, validateNumberTemplate, WORKSPACE_KEYS } from '@gexpro/shared';
 import type { Env } from '../types';
 import type { BusinessVariables } from '../middleware/tenant';
 
@@ -90,7 +90,24 @@ settingsRoutes.post('/roles', async (c) => {
 // 7. GET /api/settings/members
 settingsRoutes.get('/members', async (c) => {
   const stub = getStub(c);
-  const members = await (stub as any).listTeamMembers();
+  const team = (await (stub as any).listTeamMembers()) as Record<string, unknown>[];
+  // Owners and admins come from the real company memberships (D1), not a placeholder record.
+  const businessId = c.get('businessId') as string | undefined;
+  const admins =
+    businessId && c.env.DB
+      ? ((
+          await c.env.DB.prepare(
+            `SELECT u.id, u.name, u.phone, u.email, m.role_key FROM memberships m JOIN users u ON u.id = m.user_id
+             WHERE m.business_id = ? AND m.status = 'ACTIVE' AND m.role_key IN ('owner', 'admin') ORDER BY m.role_key DESC, u.name`,
+          )
+            .bind(businessId)
+            .all<{ id: string; name: string; phone: string; email: string | null; role_key: string }>()
+        ).results ?? [])
+      : [];
+  const members = [
+    ...admins.map((a) => ({ id: a.id, name: a.name, phone: a.phone, email: a.email ?? '', roleKey: a.role_key, status: 'ACTIVE', moduleRoles: {} })),
+    ...team,
+  ];
   return c.json({ members });
 });
 
@@ -164,6 +181,34 @@ settingsRoutes.put('/numbering', async (c) => {
     const msg = e instanceof Error ? e.message : '';
     return c.json({ error: msg.replace(/^[A-Z_]+: /, '') || 'Could not save numbering', code: msg.split(':')[0] || 'ERROR' }, 400);
   }
+});
+
+// GET /api/settings/billing — preferences, print, barcode, logo/signature, notes & terms, reminders, template
+settingsRoutes.get('/billing', async (c) => {
+  const stub = getStub(c);
+  const settings = (await (stub as any).getAllSettings()) as Record<string, unknown>;
+  return c.json({ billing: normalizeBillingSettings(settings?.billing_settings) });
+});
+
+// PUT /api/settings/billing — Master Admin; partial sections are merged over the saved ones
+settingsRoutes.put('/billing', async (c) => {
+  if (!isMasterAdmin(c)) return c.json({ error: 'Only the Master Admin can change billing settings', code: 'FORBIDDEN' }, 403);
+  const body = await c.req.json().catch(() => null);
+  if (!body || typeof body !== 'object') return c.json({ error: 'Send the settings to save' }, 400);
+  const stub = getStub(c);
+  const current = normalizeBillingSettings(((await (stub as any).getAllSettings()) as Record<string, unknown>)?.billing_settings);
+  const merged: Record<string, unknown> = { ...current };
+  for (const [k, v] of Object.entries(body as Record<string, unknown>)) {
+    if (!(k in current)) return c.json({ error: `Unknown section: ${k}` }, 400);
+    merged[k] = k === 'notesTerms' ? { ...(current.notesTerms as object), ...(v as object) } : { ...((current as Record<string, unknown>)[k] as object), ...(v as object) };
+  }
+  const parsed = billingSettingsSchema.safeParse(merged);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return c.json({ error: issue?.message ?? 'Invalid settings', field: issue?.path.join('.') }, 400);
+  }
+  await (stub as any).setSetting('billing_settings', parsed.data);
+  return c.json({ billing: parsed.data });
 });
 
 // PUT /api/settings/members/:id/module-role — set or remove (role '') a member's role in one workspace

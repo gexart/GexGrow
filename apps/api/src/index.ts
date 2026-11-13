@@ -1,3 +1,4 @@
+import { companyProfileRoutes } from './routes/company-profile';
 import { paymentRoutes } from './routes/payments';
 import { documentRoutes } from './routes/documents';
 import { Hono } from 'hono';
@@ -186,6 +187,7 @@ app.route('/api/onboarding', onboardingRoutes);
 // Module catalogue (public), account/companies/subscriptions (auth), Razorpay webhook (HMAC).
 // The legacy /api/saas routes were removed: they trusted client-sent module lists and dev signatures.
 app.route('/api/catalog', catalogRoutes);
+app.route('/api/account/companies', companyProfileRoutes);
 app.route('/api/account', accountRoutes);
 app.route('/api/webhooks/razorpay', razorpayWebhook);
 

@@ -1,5 +1,4 @@
 import { hashPassword, newId } from '@gexpro/shared';
-import { brandEmail } from '@gexpro/shared';
 
 export interface BranchInput {
   name: string;
@@ -167,13 +166,9 @@ export class SettingsService {
 
   async getAllSettings(): Promise<Record<string, any>> {
     const rawSql = this.getSql();
+    // Operational defaults only. Business identity (name, GSTIN, address) lives in the company record and
+    // branches — never placeholder values here, they would print on every customer's documents.
     const map: Record<string, any> = {
-      business_name: 'Gexart Technologies',
-      gstin: '19AABCU9603R1ZK',
-      state_code: '19',
-      phone: '+91 8274872626',
-      email: 'info@gexart.com',
-      address: 'Rajarhat, New Town, Kolkata - 700135',
       allow_negative_stock: false,
       valuation_method: 'WAC',
       pos_scale_prefix: '21',
@@ -258,23 +253,6 @@ export class SettingsService {
     const rawSql = this.getSql();
     const members = (await this.getSetting('team_members', [])) as any[];
 
-    if (members.length === 0) {
-      // Default owner
-      return [
-        {
-          id: 'user_owner',
-          name: 'Primary Owner',
-          phone: '+91 8274872626',
-          email: brandEmail('owner'),
-          roleKey: 'owner',
-          roleName: 'Business Owner',
-          branchIds: ['*'],
-          status: 'ACTIVE',
-          hasPosPin: true,
-          createdAt: new Date().toISOString(),
-        },
-      ];
-    }
     // Never return PIN hashes to the browser.
     return members.map(({ posPinHash: _hidden, ...safe }) => safe);
   }

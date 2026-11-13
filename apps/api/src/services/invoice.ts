@@ -393,11 +393,18 @@ export class InvoiceService {
       }
     })();
 
+    const partyInfo = this.sql
+      .exec('SELECT billing_address, phone, email FROM parties WHERE id = ?', String(inv.party_id))
+      .toArray()[0] as { billing_address: string | null; phone: string | null; email: string | null } | undefined;
+
     return {
       ...inv,
       lines,
       branch,
       bank,
+      party_address: partyInfo?.billing_address ?? null,
+      party_phone: partyInfo?.phone ?? null,
+      party_email: partyInfo?.email ?? null,
       transport,
       shareToken,
       amountInWords: amountInWords(new Decimal(inv.total_paise || 0).div(100)),

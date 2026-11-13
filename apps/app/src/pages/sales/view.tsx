@@ -16,9 +16,9 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { Button, Input, StatusPill, Dialog, DialogContent, DialogHeader, DialogTitle } from '@gexpro/ui';
-import { formatIndianCurrency } from '@gexpro/shared';
+import { formatIndianCurrency, type BillingSettings } from '@gexpro/shared';
 import { InvoicePrintView } from '../../components/sales/invoice-print-view';
-import { reportLoadError } from '../../lib/api';
+import { api, reportLoadError } from '../../lib/api';
 
 interface InvoicePayment {
   id: string;
@@ -38,6 +38,12 @@ export function ViewSalesInvoicePage() {
   const [payments, setPayments] = useState<InvoicePayment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [printMode, setPrintMode] = useState<'A4' | 'THERMAL_80MM'>('A4');
+  const [billingSettings, setBillingSettings] = useState<BillingSettings | null>(null);
+  useEffect(() => {
+    api<{ billing: BillingSettings }>('/api/settings/billing')
+      .then((r) => setBillingSettings(r.billing))
+      .catch(() => setBillingSettings(null));
+  }, []);
   const [copied, setCopied] = useState(false);
 
   // Modals
@@ -430,7 +436,7 @@ export function ViewSalesInvoicePage() {
 
       {/* Main Print Layout Container */}
       <div className="bg-muted/20 p-2 sm:p-6 rounded-2xl border border-border flex justify-center overflow-x-auto print:border-none print:bg-white print:p-0">
-        <InvoicePrintView invoice={invoice} printMode={printMode} />
+        <InvoicePrintView invoice={invoice} printMode={printMode} settings={billingSettings} />
       </div>
 
       {/* Payment History Section (Hidden on print) */}

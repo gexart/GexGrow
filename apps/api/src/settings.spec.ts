@@ -125,7 +125,7 @@ describe('Step 14: Multi-Branch, Custom Roles & Settings Suite (real SQLite)', (
     expect(exportData.exportedAt).toBeDefined();
     expect(exportData.branches.length).toBeGreaterThan(0);
     expect(exportData.settings).toBeDefined();
-    expect(exportData.settings.business_name).toBe('Gexart Technologies');
+    expect(exportData.settings.business_name).toBeUndefined(); // identity is never a placeholder
   });
 
   it('per-module roles: saved on invite, changed per module, PIN hash never returned', async () => {
