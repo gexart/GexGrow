@@ -1640,6 +1640,38 @@ CREATE TABLE IF NOT EXISTS trade_document_lines (
 );
 CREATE INDEX IF NOT EXISTS trade_document_lines_doc_idx ON trade_document_lines(document_id);
 
+-- CRM support tickets (cases) with priority-based response deadline
+CREATE TABLE IF NOT EXISTS crm_tickets (
+  id TEXT PRIMARY KEY,
+  ticket_no TEXT NOT NULL,
+  party_id TEXT REFERENCES parties(id),
+  lead_id TEXT REFERENCES crm_leads(id) ON DELETE SET NULL,
+  contact_name TEXT,
+  contact_phone TEXT,
+  subject TEXT NOT NULL,
+  description TEXT,
+  category TEXT,
+  priority TEXT NOT NULL DEFAULT 'MEDIUM',
+  status TEXT NOT NULL DEFAULT 'OPEN',
+  channel TEXT NOT NULL DEFAULT 'PHONE',
+  assigned_to_id TEXT,
+  due_at TEXT,
+  resolved_at TEXT,
+  resolution TEXT,
+  created_by_id TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS crm_tickets_status_idx ON crm_tickets(status, due_at);
+CREATE TABLE IF NOT EXISTS crm_ticket_notes (
+  id TEXT PRIMARY KEY,
+  ticket_id TEXT NOT NULL REFERENCES crm_tickets(id) ON DELETE CASCADE,
+  body TEXT NOT NULL,
+  author_id TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS crm_ticket_notes_ticket_idx ON crm_ticket_notes(ticket_id);
+
 `;
 
 /**
@@ -1661,6 +1693,10 @@ export const BUSINESS_COLUMN_ADDITIONS: { table: string; column: string; ddl: st
   { table: 'purchase_bills', column: 'source_doc_no', ddl: 'ALTER TABLE purchase_bills ADD COLUMN source_doc_no TEXT' },
   // Weighted-average cost maintained by purchase bills (was read/written but never created)
   { table: 'items', column: 'average_cost_paise', ddl: 'ALTER TABLE items ADD COLUMN average_cost_paise INTEGER NOT NULL DEFAULT 0' },
+  // CRM depth
+  { table: 'crm_deals', column: 'lost_reason', ddl: 'ALTER TABLE crm_deals ADD COLUMN lost_reason TEXT' },
+  { table: 'crm_deals', column: 'notes', ddl: 'ALTER TABLE crm_deals ADD COLUMN notes TEXT' },
+  { table: 'crm_leads', column: 'next_follow_up', ddl: 'ALTER TABLE crm_leads ADD COLUMN next_follow_up TEXT' },
 ];
 
 interface SqlLike {

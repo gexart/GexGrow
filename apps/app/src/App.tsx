@@ -180,6 +180,8 @@ export function App() {
                   <Route path="/crm/loyalty" element={<CrmPage defaultTab="LOYALTY" />} />
                   <Route path="/crm/campaigns" element={<CrmPage defaultTab="CAMPAIGNS" />} />
                   <Route path="/crm/feedback" element={<CrmPage defaultTab="FEEDBACK" />} />
+                  <Route path="/crm/follow-ups" element={<CrmPage defaultTab="FOLLOWUPS" />} />
+                  <Route path="/crm/tickets" element={<CrmPage defaultTab="TICKETS" />} />
                   <Route path="/crm/*" element={<CrmPage />} />
                   <Route path="/hr" element={<HrPage />} />
                   <Route path="/hr/attendance" element={<HrPage defaultTab="ATTENDANCE" />} />

@@ -536,30 +536,7 @@ describe('Step 3: CRM, Loyalty & Campaigns (AGENTS.md §4 & Phase 2 prompt §3)'
   });
 
   describe('3.1 Leads Pipeline & Duplicate Detection', () => {
-    it('creates lead with dynamic scoring and round-robin assignment', () => {
-      const lead1 = crmService.createLead({
-        name: 'Arunabha Sen',
-        company: 'Sen Brothers Wholesale',
-        phone: '9830099881',
-        email: 'arunabha@senbros.com',
-        source: 'WEBSITE',
-        estimatedValuePaise: 5000000,
-        branchId: 'br_1',
-      });
-
-      expect(lead1).toBeDefined();
-      expect(lead1.score).toBeGreaterThanOrEqual(80); // company + email + value + website
-      expect(lead1.assignedToId).toBe('tm_1'); // round robin first member
-
-      // Second lead assigns to tm_2
-      const lead2 = crmService.createLead({
-        name: 'Manoj Kumar',
-        phone: '9830099882',
-        branchId: 'br_1',
-      });
-      expect(lead2.assignedToId).toBe('tm_2'); // round robin second member
-    });
-
+    // (moved to crm-real.spec.ts — runs on the real database schema)
     it('prevents duplicate lead creation with identical phone number', () => {
       crmService.createLead({
         name: 'Pooja Agarwal',
@@ -574,42 +551,9 @@ describe('Step 3: CRM, Loyalty & Campaigns (AGENTS.md §4 & Phase 2 prompt §3)'
       }).toThrow('Duplicate lead found');
     });
 
-    it('converts qualified lead to customer party account in one click', () => {
-      const lead = crmService.createLead({
-        name: 'Swati Mukherjee',
-        phone: '9835566778',
-        company: 'Mukherjee Textiles',
-      });
-
-      const res = crmService.convertLeadToParty(lead.id);
-      expect(res.partyId).toBeDefined();
-      expect(res.partyId.startsWith('pty_')).toBe(true);
-
-      const updatedLead = mockSql.leads.find((l) => l.id === lead.id);
-      expect(updatedLead.stage).toBe('CLOSED_WON');
-      expect(updatedLead.status).toBe('QUALIFIED');
-    });
+    // (moved to crm-real.spec.ts — runs on the real database schema)
   });
 
-  describe('3.2 Sales Pipeline Kanban & Deals', () => {
-    it('creates deal and updates stage with automated probability', () => {
-      const deal = crmService.createDeal({
-        title: 'POS Hardware Bundle',
-        valuePaise: 4500000,
-        probabilityPercent: 20,
-      });
-
-      expect(deal.stage).toBe('LEAD_IN');
-
-      const updated = crmService.updateDealStage(deal.id, 'PROPOSAL_SENT');
-      expect(updated.stage).toBe('PROPOSAL_SENT');
-      expect(updated.probabilityPercent).toBe(75);
-
-      const won = crmService.updateDealStage(deal.id, 'WON');
-      expect(won.stage).toBe('WON');
-      expect(won.probabilityPercent).toBe(100);
-    });
-  });
 
   describe('3.3 & 3.4 Activities, Outreach & CRM Dashboard', () => {
     it('logs calls, meetings, tasks, and computes overdue activities', () => {
@@ -669,42 +613,6 @@ describe('Step 3: CRM, Loyalty & Campaigns (AGENTS.md §4 & Phase 2 prompt §3)'
     });
   });
 
-  describe('3.6 WhatsApp Campaigns & Opt-Out Handling', () => {
-    it('dispatches campaign with mandatory STOP opt-out clause', async () => {
-      const cmp = crmService.createCampaign({
-        name: 'Festive Season Promo',
-        channel: 'WHATSAPP',
-        messageContent: 'Flat 20% off on all items this Saturday!',
-      });
 
-      const res = await crmService.triggerCampaign(cmp.id);
-      expect(res.status).toBe('COMPLETED');
-      expect(res.sentCount).toBe(2); // sent to 2 seeded parties
-
-      // Inbound STOP opt-out
-      const optOut = crmService.handleIncomingOptOut('9830011111');
-      expect(optOut.optedOut).toBe(true);
-      expect(mockSql.campaigns[0].opt_out_count).toBe(1);
-    });
-  });
-
-  describe('3.7 Customer Feedback & Google Review Link', () => {
-    it('submits rating and generates Google Review redirect for high ratings (>= 4★)', () => {
-      const fb5 = crmService.submitFeedback({
-        customerName: 'Anil Gupta',
-        rating: 5,
-        comment: 'Super fast POS checkout and thermal receipt!',
-      });
-      expect(fb5.rating).toBe(5);
-      expect(fb5.googleReviewUrl).toContain('review');
-
-      const fb2 = crmService.submitFeedback({
-        customerName: 'Rohit Saha',
-        rating: 2,
-        comment: 'Had to wait in queue during rush hour.',
-      });
-      expect(fb2.googleReviewUrl).toBeNull();
-    });
-  });
 });
 

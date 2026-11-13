@@ -1161,10 +1161,69 @@ export class BusinessDO extends DurableObject {
     });
   }
 
-  async updateDealStage(dealId: string, newStage: string): Promise<any> {
+  async updateDealStage(dealId: string, newStage: string, lostReason?: string): Promise<any> {
     return (this.ctx.storage as any).transactionSync(() => {
-      return this.crmService.updateDealStage(dealId, newStage);
+      return this.crmService.updateDealStage(dealId, newStage, lostReason);
     });
+  }
+
+  async updateDeal(dealId: string, patch: any): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => this.crmService.updateDeal(dealId, patch));
+  }
+
+  async updateLead(leadId: string, patch: any): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => this.crmService.updateLead(leadId, patch));
+  }
+
+  async getCrmForecast(): Promise<any> {
+    return this.crmService.getForecast();
+  }
+
+  async createCrmTicket(input: any): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => this.crmService.createTicket(input));
+  }
+
+  async listCrmTickets(filter: any): Promise<any[]> {
+    return this.crmService.listTickets(filter);
+  }
+
+  async getCrmTicket(id: string): Promise<any> {
+    return this.crmService.getTicket(id);
+  }
+
+  async updateCrmTicket(id: string, patch: any): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => this.crmService.updateTicket(id, patch));
+  }
+
+  async addCrmTicketNote(id: string, body: string, authorId?: string | null): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => this.crmService.addTicketNote(id, body, authorId));
+  }
+
+  async listCampaigns(): Promise<any[]> {
+    return this.crmService.listCampaigns();
+  }
+
+  /** CRM settings kept in the business settings table (value_json) */
+  async getCrmSettings(): Promise<{ googleReviewUrl: string | null }> {
+    const sql = (this.ctx.storage as any).sql;
+    const row = sql.exec(`SELECT value_json FROM settings WHERE key = 'crm_google_review_url'`).toArray()[0] as { value_json: string } | undefined;
+    try {
+      return { googleReviewUrl: row ? (JSON.parse(row.value_json) as string | null) : null };
+    } catch {
+      return { googleReviewUrl: null };
+    }
+  }
+
+  async saveCrmSettings(input: { googleReviewUrl: string | null }): Promise<{ googleReviewUrl: string | null }> {
+    const sql = (this.ctx.storage as any).sql;
+    sql.exec(
+      `INSERT INTO settings (id, key, value_json, updated_at) VALUES (?, 'crm_google_review_url', ?, ?)
+       ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
+      `set_${crypto.randomUUID()}`,
+      JSON.stringify(input.googleReviewUrl),
+      new Date().toISOString(),
+    );
+    return { googleReviewUrl: input.googleReviewUrl };
   }
 
   async listDeals(): Promise<any[]> {
@@ -1201,6 +1260,22 @@ export class BusinessDO extends DurableObject {
     return (this.ctx.storage as any).transactionSync(() => {
       return this.crmService.redeemLoyaltyPoints(partyId, invoiceId, pointsToRedeem, totalPaise);
     });
+  }
+
+  async getLoyaltyProgram(): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => this.crmService.getOrCreateLoyaltyProgram());
+  }
+
+  async updateLoyaltyProgram(patch: any): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => this.crmService.updateLoyaltyProgram(patch));
+  }
+
+  async listLoyaltyMembers(): Promise<any[]> {
+    return this.crmService.loyaltyMembers();
+  }
+
+  async listGiftCards(): Promise<any[]> {
+    return this.crmService.listGiftCards();
   }
 
   async createGiftCard(initialBalancePaise: number, partyId?: string, expiryDate?: string): Promise<any> {

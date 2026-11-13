@@ -429,6 +429,9 @@ export const MODULES: ModuleDef[] = [
     nav: [
       { id: 'crm-pipeline', menu: 'crm', label: 'Pipeline', route: '/crm/pipeline', permission: 'party.view' },
       { id: 'crm-leads', menu: 'crm', label: 'Leads', route: '/crm/leads', permission: 'party.view' },
+      { id: 'crm-followups', menu: 'crm', label: 'Follow-ups', route: '/crm/follow-ups', permission: 'party.view' },
+      { id: 'crm-tickets', menu: 'crm', label: 'Support Tickets', route: '/crm/tickets', permission: 'party.view' },
+      { id: 'crm-forecast', menu: 'crm', label: 'Overview & Forecast', route: '/crm', permission: 'party.view' },
       { id: 'crm-loyalty', menu: 'crm', label: 'Loyalty & Gift Cards', route: '/crm/loyalty', permission: 'party.view' },
       { id: 'crm-campaigns', menu: 'crm', label: 'Campaigns', route: '/crm/campaigns', permission: 'party.manage' },
       { id: 'crm-feedback', menu: 'crm', label: 'Feedback', route: '/crm/feedback', permission: 'party.view' },

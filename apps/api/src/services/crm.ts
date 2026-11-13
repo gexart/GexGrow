@@ -1,4 +1,14 @@
-import { newId } from '@gexpro/shared';
+import {
+  newId,
+  isDealStage,
+  stageProbability,
+  forecastByMonth,
+  ticketDueAt,
+  isTicketOverdue,
+  type DealStage,
+  type TicketPriority,
+  type TicketStatus,
+} from '@gexpro/shared';
 import { DevWhatsAppProvider, WhatsAppProvider } from './messaging/whatsapp-provider';
 
 export interface CreateLeadInput {
@@ -6,11 +16,28 @@ export interface CreateLeadInput {
   company?: string;
   phone: string;
   email?: string;
-  source?: 'WALK_IN' | 'WEBSITE' | 'WHATSAPP' | 'META_ADS' | 'INDIAMART' | 'JUSTDIAL' | 'MANUAL' | 'IMPORT';
+  source?: 'WALK_IN' | 'WEBSITE' | 'WHATSAPP' | 'META_ADS' | 'INDIAMART' | 'JUSTDIAL' | 'REFERRAL' | 'MANUAL' | 'IMPORT';
   estimatedValuePaise?: number;
   branchId?: string;
   tags?: string[];
   notes?: string;
+  /** Owner of the lead: the person who added it unless given */
+  assignedToId?: string | null;
+  nextFollowUp?: string;
+}
+
+export interface CreateTicketInput {
+  subject: string;
+  description?: string;
+  partyId?: string;
+  leadId?: string;
+  contactName?: string;
+  contactPhone?: string;
+  category?: string;
+  priority?: TicketPriority;
+  channel?: 'PHONE' | 'WHATSAPP' | 'EMAIL' | 'WALK_IN' | 'WEBSITE';
+  assignedToId?: string | null;
+  createdById?: string | null;
 }
 
 export interface CreateDealInput {
@@ -78,28 +105,7 @@ export class CrmService {
     if (input.source === 'WEBSITE' || input.source === 'WHATSAPP') score += 10;
     score = Math.min(100, score);
 
-    // Round-robin assignment across team members in branch
-    let assignedToId: string | null = null;
-    let teamQuery = `SELECT id FROM team_members WHERE is_active = 1`;
-    const teamParams: any[] = [];
-    if (input.branchId) {
-      teamQuery += ` AND branch_id = ?`;
-      teamParams.push(input.branchId);
-    }
-    teamQuery += ` ORDER BY id ASC`;
-    const teamCursor = this.sql.exec(teamQuery, ...teamParams);
-    const teamMembers: any[] = [];
-    let tm = teamCursor.next();
-    while (!tm.done && tm.value) {
-      teamMembers.push(tm.value);
-      tm = teamCursor.next();
-    }
-    if (teamMembers.length > 0) {
-      const countCursor = this.sql.exec(`SELECT count(*) as c FROM crm_leads`);
-      const countRow = countCursor.next();
-      const count = countRow.value ? Number(countRow.value.c || 0) : 0;
-      assignedToId = teamMembers[count % teamMembers.length].id;
-    }
+    const assignedToId: string | null = input.assignedToId ?? null;
 
     const id = `lead_${newId()}`;
     const now = new Date().toISOString();
@@ -109,9 +115,9 @@ export class CrmService {
       `INSERT INTO crm_leads (
         id, name, company, phone, email, source, score, status, stage,
         assigned_to_id, branch_id, estimated_value_paise, probability_percent,
-        tags, notes, created_at, updated_at
+        tags, notes, created_at, updated_at, next_follow_up
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, 'NEW', 'PROSPECT', ?, ?, ?, 20, ?, ?, ?, ?)`,
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'NEW', 'PROSPECT', ?, ?, ?, 20, ?, ?, ?, ?, ?)`,
       id,
       input.name,
       input.company || null,
@@ -126,6 +132,7 @@ export class CrmService {
       input.notes || null,
       now,
       now,
+      input.nextFollowUp || null,
     );
 
     return {
@@ -183,20 +190,37 @@ export class CrmService {
     if (leadRow.done || !leadRow.value) throw new Error('Lead not found');
     const lead = leadRow.value;
 
-    const partyId = `pty_${newId()}`;
+    if (lead.converted_party_id) return { partyId: String(lead.converted_party_id), leadId, existing: true };
     const now = new Date().toISOString();
-
-    this.sql.exec(
-      `INSERT INTO parties (id, type, name, company, phone, email, state_code, created_at, updated_at)
-      VALUES (?, 'CUSTOMER', ?, ?, ?, ?, '19', ?, ?)`,
-      partyId,
-      String(lead.name),
-      lead.company ? String(lead.company) : null,
-      lead.phone,
-      lead.email || null,
-      now,
-      now,
-    );
+    const phone10 = String(lead.phone).replace(/\D/g, '').slice(-10);
+    const same = phone10
+      ? (this.sql
+          .exec(`SELECT id FROM parties WHERE deleted_at IS NULL AND type IN ('CUSTOMER', 'BOTH') AND substr(replace(replace(phone, ' ', ''), '+', ''), -10) = ? LIMIT 1`, phone10)
+          .toArray()[0] as { id: string } | undefined)
+      : undefined;
+    const partyId = same?.id ?? `pty_${newId()}`;
+    if (!same) {
+      // The customer's state defaults to the business's own (main branch) state
+      const branch = this.sql.exec(`SELECT state_code FROM branches WHERE deleted_at IS NULL ORDER BY is_default DESC, created_at ASC LIMIT 1`).toArray()[0] as
+        | { state_code: string }
+        | undefined;
+      if (!branch?.state_code) throw new Error('Set up your business address (state) first');
+      this.sql.exec(
+        `INSERT INTO parties (id, type, name, company, phone, email, state_code, notes, created_at, updated_at)
+        VALUES (?, 'CUSTOMER', ?, ?, ?, ?, ?, ?, ?, ?)`,
+        partyId,
+        String(lead.name),
+        lead.company ? String(lead.company) : null,
+        lead.phone,
+        lead.email || null,
+        branch.state_code,
+        lead.notes || null,
+        now,
+        now,
+      );
+    }
+    // Deals of this lead now belong to the customer too
+    this.sql.exec(`UPDATE crm_deals SET party_id = COALESCE(party_id, ?), updated_at = ? WHERE lead_id = ?`, partyId, now, leadId);
 
     this.sql.exec(
       `UPDATE crm_leads
@@ -210,7 +234,7 @@ export class CrmService {
       leadId,
     );
 
-    return { partyId, leadId };
+    return { partyId, leadId, existing: Boolean(same) };
   }
 
   // ==========================================
@@ -252,17 +276,10 @@ export class CrmService {
     };
   }
 
-  updateDealStage(dealId: string, newStage: string) {
-    const probabilities: Record<string, number> = {
-      LEAD_IN: 20,
-      CONTACT_MADE: 40,
-      DEMO_SCHEDULED: 60,
-      PROPOSAL_SENT: 75,
-      NEGOTIATION: 90,
-      WON: 100,
-      LOST: 0,
-    };
-    const prob = probabilities[newStage] !== undefined ? probabilities[newStage] : 50;
+  updateDealStage(dealId: string, newStage: string, lostReason?: string) {
+    if (!isDealStage(newStage)) throw new Error('Unknown pipeline stage');
+    if (this.sql.exec(`SELECT id FROM crm_deals WHERE id = ?`, dealId).toArray().length === 0) throw new Error('Deal not found');
+    const prob = stageProbability(newStage as DealStage);
     const now = new Date().toISOString();
     const closedAt = newStage === 'WON' || newStage === 'LOST' ? now : null;
 
@@ -271,16 +288,179 @@ export class CrmService {
       SET stage = ?,
           probability_percent = ?,
           closed_at = ?,
+          lost_reason = ?,
           updated_at = ?
       WHERE id = ?`,
       newStage,
       prob,
       closedAt,
+      newStage === 'LOST' ? lostReason || null : null,
       now,
       dealId,
     );
 
     return { dealId, stage: newStage, probabilityPercent: prob };
+  }
+
+  updateDeal(dealId: string, patch: { title?: string; valuePaise?: number; expectedCloseDate?: string | null; probabilityPercent?: number; notes?: string | null; assignedToId?: string | null }) {
+    const cur = this.sql.exec(`SELECT id FROM crm_deals WHERE id = ?`, dealId).toArray()[0];
+    if (!cur) throw new Error('Deal not found');
+    const sets: string[] = [];
+    const args: unknown[] = [];
+    const add = (col: string, v: unknown) => {
+      sets.push(`${col} = ?`);
+      args.push(v);
+    };
+    if (patch.title !== undefined) add('title', patch.title);
+    if (patch.valuePaise !== undefined) add('value_paise', Math.trunc(patch.valuePaise));
+    if (patch.expectedCloseDate !== undefined) add('expected_close_date', patch.expectedCloseDate);
+    if (patch.probabilityPercent !== undefined) add('probability_percent', Math.trunc(patch.probabilityPercent));
+    if (patch.notes !== undefined) add('notes', patch.notes);
+    if (patch.assignedToId !== undefined) add('assigned_to_id', patch.assignedToId);
+    if (sets.length === 0) return { dealId };
+    add('updated_at', new Date().toISOString());
+    this.sql.exec(`UPDATE crm_deals SET ${sets.join(', ')} WHERE id = ?`, ...args, dealId);
+    return { dealId };
+  }
+
+  updateLead(leadId: string, patch: { stage?: string; notes?: string | null; nextFollowUp?: string | null; assignedToId?: string | null; estimatedValuePaise?: number }) {
+    const cur = this.sql.exec(`SELECT id FROM crm_leads WHERE id = ?`, leadId).toArray()[0];
+    if (!cur) throw new Error('Lead not found');
+    const LEAD_STAGES = ['PROSPECT', 'CONTACTED', 'QUALIFIED', 'UNQUALIFIED', 'CLOSED_WON', 'CLOSED_LOST'];
+    if (patch.stage !== undefined && !LEAD_STAGES.includes(patch.stage)) throw new Error('Unknown lead stage');
+    const sets: string[] = [];
+    const args: unknown[] = [];
+    const add = (col: string, v: unknown) => {
+      sets.push(`${col} = ?`);
+      args.push(v);
+    };
+    if (patch.stage !== undefined) add('stage', patch.stage);
+    if (patch.notes !== undefined) add('notes', patch.notes);
+    if (patch.nextFollowUp !== undefined) add('next_follow_up', patch.nextFollowUp);
+    if (patch.assignedToId !== undefined) add('assigned_to_id', patch.assignedToId);
+    if (patch.estimatedValuePaise !== undefined) add('estimated_value_paise', Math.trunc(patch.estimatedValuePaise));
+    if (sets.length === 0) return { leadId };
+    add('updated_at', new Date().toISOString());
+    this.sql.exec(`UPDATE crm_leads SET ${sets.join(', ')} WHERE id = ?`, ...args, leadId);
+    return { leadId };
+  }
+
+  /** Weighted sales forecast by expected close month + win/loss summary */
+  getForecast() {
+    const deals = this.listDeals().map((d: any) => ({
+      stage: String(d.stage),
+      valuePaise: Number(d.value_paise || 0),
+      probabilityPercent: Number(d.probability_percent || 0),
+      expectedCloseDate: d.expected_close_date ?? null,
+    }));
+    const won = deals.filter((d) => d.stage === 'WON');
+    const lost = deals.filter((d) => d.stage === 'LOST');
+    const closed = won.length + lost.length;
+    const lostReasons = this.sql
+      .exec(`SELECT COALESCE(NULLIF(lost_reason, ''), 'Not given') AS reason, COUNT(*) AS c FROM crm_deals WHERE stage = 'LOST' GROUP BY 1 ORDER BY c DESC`)
+      .toArray()
+      .map((r: any) => ({ reason: String(r.reason), count: Number(r.c) }));
+    return {
+      months: forecastByMonth(deals),
+      winRatePercent: closed ? Math.round((won.length * 100) / closed) : null,
+      wonCount: won.length,
+      lostCount: lost.length,
+      averageWonPaise: won.length ? Math.round(won.reduce((a, d) => a + d.valuePaise, 0) / won.length) : 0,
+      lostReasons,
+    };
+  }
+
+  // ==========================================
+  // SUPPORT TICKETS (cases)
+  // ==========================================
+
+  private nextTicketNo(): string {
+    const row = this.sql.exec(`SELECT COUNT(*) AS c FROM crm_tickets`).toArray()[0] as { c: number } | undefined;
+    return `TKT-${String(Number(row?.c ?? 0) + 1).padStart(5, '0')}`;
+  }
+
+  createTicket(input: CreateTicketInput) {
+    const now = new Date().toISOString();
+    const priority: TicketPriority = input.priority ?? 'MEDIUM';
+    if (input.partyId && this.sql.exec(`SELECT id FROM parties WHERE id = ? AND deleted_at IS NULL`, input.partyId).toArray().length === 0) {
+      throw new Error('Customer not found');
+    }
+    const id = `tkt_${newId()}`;
+    const ticketNo = this.nextTicketNo();
+    const dueAt = ticketDueAt(now, priority);
+    this.sql.exec(
+      `INSERT INTO crm_tickets (id, ticket_no, party_id, lead_id, contact_name, contact_phone, subject, description, category, priority, status, channel,
+        assigned_to_id, due_at, created_by_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', ?, ?, ?, ?, ?, ?)`,
+      id, ticketNo, input.partyId || null, input.leadId || null, input.contactName || null, input.contactPhone || null,
+      input.subject, input.description || null, input.category || null, priority, input.channel || 'PHONE',
+      input.assignedToId ?? input.createdById ?? null, dueAt, input.createdById ?? null, now, now,
+    );
+    return { id, ticketNo, status: 'OPEN', priority, dueAt };
+  }
+
+  listTickets(filter: { status?: string; search?: string } = {}) {
+    let q = `SELECT t.*, p.name AS party_name, p.phone AS party_phone FROM crm_tickets t LEFT JOIN parties p ON p.id = t.party_id WHERE 1=1`;
+    const args: unknown[] = [];
+    if (filter.status === 'ACTIVE') q += ` AND t.status NOT IN ('RESOLVED', 'CLOSED')`;
+    else if (filter.status) {
+      q += ` AND t.status = ?`;
+      args.push(filter.status);
+    }
+    if (filter.search) {
+      q += ` AND (t.subject LIKE ? OR t.ticket_no LIKE ? OR t.contact_name LIKE ? OR p.name LIKE ?)`;
+      const term = `%${filter.search}%`;
+      args.push(term, term, term, term);
+    }
+    q += ` ORDER BY CASE t.priority WHEN 'URGENT' THEN 0 WHEN 'HIGH' THEN 1 WHEN 'MEDIUM' THEN 2 ELSE 3 END, t.due_at ASC LIMIT 500`;
+    const now = new Date();
+    return this.sql.exec(q, ...args).toArray().map((t: any) => ({ ...t, overdue: isTicketOverdue({ status: t.status, dueAt: t.due_at }, now) }));
+  }
+
+  getTicket(id: string) {
+    const t = this.sql
+      .exec(`SELECT t.*, p.name AS party_name, p.phone AS party_phone FROM crm_tickets t LEFT JOIN parties p ON p.id = t.party_id WHERE t.id = ?`, id)
+      .toArray()[0] as any;
+    if (!t) throw new Error('Ticket not found');
+    const notes = this.sql.exec(`SELECT * FROM crm_ticket_notes WHERE ticket_id = ? ORDER BY created_at ASC`, id).toArray();
+    return { ...t, overdue: isTicketOverdue({ status: t.status, dueAt: t.due_at }), notes };
+  }
+
+  updateTicket(id: string, patch: { status?: TicketStatus; priority?: TicketPriority; assignedToId?: string | null; resolution?: string | null }) {
+    const t = this.sql.exec(`SELECT id, created_at, status FROM crm_tickets WHERE id = ?`, id).toArray()[0] as any;
+    if (!t) throw new Error('Ticket not found');
+    const now = new Date().toISOString();
+    const sets: string[] = ['updated_at = ?'];
+    const args: unknown[] = [now];
+    if (patch.status !== undefined) {
+      sets.push('status = ?');
+      args.push(patch.status);
+      sets.push('resolved_at = ?');
+      args.push(patch.status === 'RESOLVED' || patch.status === 'CLOSED' ? now : null);
+    }
+    if (patch.priority !== undefined) {
+      sets.push('priority = ?', 'due_at = ?');
+      args.push(patch.priority, ticketDueAt(String(t.created_at), patch.priority));
+    }
+    if (patch.assignedToId !== undefined) {
+      sets.push('assigned_to_id = ?');
+      args.push(patch.assignedToId);
+    }
+    if (patch.resolution !== undefined) {
+      sets.push('resolution = ?');
+      args.push(patch.resolution);
+    }
+    this.sql.exec(`UPDATE crm_tickets SET ${sets.join(', ')} WHERE id = ?`, ...args, id);
+    return this.getTicket(id);
+  }
+
+  addTicketNote(ticketId: string, body: string, authorId?: string | null) {
+    if (this.sql.exec(`SELECT id FROM crm_tickets WHERE id = ?`, ticketId).toArray().length === 0) throw new Error('Ticket not found');
+    const id = `tkn_${newId()}`;
+    const now = new Date().toISOString();
+    this.sql.exec(`INSERT INTO crm_ticket_notes (id, ticket_id, body, author_id, created_at) VALUES (?, ?, ?, ?, ?)`, id, ticketId, body, authorId ?? null, now);
+    this.sql.exec(`UPDATE crm_tickets SET updated_at = ? WHERE id = ?`, now, ticketId);
+    return { id, createdAt: now };
   }
 
   listDeals() {
@@ -546,8 +726,41 @@ export class CrmService {
     return { pointsRedeemed: pointsToRedeem, discountPaise, balancePoints: newBalance };
   }
 
+  updateLoyaltyProgram(patch: { pointsPerHundredRupees?: number; paisePerPointRedemption?: number; minRedeemPoints?: number; maxRedeemPercentage?: number }) {
+    const p = this.getOrCreateLoyaltyProgram() as any;
+    this.sql.exec(
+      `UPDATE loyalty_programs SET points_per_hundred_rupees = ?, paise_per_point_redemption = ?, min_redeem_points = ?, max_redeem_percentage = ? WHERE id = ?`,
+      patch.pointsPerHundredRupees ?? p.points_per_hundred_rupees,
+      patch.paisePerPointRedemption ?? p.paise_per_point_redemption,
+      patch.minRedeemPoints ?? p.min_redeem_points,
+      patch.maxRedeemPercentage ?? p.max_redeem_percentage,
+      p.id,
+    );
+    return this.getOrCreateLoyaltyProgram();
+  }
+
+  /** Customers with points, highest first */
+  loyaltyMembers(limit = 100) {
+    return this.sql
+      .exec(`SELECT id, name, phone, loyalty_points FROM parties WHERE deleted_at IS NULL AND loyalty_points > 0 ORDER BY loyalty_points DESC LIMIT ?`, limit)
+      .toArray();
+  }
+
+  listGiftCards() {
+    return this.sql
+      .exec(`SELECT g.*, p.name AS party_name FROM gift_cards g LEFT JOIN parties p ON p.id = g.party_id ORDER BY g.created_at DESC LIMIT 200`)
+      .toArray();
+  }
+
   createGiftCard(initialBalancePaise: number, partyId?: string, expiryDate?: string) {
-    const code = `GC-${Math.floor(1000 + Math.random() * 9000)}-${Math.floor(1000 + Math.random() * 9000)}`;
+    if (!Number.isInteger(initialBalancePaise) || initialBalancePaise <= 0) throw new Error('Enter the card value');
+    if (partyId && this.sql.exec(`SELECT id FROM parties WHERE id = ? AND deleted_at IS NULL`, partyId).toArray().length === 0) throw new Error('Customer not found');
+    // Gift cards hold money: unguessable codes from a secure random source (no 0/O/1/I to avoid misreading)
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const bytes = new Uint8Array(12);
+    crypto.getRandomValues(bytes);
+    const raw = [...bytes].map((b) => alphabet[b % alphabet.length]).join('');
+    const code = `GC-${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`;
     const id = `gc_${newId()}`;
     const now = new Date().toISOString();
 
@@ -631,7 +844,12 @@ export class CrmService {
 
     // Get audience from parties who have phone numbers and not deleted
     const partiesCursor = this.sql.exec(
-      `SELECT id, name, phone, email FROM parties WHERE phone IS NOT NULL AND deleted_at IS NULL LIMIT 100`,
+      `SELECT id, name, phone, email FROM parties
+       WHERE phone IS NOT NULL AND phone != '' AND deleted_at IS NULL AND type IN ('CUSTOMER', 'BOTH')
+         AND substr(replace(replace(phone, ' ', ''), '+', ''), -10) NOT IN (
+           SELECT substr(replace(replace(recipient_phone, ' ', ''), '+', ''), -10) FROM campaign_messages WHERE status = 'OPT_OUT'
+         )
+       LIMIT 1000`,
     );
     const recipients: any[] = [];
     let p = partiesCursor.next();
@@ -647,12 +865,18 @@ export class CrmService {
     // Mandatory opt-out handling per AGENTS.md §4 & Phase 2 prompt §3.6
     const messageBody = `${cmp.message_content}\n\n(Reply STOP to unsubscribe)`;
 
+    // Without a WhatsApp Business account the messages are prepared for one-tap sending from the phone instead
+    const manual = this.whatsAppProvider instanceof DevWhatsAppProvider;
+    const manualLinks: { name: string; phone: string; url: string }[] = [];
     for (const rec of recipients) {
       const msgId = `cmsg_${newId()}`;
-      const res = await this.whatsAppProvider.sendMessage({
-        toPhone: rec.phone,
-        bodyText: messageBody,
-      });
+      const personal = messageBody.replace(/\{name\}/gi, String(rec.name ?? '').split(' ')[0] || 'there');
+      const digits = String(rec.phone).replace(/\D/g, '');
+      const intl = digits.length === 10 ? `91${digits}` : digits;
+      const res = manual
+        ? { status: digits.length >= 10 ? 'READY' : 'FAILED', messageId: '', error: digits.length >= 10 ? undefined : 'Invalid phone number' }
+        : await this.whatsAppProvider.sendMessage({ toPhone: rec.phone, bodyText: personal });
+      if (manual && res.status === 'READY') manualLinks.push({ name: String(rec.name), phone: String(rec.phone), url: `https://wa.me/${intl}?text=${encodeURIComponent(personal)}` });
 
       if (res.status === 'SENT') {
         sentCount++;
@@ -678,7 +902,7 @@ export class CrmService {
 
     this.sql.exec(
       `UPDATE campaigns
-      SET status = 'COMPLETED',
+      SET status = ${manual ? "'READY'" : "'COMPLETED'"},
           total_recipients = ?,
           sent_count = ?,
           delivered_count = ?,
@@ -686,7 +910,7 @@ export class CrmService {
       WHERE id = ?`,
       recipients.length,
       sentCount,
-      sentCount,
+      manual ? 0 : sentCount,
       failedCount,
       campaignId,
     );
@@ -696,8 +920,15 @@ export class CrmService {
       totalRecipients: recipients.length,
       sentCount,
       failedCount,
-      status: 'COMPLETED',
+      status: manual ? 'READY' : 'COMPLETED',
+      /** No WhatsApp Business account connected: send these from your phone */
+      manual,
+      manualLinks,
     };
+  }
+
+  listCampaigns() {
+    return this.sql.exec(`SELECT * FROM campaigns ORDER BY created_at DESC LIMIT 100`).toArray();
   }
 
   handleIncomingOptOut(phone: string) {
@@ -749,13 +980,25 @@ export class CrmService {
       now,
     );
 
-    const googleReviewUrl = params.rating >= 4 ? 'https://g.page/r/gexart-kolkata/review' : null;
+    const setting = this.sql.exec(`SELECT value_json FROM settings WHERE key = 'crm_google_review_url'`).toArray()[0] as { value_json: string } | undefined;
+    let reviewUrl: string | null;
+    try {
+      reviewUrl = setting ? (JSON.parse(setting.value_json) as string) : null;
+    } catch {
+      reviewUrl = null;
+    }
+    const googleReviewUrl = params.rating >= 4 && reviewUrl ? reviewUrl : null;
 
     return {
       id,
       rating: params.rating,
       googleReviewUrl,
-      thankYouMessage: params.rating >= 4 ? 'Thank you for your 5-star rating! Please share your experience on Google.' : 'Thank you for your feedback! Our manager will review it.',
+      thankYouMessage:
+        params.rating >= 4
+          ? googleReviewUrl
+            ? 'Thank you! Please share your experience on Google.'
+            : 'Thank you for the great rating!'
+          : 'Thank you for your feedback! Our manager will review it.',
     };
   }
 

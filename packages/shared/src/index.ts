@@ -22,3 +22,4 @@ export * from './documents';
 export * from './billing-settings';
 export * from './invoice-templates';
 export * from './offers';
+export * from './crm';
