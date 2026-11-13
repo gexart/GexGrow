@@ -5,7 +5,6 @@ import { DashboardPage } from './pages/dashboard';
 import { DevUiPage } from './pages/dev-ui';
 import { LoginPage } from './pages/login';
 import { SignupPage } from './pages/signup';
-import { OnboardingWizardPage } from './pages/onboarding/wizard';
 import { PartiesPage } from './pages/parties';
 import { PartyDetailPage } from './pages/parties/detail';
 import { ItemsPage } from './pages/items';
@@ -80,7 +79,8 @@ export function App() {
           <Route path="/auth/login" element={<LoginPage />} />
           <Route path="/auth/signup" element={<SignupPage />} />
           <Route path="/signup" element={<SignupPage />} />
-          <Route path="/onboarding" element={<OnboardingWizardPage />} />
+          {/* One signup flow: account → company → modules. The old wizard saved business details a different way. */}
+          <Route path="/onboarding" element={<Navigate to="/signup?step=company" replace />} />
           <Route path="/i/:token" element={<PublicInvoiceViewPage />} />
           <Route path="/pos/display" element={<RequireWorkspace><CustomerDisplayPage /></RequireWorkspace>} />
           <Route path="/pos" element={<RequireWorkspace><PosRegisterPage /></RequireWorkspace>} />
