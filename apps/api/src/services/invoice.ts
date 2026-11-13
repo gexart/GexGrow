@@ -487,7 +487,10 @@ export class InvoiceService {
     const offset = Math.max(Math.trunc(params.offset ?? 0) || 0, 0);
 
     const listCursor = this.sql.exec(
-      `SELECT * FROM invoices ${where} ORDER BY date DESC, invoice_no DESC LIMIT ? OFFSET ?`,
+      `SELECT invoices.*,
+        (SELECT phone FROM parties WHERE parties.id = invoices.party_id) AS party_phone,
+        (SELECT token FROM invoice_share_tokens t WHERE t.invoice_id = invoices.id LIMIT 1) AS share_token
+       FROM invoices ${where} ORDER BY date DESC, invoice_no DESC LIMIT ? OFFSET ?`,
       ...args, limit, offset,
     );
 

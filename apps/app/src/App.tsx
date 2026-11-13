@@ -50,6 +50,7 @@ import { TradeDocListPage } from './pages/documents/list';
 import { TradeDocCreatePage } from './pages/documents/create';
 import { TradeDocViewPage } from './pages/documents/view';
 import { PaymentsPage } from './pages/payments';
+import { PaymentRemindersPage } from './pages/payments/reminders';
 import { UpgradePage } from './pages/upgrade';
 
 function ModulePlaceholder({ title, description }: { title: string; description: string }) {
@@ -133,6 +134,8 @@ export function App() {
                   ])}
                   <Route path="/payments/received" element={<PaymentsPage type="IN" />} />
                   <Route path="/payments/made" element={<PaymentsPage type="OUT" />} />
+                  <Route path="/payments/links" element={<PaymentRemindersPage mode="links" />} />
+                  <Route path="/payments/reminders" element={<PaymentRemindersPage mode="reminders" />} />
                   <Route path="/sales" element={<SalesInvoicesPage />} />
                   <Route path="/sales/invoices" element={<SalesInvoicesPage />} />
                   <Route path="/sales/invoices/new" element={<CreateSalesInvoicePage />} />
