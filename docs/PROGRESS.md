@@ -92,3 +92,16 @@
 ### Pending from owner
 - Approve installing the `qrcode` npm package (to draw UPI QR codes locally on invoices/receipts).
 - GST data provider key (`GSTIN_API_URL`, `GSTIN_API_KEY`) for GSTIN name/address auto-fill.
+
+## ROADMAP Part 1 — COMPLETE (2026-11-13, later)
+
+| Checklist line | Status | What landed |
+|---|---|---|
+| 4 POS | DONE | Offers & coupons engine (best single offer), loyalty earn/redeem at the counter, register saves real sales (commit 33357d6). |
+| 5 Restaurant | DONE | Menu "+ Dish / + Category" (dish auto-creates its product), sold-out switch saved, KOT dish→product, kitchen display saves ready/served and uses menu stations, Swiggy/Zomato/QR screen on the real branch/tables/dishes, platform price upsert. e2e `tests/e2e/restaurant-smoke.mjs` 19/19. |
+| 6 CRM | DONE | Rebuilt on real data: leads (owner = creator), pipeline with stage probabilities, forecast by close month, win rate, lost reasons, follow-ups, support tickets with SLA, loyalty rules, secure gift cards, honest WhatsApp campaigns (wa.me links without an API account, opt-outs skipped), business-own Google review link. e2e `tests/e2e/crm-smoke.mjs` 27/27. |
+| 7 Website / SEO | DONE | 8 module landing pages with FAQ/Breadcrumb structured data, generated sitemap, Modules menu. Removed a placeholder GSTIN shown as Gexart's and competitor brand names. |
+| 8 Signup | DONE | Single flow account → company → modules; old `/onboarding` wizard redirects to it. |
+
+Not verified visually this session (Browser pane hidden): new CRM screen, Menu forms, Swiggy/Zomato dialogs, website module pages.
+Known leftover: POS shift screen still keeps opening cash in local state (₹2,000 default).
