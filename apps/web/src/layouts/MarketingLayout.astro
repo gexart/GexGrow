@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import { BRAND, SITE_URL, connectUrl } from '../lib/brand';
+import { MODULE_PAGES } from '../lib/module-pages';
 
 interface Props {
   title: string;
@@ -93,6 +94,12 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site || SITE_URL);
         </a>
 
         <nav class="hidden md:flex items-center gap-8 text-sm font-semibold text-slate-700">
+          <details class="relative">
+            <summary class="list-none cursor-pointer hover:text-midnight transition">Modules ▾</summary>
+            <div class="absolute left-0 mt-3 w-64 rounded-xl border border-mist bg-white shadow-lg p-2 flex flex-col">
+              {MODULE_PAGES.map((m) => <a href={`/${m.slug}`} class="px-3 py-2 rounded-lg hover:bg-paper">{m.name}</a>)}
+            </div>
+          </details>
           <a href="/features" class="hover:text-midnight transition">Features</a>
           <a href="/pricing" class="hover:text-midnight transition">Pricing</a>
           <a href="/demo" class="hover:text-midnight transition">Book a Demo</a>
@@ -115,6 +122,8 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site || SITE_URL);
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
             </summary>
             <nav class="absolute right-0 mt-2 w-48 rounded-xl border border-mist bg-white shadow-lg p-2 flex flex-col text-sm font-semibold text-slate-700">
+              {MODULE_PAGES.map((m) => <a href={`/${m.slug}`} class="px-3 py-2 rounded-lg hover:bg-paper">{m.name}</a>)}
+              <hr class="my-1 border-mist" />
               <a href="/features" class="px-3 py-2 rounded-lg hover:bg-paper">Features</a>
               <a href="/pricing" class="px-3 py-2 rounded-lg hover:bg-paper">Pricing</a>
               <a href="/demo" class="px-3 py-2 rounded-lg hover:bg-paper">Book a Demo</a>
@@ -165,12 +174,7 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site || SITE_URL);
         <div class="space-y-3">
           <h4 class="text-sm font-bold uppercase tracking-wider text-slate-200">Solutions</h4>
           <ul class="text-xs space-y-2 text-slate-400">
-            <li><a href="/features#billing" class="hover:text-white transition">GST Billing & Invoicing</a></li>
-            <li><a href="/features#pos" class="hover:text-white transition">Retail POS & Barcode Scanner</a></li>
-            <li><a href="/features#restaurant" class="hover:text-white transition">Restaurant POS, Tables & KDS</a></li>
-            <li><a href="/features#inventory" class="hover:text-white transition">Multi-Warehouse Inventory</a></li>
-            <li><a href="/features#accounting" class="hover:text-white transition">Double-Entry Accounting</a></li>
-            <li><a href="/features#multibranch" class="hover:text-white transition">Multi-Branch Management</a></li>
+            {MODULE_PAGES.map((m) => <li><a href={`/${m.slug}`} class="hover:text-white transition">{m.name} software</a></li>)}
           </ul>
         </div>
 
@@ -203,9 +207,7 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site || SITE_URL);
           © 2026 Gexart Technologies (a unit of Gexart Ventures), Kolkata, India. All rights reserved.
         </div>
         <div class="flex items-center gap-4">
-          <span>100% Serverless Cloudflare Architecture</span>
-          <span>•</span>
-          <span>GSTIN: 19AAACG1234F1Z5</span>
+          <span>Made in Kolkata, India</span>
         </div>
       </div>
     </footer>

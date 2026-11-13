@@ -30,7 +30,7 @@ const MODULES: ModuleItem[] = [
   {
     id: 'restaurant',
     name: 'Restaurant Tables, KOT & KDS',
-    desc: 'Petpooja-style table floor maps, live KOT dispatch, kitchen display & recipe BOM costing',
+    desc: 'Table floor maps, live KOT dispatch, kitchen display & recipe BOM costing',
     monthly: 999,
     yearly: 9990,
   },

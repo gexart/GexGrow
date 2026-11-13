@@ -2,6 +2,7 @@
 import { connectUrl } from '../lib/brand';
 import MarketingLayout from '../layouts/MarketingLayout.astro';
 import { PricingCalculator } from '../components/PricingCalculator';
+import { MODULE_PAGES } from '../lib/module-pages';
 ---
 
 <MarketingLayout title="GexGrow — Run your entire business from one place. Bill. Stock. Serve. Grow.">
@@ -111,7 +112,7 @@ import { PricingCalculator } from '../components/PricingCalculator';
         </div>
         <h3 class="text-xl font-bold text-midnight">Restaurant Tables & KDS</h3>
         <p class="text-xs text-slate-600 leading-relaxed">
-          Petpooja-style table floor maps, instant incremental KOT dispatch to kitchen stations, live Kitchen Display System (KDS) with elapsed time warnings, table merging/moving, and raw ingredient stock depletion via recipe BOMs.
+          Table floor maps, instant incremental KOT dispatch to kitchen stations, live Kitchen Display System (KDS) with elapsed time warnings, table merging/moving, and raw ingredient stock depletion via recipe BOMs.
         </p>
       </div>
 
@@ -147,6 +148,20 @@ import { PricingCalculator } from '../components/PricingCalculator';
           Manage multiple outlets across different GSTINs from a single owner dashboard. Granular role-based permissions (Cashier, Waiter, Manager, Accountant) with staff PIN security.
         </p>
       </div>
+    </div>
+  </section>
+
+  <!-- All modules (each has its own page) -->
+  <section class="py-16 px-4 sm:px-6 max-w-7xl mx-auto">
+    <h2 class="text-2xl sm:text-3xl font-extrabold text-midnight tracking-tight text-center">Pick the modules you need</h2>
+    <p class="text-sm text-slate-600 mt-2 text-center">Each module opens as its own workspace. Start with one, add more any time.</p>
+    <div class="mt-8 grid grid-cols-2 md:grid-cols-4 gap-3">
+      {MODULE_PAGES.map((m) => (
+        <a href={`/${m.slug}`} class="bg-white p-5 rounded-2xl border border-mist hover:border-flux-orange hover:shadow-md transition">
+          <span class="font-bold text-midnight">{m.name}</span>
+          <span class="block text-xs text-slate-500 mt-1">{m.intro.split('.')[0]}.</span>
+        </a>
+      ))}
     </div>
   </section>
 
@@ -243,7 +258,7 @@ import { PricingCalculator } from '../components/PricingCalculator';
         <div class="p-6 rounded-xl border border-mist bg-paper space-y-2">
           <h3 class="font-bold text-base text-midnight">Do I get a legal GST tax invoice for my subscription?</h3>
           <p class="text-xs text-slate-600 leading-relaxed">
-            Yes! Gexart Technologies (a unit of Gexart Ventures, Kolkata) is registered under West Bengal GSTIN: 19AAACG1234F1Z5. On every payment, you receive an official B2B GST tax invoice with full Input Tax Credit (ITC) eligibility.
+            Yes. On every subscription payment you receive a GST tax invoice from Gexart Technologies (a unit of Gexart Ventures, Kolkata). Add your GSTIN in your account to claim Input Tax Credit.
           </p>
         </div>
 
