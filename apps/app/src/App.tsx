@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/layout/app-shell';
 import { ThemeProvider } from './context/theme-context';
 import { DashboardPage } from './pages/dashboard';
@@ -6,7 +6,6 @@ import { DevUiPage } from './pages/dev-ui';
 import { LoginPage } from './pages/login';
 import { SignupPage } from './pages/signup';
 import { OnboardingWizardPage } from './pages/onboarding/wizard';
-import { ProfilePage } from './pages/profile';
 import { PartiesPage } from './pages/parties';
 import { PartyDetailPage } from './pages/parties/detail';
 import { ItemsPage } from './pages/items';
@@ -31,7 +30,7 @@ import { OnlineOrdersPage } from './pages/restaurant/online-orders';
 import { ReportsHubPage } from './pages/reports';
 import { FinancialReportsPage } from './pages/reports/financial';
 import { Gstr1ReportPage } from './pages/reports/gstr1';
-import { SettingsPage } from './pages/settings';
+import { SettingsLayout } from './pages/settings/layout';
 import { SubscriptionPage } from './pages/subscription';
 import { OfflineSettingsPage } from './pages/settings/offline';
 import { CrmPage } from './pages/crm';
@@ -123,7 +122,7 @@ export function App() {
                   <Route path="/projects/customers" element={<SharedListPage />} />
                   <Route path="/upgrade/:module" element={<UpgradePage />} />
                   {import.meta.env.DEV && <Route path="/dev/ui" element={<DevUiPage />} />}
-                  <Route path="/settings/profile" element={<ProfilePage />} />
+                  <Route path="/settings/profile" element={<Navigate to="/settings/user" replace />} />
                   <Route path="/parties" element={<PartiesPage />} />
                   <Route path="/parties/:id" element={<PartyDetailPage />} />
                   <Route path="/customers" element={<PartiesPage defaultType="CUSTOMER" />} />
@@ -203,10 +202,9 @@ export function App() {
                   <Route path="/reports/gstr1" element={<Gstr1ReportPage />} />
                   <Route path="/reports/*" element={<ReportsHubPage />} />
                   <Route path="/subscription" element={<SubscriptionPage />} />
-                  <Route path="/settings/subscription" element={<SubscriptionPage />} />
                   <Route path="/settings/offline" element={<OfflineSettingsPage />} />
-                  <Route path="/settings" element={<SettingsPage />} />
-                  <Route path="/settings/*" element={<SettingsPage />} />
+                  <Route path="/settings" element={<SettingsLayout />} />
+                  <Route path="/settings/:section" element={<SettingsLayout />} />
                   <Route
                     path="*"
                     element={
