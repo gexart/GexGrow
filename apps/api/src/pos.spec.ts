@@ -95,6 +95,9 @@ class MockPosSqlite {
 
     return {
       all: (...params: any[]) => {
+        if (trimmed.includes('FROM accounts WHERE code = ?')) {
+          return this.accounts.filter((a) => a.code === params[0]);
+        }
         // SELECT items by sku, barcode, or id
         if (trimmed.includes('FROM items WHERE')) {
           const p0 = params[0];
@@ -268,14 +271,16 @@ class MockPosSqlite {
             balance_qty_thousandths: params[11],
           });
         } else if (trimmed.startsWith('INSERT INTO payments')) {
+          // real columns: id, payment_no, branch_id, party_id, type, mode, amount_paise, date, reference_no, invoice_id, ...
           this.payments.push({
             id: params[0],
-            branch_id: params[1],
-            party_id: params[2],
-            doc_type: params[3],
-            doc_id: params[4],
-            amount_paise: params[5],
-            payment_mode: params[6],
+            payment_no: params[1],
+            branch_id: params[2],
+            party_id: params[3],
+            type: params[4],
+            payment_mode: params[5],
+            amount_paise: params[6],
+            invoice_id: params[9],
           });
         } else if (trimmed.startsWith('INSERT INTO pos_held_bills')) {
           this.posHeldBills.push({

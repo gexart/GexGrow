@@ -1,4 +1,5 @@
 import { allocateDocNumber } from './numbering';
+import { moneyAccountFor } from './payment-record';
 import { PostingService } from './posting';
 import { newId, calculateDocumentGst, GstLineItemInput } from '@gexpro/shared';
 
@@ -325,7 +326,7 @@ export class PurchaseService {
     if (paidAmountPaise > 0) {
       const paymentNo = this.nextDocNumber(input.branchId, 'PAYMENT_OUT');
       const paymentId = newId();
-      const accountId = input.paymentAccountId || this.postingService.getAccountByCode('1010').id;
+      const accountId = moneyAccountFor(this.sql, input.paymentMode, input.paymentAccountId);
 
       this.run(
         `INSERT INTO payments (
@@ -459,13 +460,13 @@ export class PurchaseService {
     // 2. Insert Payment Record
     const paymentNo = this.nextDocNumber(bill.branch_id, 'PAYMENT_OUT');
     const paymentId = newId();
-    const accountId = input.paymentAccountId || this.postingService.getAccountByCode('1010').id;
+    const accountId = moneyAccountFor(this.sql, input.paymentMode, input.paymentAccountId);
 
     this.run(
       `INSERT INTO payments (
         id, payment_no, branch_id, party_id, type, mode, amount_paise, date,
-        account_id, notes
-      ) VALUES (?, ?, ?, ?, 'OUT', ?, ?, ?, ?, ?)`,
+        account_id, notes, created_by_id, created_at
+      ) VALUES (?, ?, ?, ?, 'OUT', ?, ?, ?, ?, ?, 'system', ?)`,
       paymentId,
       paymentNo,
       bill.branch_id,
@@ -475,6 +476,7 @@ export class PurchaseService {
       payDate,
       accountId,
       input.notes || `Payment for bill ${bill.bill_no}`,
+      new Date().toISOString(),
     );
 
     // 3. Post Double-Entry Journal: Dr. Sundry Creditors, Cr. Payment Account

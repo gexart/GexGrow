@@ -1,4 +1,5 @@
 import { allocateDocNumber, sqlRunner } from './numbering';
+import { recordPaymentRow, walkInPartyId } from './payment-record';
 import { newId, calculateDocumentGst } from '@gexpro/shared';
 import { PostingService } from './posting';
 import { InvoiceService } from './invoice';
@@ -464,6 +465,9 @@ export class PosService {
       );
     }
 
+    // Payments need a real party row: named customer, or the shared Walk-in Customer
+    const payPartyId = partyId === 'party_walk_in' ? walkInPartyId(sqlRunner(this.sql).asExec()) : partyId;
+
     // Process payments
     let cashPaidPaise = 0;
     let changePaise = 0;
@@ -474,22 +478,18 @@ export class PosService {
         if (p.changePaise) changePaise = p.changePaise;
       }
 
-      this.run(
-        `INSERT INTO payments (
-          id, branch_id, party_id, doc_type, doc_id, amount_paise, payment_mode,
-          reference_no, date, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        newId(),
-        input.branchId,
-        partyId,
-        'INVOICE',
-        invoiceId,
-        p.amountPaise,
-        p.mode,
-        p.referenceNo || null,
+      recordPaymentRow(sqlRunner(this.sql).asExec(), {
+        branchId: input.branchId,
+        partyId: payPartyId,
+        type: 'IN',
+        mode: p.mode,
+        amountPaise: p.amountPaise,
         date,
-        now,
-      );
+        referenceNo: p.referenceNo || null,
+        invoiceId,
+        notes: `POS ${invoiceNo}`,
+        createdById: input.cashierId || 'pos',
+      });
     }
 
     // Update active shift if provided

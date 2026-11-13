@@ -367,16 +367,19 @@ class MockRestaurantSqlite {
     if (trimmed.startsWith('INSERT INTO payments')) {
       if (bindings.length >= 10) {
         this.payments.push({
+          // real columns: id, payment_no, branch_id, party_id, type, mode, amount_paise, date, reference_no,
+          // invoice_id, account_id, notes, created_by_id, created_at
           id: bindings[0],
           payment_no: bindings[1],
-          doc_type: bindings[2],
-          doc_id: bindings[3],
-          party_id: bindings[4],
-          amount_paise: Number(bindings[5]),
-          payment_mode: bindings[6],
-          reference_no: bindings[7],
-          payment_date: bindings[8],
-          created_at: bindings[9],
+          branch_id: bindings[2],
+          party_id: bindings[3],
+          type: bindings[4],
+          mode: bindings[5],
+          amount_paise: Number(bindings[6]),
+          date: bindings[7],
+          reference_no: bindings[8],
+          created_by_id: bindings[12],
+          created_at: bindings[13],
         });
       } else {
         const match = trimmed.match(/VALUES\s*\('(.*?)',\s*'(.*?)',\s*'(.*?)',\s*'(.*?)',\s*'(.*?)',\s*(\d+),\s*'(.*?)',\s*'(.*?)',\s*'(.*?)',\s*'(.*?)'\)/i);
@@ -732,12 +735,13 @@ class MockRestaurantSqlite {
     }
 
     if (trimmed.includes('FROM payments')) {
-      if (trimmed.includes('GROUP BY payment_mode')) {
+      if (trimmed.includes('GROUP BY mode')) {
         const groups: Record<string, number> = {};
         for (const p of this.payments) {
-          groups[p.payment_mode] = (groups[p.payment_mode] || 0) + p.amount_paise;
+          if (p.date !== bindings[0] || p.created_by_id !== 'restaurant') continue;
+          groups[p.mode] = (groups[p.mode] || 0) + p.amount_paise;
         }
-        const res = Object.entries(groups).map(([payment_mode, total]) => ({ payment_mode, total }));
+        const res = Object.entries(groups).map(([mode, total]) => ({ mode, total }));
         return this.createResult(res);
       }
     }

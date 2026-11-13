@@ -1,4 +1,5 @@
 import { allocateDocNumber } from './numbering';
+import { recordPaymentRow, walkInPartyId } from './payment-record';
 import { eq, and, sql, desc, inArray } from 'drizzle-orm';
 import {
   restaurantFloors,
@@ -843,20 +844,17 @@ export class RestaurantService {
 
       // Record payments in payments table
       for (const p of input.payments) {
-        const paymentId = `pay_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-        rawSql.exec(
-          `INSERT INTO payments (id, payment_no, doc_type, doc_id, party_id, amount_paise, payment_mode, reference_no, payment_date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          paymentId,
-          `RCPT-${billNo}`,
-          'INVOICE',
-          input.orderId,
-          'WALK_IN',
-          p.amountPaise,
-          p.mode,
-          p.referenceNo || '',
-          now.substring(0, 10),
-          now,
-        );
+        recordPaymentRow(rawSql, {
+          branchId: input.branchId || order.branch_id,
+          partyId: walkInPartyId(rawSql),
+          type: 'IN',
+          mode: p.mode,
+          amountPaise: p.amountPaise,
+          date: now.substring(0, 10),
+          referenceNo: p.referenceNo || null,
+          notes: `Restaurant bill ${billNo}`,
+          createdById: 'restaurant',
+        });
       }
 
       // 4. Free the table: set to VACANT
@@ -919,11 +917,11 @@ export class RestaurantService {
 
       // Payments by mode
       const payCur = rawSql.exec(
-        `SELECT payment_mode, sum(amount_paise) as total FROM payments WHERE substr(payment_date, 1, 10) = ? GROUP BY payment_mode`,
+        `SELECT mode, sum(amount_paise) as total FROM payments WHERE date = ? AND type = 'IN' AND created_by_id = 'restaurant' GROUP BY mode`,
         targetDate,
       );
       for (const p of payCur) {
-        salesByPaymentMode[p.payment_mode] = Number(p.total || 0);
+        salesByPaymentMode[p.mode] = Number(p.total || 0);
       }
 
       // Cancelled KOT items count
