@@ -101,8 +101,14 @@ export class InventoryService {
   }
 
   private getSetting(key: string, defaultValue: string = ''): string {
-    const row = this.queryOne('SELECT value FROM settings WHERE key = ?', key);
-    return row ? row.value : defaultValue;
+    // settings stores JSON in value_json (e.g. true, "WAC"); return it as plain text
+    const row = this.queryOne('SELECT value_json FROM settings WHERE key = ?', key);
+    if (!row) return defaultValue;
+    try {
+      return String(JSON.parse(String(row.value_json)));
+    } catch {
+      return String(row.value_json);
+    }
   }
 
   private nextDocNumber(branchId: string, docType: string, _prefixDefault?: string): string {

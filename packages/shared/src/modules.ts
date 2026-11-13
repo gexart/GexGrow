@@ -282,6 +282,7 @@ export const MODULES: ModuleDef[] = [
       { id: 'pos', menu: 'pos', label: 'POS Billing', route: '/pos', permission: 'pos.use' },
       { id: 'pos-bills', menu: 'pos', label: 'Bill History & Returns', route: '/pos/bills', permission: 'pos.use' },
       { id: 'pos-reports', menu: 'pos', label: 'POS Reports & Shifts', route: '/pos/reports', permission: 'report.view' },
+      { id: 'pos-offers', menu: 'pos', label: 'Offers & Coupons', route: '/pos/offers', permission: 'settings.manage' },
       { id: 'pos-devices', menu: 'pos', label: 'Devices & Offline', route: '/settings/offline', permission: 'settings.manage' },
       { id: 'pos-numbering', menu: 'users', label: 'Bill Numbering', route: '/pos/numbering', permission: 'settings.manage' },
     ],

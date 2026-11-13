@@ -163,7 +163,7 @@ class MockInventorySqlite {
     // Default settings
     this.settings.push({
       key: 'allow_negative_stock',
-      value: 'false',
+      value_json: 'false', // real column: JSON text
     });
   }
 
@@ -173,7 +173,7 @@ class MockInventorySqlite {
     return {
       all: (...params: any[]) => {
         // 1. Settings lookup
-        if (trimmed.startsWith('SELECT value FROM settings WHERE key = ?')) {
+        if (trimmed.startsWith('SELECT value_json FROM settings WHERE key = ?')) {
           const key = params[0];
           const found = this.settings.find((s) => s.key === key);
           return found ? [found] : [];
@@ -941,7 +941,7 @@ describe('Step 10: Inventory & Recipes (AGENTS.md §3 & §4)', () => {
 
     // Now test with allow_negative_stock = true
     const setting = mockDb.settings.find((s) => s.key === 'allow_negative_stock');
-    if (setting) setting.value = 'true';
+    if (setting) setting.value_json = 'true';
 
     // With negative stock allowed, it succeeds and goes negative
     const sale3 = inventoryService.adjustStock({

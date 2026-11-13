@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
+import { bestOffer, isUnknownCoupon, offersListSchema } from '@gexpro/shared';
 import type { Env } from '../types';
 import { locate } from './location';
 import type { BusinessVariables } from '../middleware/tenant';
@@ -27,6 +28,8 @@ const checkoutSchema = z.object({
     )
     .min(1, 'Cart cannot be empty'),
   discountPaise: z.number().nonnegative().optional().default(0),
+  couponCode: z.string().trim().max(20).optional(),
+  redeemPoints: z.number().int().min(0).max(1_000_000).optional(),
   payments: z
     .array(
       z.object({
@@ -181,6 +184,8 @@ posRoutes.post('/checkout', async (c) => {
       ...parsed.data,
       branchId,
       cashierId,
+      loyaltyEnabled: hasCrm(c),
+      shopName: await shopNameOf(c),
     });
     return c.json({ success: true, ...result }, 201);
   } catch (err: any) {
@@ -258,4 +263,65 @@ posRoutes.get('/shifts', async (c) => {
   const stub = getStub(c);
   const shifts = await (stub as any).listPosShifts({ from: ymd(c.req.query('startDate')), to: ymd(c.req.query('endDate')) });
   return c.json({ shifts });
+});
+
+
+// --- Offers & coupons (POS workspace) and the checkout preview ---
+const hasCrm = (c: any): boolean => {
+  const ent = c.get('entitlements') as { modules?: string[] } | undefined;
+  return !!ent?.modules?.includes('crm');
+};
+async function shopNameOf(c: any): Promise<string | undefined> {
+  const id = c.get('businessId') as string | undefined;
+  if (!id || !c.env?.DB) return undefined;
+  const b = await c.env.DB.prepare('SELECT trade_name FROM businesses WHERE id = ?').bind(id).first();
+  return (b as { trade_name?: string } | null)?.trade_name ?? undefined;
+}
+const canManageOffers = (c: any): boolean => {
+  const m = c.get('membership') as { roleKey?: string; permissions?: string[] } | undefined;
+  return !!m && (m.roleKey === 'owner' || m.roleKey === 'admin' || !!m.permissions?.includes('*') || !!m.permissions?.includes('settings.manage'));
+};
+
+posRoutes.get('/offers', async (c) => {
+  const stub = getStub(c);
+  const settings = (await (stub as any).getAllSettings()) as Record<string, unknown>;
+  const parsed = offersListSchema.safeParse(settings?.pos_offers ?? []);
+  return c.json({ offers: parsed.success ? parsed.data : [] });
+});
+
+posRoutes.put('/offers', async (c) => {
+  if (!canManageOffers(c)) return c.json({ error: 'Only the owner or an admin can change offers', code: 'FORBIDDEN' }, 403);
+  const body = (await c.req.json().catch(() => null)) as { offers?: unknown } | null;
+  const parsed = offersListSchema.safeParse(body?.offers);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return c.json({ error: issue?.message ?? 'Invalid offers', field: issue?.path.join('.') }, 400);
+  }
+  const ids = new Set(parsed.data.map((o) => o.id));
+  if (ids.size !== parsed.data.length) return c.json({ error: 'Two offers share the same id' }, 400);
+  const codes = parsed.data.map((o) => o.couponCode).filter(Boolean);
+  if (new Set(codes).size !== codes.length) return c.json({ error: 'Two offers use the same coupon code' }, 400);
+  const stub = getStub(c);
+  await (stub as any).setSetting('pos_offers', parsed.data);
+  return c.json({ offers: parsed.data });
+});
+
+// POST /api/pos/quote — what the best offer and the customer's points would give, before payment
+const quoteSchema = z.object({
+  lines: z.array(z.object({ itemId: z.string().min(1).max(64), quantityThousandths: z.number().int().positive(), unitPricePaise: z.number().int().min(0) })).min(1).max(500),
+  couponCode: z.string().trim().max(20).optional(),
+  customerPhone: z.string().trim().max(20).optional(),
+});
+posRoutes.post('/quote', async (c) => {
+  const parsed = quoteSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Validation failed', details: parsed.error.flatten() }, 400);
+  const stub = getStub(c);
+  const settings = (await (stub as any).getAllSettings()) as Record<string, unknown>;
+  const list = offersListSchema.safeParse(settings?.pos_offers ?? []);
+  const offers = list.success ? list.data : [];
+  const now = new Date();
+  const unknownCoupon = isUnknownCoupon(offers, parsed.data.couponCode, now);
+  const offer = bestOffer(offers, parsed.data.lines, now, parsed.data.couponCode);
+  const loyalty = hasCrm(c) && parsed.data.customerPhone ? await (stub as any).posLoyaltyLookup(parsed.data.customerPhone) : null;
+  return c.json({ offer, unknownCoupon, loyalty });
 });

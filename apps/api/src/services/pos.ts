@@ -1,4 +1,5 @@
 import { allocateDocNumber, sqlRunner } from './numbering';
+import { bestOffer, isUnknownCoupon, offersListSchema } from '@gexpro/shared';
 import { recordPaymentRow, walkInPartyId } from './payment-record';
 import { newId, calculateDocumentGst } from '@gexpro/shared';
 import { PostingService } from './posting';
@@ -34,6 +35,14 @@ export interface PosCheckoutInput {
   payments: PosPaymentSplit[];
   notes?: string;
   cashierId: string;
+  /** coupon the cashier typed (offers with a code apply only with it) */
+  couponCode?: string;
+  /** loyalty points the customer wants to use (needs a named customer and the CRM & Loyalty module) */
+  redeemPoints?: number;
+  /** set by the API from the business's modules: earn / redeem loyalty points */
+  loyaltyEnabled?: boolean;
+  /** printed at the top of the receipt (company trade name, from the company record) */
+  shopName?: string;
 }
 
 export interface OpenShiftInput {
@@ -288,6 +297,8 @@ export class PosService {
     totalPaise: number;
     changePaise: number;
     receipt80mm: string;
+    offer: { offerId: string; name: string; discountPaise: number } | null;
+    loyalty: { redeemed: number; discountPaise: number; earned: number; balance: number } | null;
   } {
     if (!input.lines || input.lines.length === 0) {
       throw new Error('Cannot complete POS checkout with an empty cart');
@@ -306,12 +317,16 @@ export class PosService {
     // Auto-create or resolve party if mobile number is provided
     let partyId = 'party_walk_in';
     let partyName = input.customerName || 'Walk-in Customer';
-    const partyPhone = input.customerPhone || '';
+    // Same customer whether the number was saved as 98…, 9198… or +9198… (no duplicates)
+    const phoneDigits = (input.customerPhone || '').replace(/\D/g, '').slice(-10);
+    const partyPhone = phoneDigits.length === 10 ? `+91${phoneDigits}` : '';
 
     if (partyPhone) {
       const existingParty = this.queryOne(
-        `SELECT id, name FROM parties WHERE phone = ? LIMIT 1`,
+        `SELECT id, name FROM parties WHERE deleted_at IS NULL AND (phone = ? OR phone = ? OR phone = ?) LIMIT 1`,
         partyPhone,
+        phoneDigits,
+        `91${phoneDigits}`,
       );
       if (existingParty) {
         partyId = existingParty.id;
@@ -366,8 +381,52 @@ export class PosService {
       });
     }
 
-    const discountPaise = input.discountPaise || 0;
-    const totalPaise = Math.max(0, subtotalPaise + taxTotalPaise - discountPaise);
+    // Offers: the single best live offer (computed here, never trusted from the screen)
+    const offersRow = this.queryOne(`SELECT value_json FROM settings WHERE key = 'pos_offers'`) as { value_json: string } | null;
+    const offers = (() => {
+      try {
+        const r = offersListSchema.safeParse(offersRow ? JSON.parse(offersRow.value_json) : []);
+        return r.success ? r.data : [];
+      } catch {
+        return [];
+      }
+    })();
+    const clock = new Date();
+    if (input.couponCode && isUnknownCoupon(offers, input.couponCode, clock)) {
+      throw new Error('Coupon code is not valid or has expired');
+    }
+    const offerLines = input.lines.map((l) => ({ itemId: l.itemId, quantityThousandths: l.quantityThousandths, unitPricePaise: l.unitPricePaise }));
+    const applied = bestOffer(offers, offerLines, clock, input.couponCode);
+    const manualDiscountPaise = Math.max(0, Math.trunc(input.discountPaise || 0));
+    const offerDiscountPaise = applied?.discountPaise ?? 0;
+    const grossPaise = subtotalPaise + taxTotalPaise;
+
+    // Loyalty redemption (named customers, CRM & Loyalty module)
+    let loyaltyDiscountPaise = 0;
+    let redeemPoints = Math.max(0, Math.trunc(input.redeemPoints || 0));
+    const program = input.loyaltyEnabled
+      ? ((this.queryOne(`SELECT * FROM loyalty_programs WHERE is_active = 1 LIMIT 1`) as Record<string, number> | null) ?? {
+          points_per_hundred_rupees: 5,
+          paise_per_point_redemption: 50,
+          min_redeem_points: 100,
+          max_redeem_percentage: 50,
+        })
+      : null;
+    if (redeemPoints > 0) {
+      if (!program) throw new Error('Loyalty points need the CRM & Loyalty module');
+      if (partyId === 'party_walk_in') throw new Error('Enter the customer’s mobile number to use loyalty points');
+      const bal = Number((this.queryOne(`SELECT loyalty_points FROM parties WHERE id = ?`, partyId) as { loyalty_points: number } | null)?.loyalty_points ?? 0);
+      if (redeemPoints > bal) throw new Error(`Customer has only ${bal} points`);
+      if (redeemPoints < Number(program.min_redeem_points)) throw new Error(`Minimum redemption is ${program.min_redeem_points} points`);
+      loyaltyDiscountPaise = redeemPoints * Number(program.paise_per_point_redemption);
+      const cap = Math.floor(((grossPaise - manualDiscountPaise - offerDiscountPaise) * Number(program.max_redeem_percentage)) / 100);
+      if (loyaltyDiscountPaise > cap) throw new Error(`Points can cover at most ${program.max_redeem_percentage}% of the bill`);
+    } else {
+      redeemPoints = 0;
+    }
+
+    const discountPaise = Math.min(grossPaise, manualDiscountPaise + offerDiscountPaise + loyaltyDiscountPaise);
+    const totalPaise = Math.max(0, grossPaise - discountPaise);
 
     // Gapless POS bill number from the POS_BILL series (custom prefix / suffix; customer-wise override)
     const { docNumber: invoiceNo, seriesId: posSeriesId } = allocateDocNumber(sqlRunner(this.sql).asExec(), {
@@ -412,20 +471,28 @@ export class PosService {
 
     // Insert Lines and deduct inventory
     for (const line of preparedLines) {
+      const itemMaster = this.queryOne(`SELECT name, hsn_sac, unit_id FROM items WHERE id = ?`, line.itemId) as
+        | { name: string; hsn_sac: string | null; unit_id: string }
+        | null;
+      if (!itemMaster) throw new Error(`Product not found: ${line.name || line.itemId}`);
       this.run(
+        // Unit, name and HSN come from the product master; tax is split CGST/SGST (counter sale = intra-state)
         `INSERT INTO invoice_lines (
-          id, invoice_id, item_id, name, hsn_sac, quantity_thousandths, unit_price_paise,
-          discount_paise, tax_rate_basis_points, line_total_paise
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          id, invoice_id, item_id, name, hsn_sac, quantity_thousandths, unit_id, unit_price_paise,
+          discount_paise, tax_rate_basis_points, cgst_amount_paise, sgst_amount_paise, line_total_paise
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         newId(),
         invoiceId,
         line.itemId,
-        line.name || 'Item',
-        line.hsnSac || '',
+        line.name || itemMaster?.name || 'Item',
+        line.hsnSac || itemMaster?.hsn_sac || '',
         line.quantityThousandths,
+        itemMaster?.unit_id ?? 'unit_pcs',
         line.unitPricePaise,
         line.discountPaise || 0,
         line.taxRateBasisPoints || 0,
+        Math.floor(line.taxAmountPaise / 2),
+        line.taxAmountPaise - Math.floor(line.taxAmountPaise / 2),
         line.lineTotalPaise,
       );
 
@@ -533,8 +600,10 @@ export class PosService {
         cgstPaise: halfTax,
         sgstPaise: taxTotalPaise - halfTax,
         roundOffPaise: 0,
+        discountPaise,
         totalAmountPaise: totalPaise,
-        paidAmountPaise: totalPaise,
+        // Receipts are booked below, one per payment split (mode-wise cash / bank)
+        paidAmountPaise: 0,
         isInterState: false,
       });
 
@@ -554,11 +623,35 @@ export class PosService {
       }
     }
 
+    // Loyalty: redeem first, then earn on what the customer actually paid
+    let pointsEarned = 0;
+    let pointsBalance: number | null = null;
+    if (program && partyId !== 'party_walk_in') {
+      let bal = Number((this.queryOne(`SELECT loyalty_points FROM parties WHERE id = ?`, partyId) as { loyalty_points: number } | null)?.loyalty_points ?? 0);
+      if (redeemPoints > 0) {
+        bal -= redeemPoints;
+        this.run(
+          `INSERT INTO loyalty_transactions (id, party_id, invoice_id, type, points, balance_points, notes, created_at) VALUES (?, ?, ?, 'REDEEM', ?, ?, ?, ?)`,
+          newId(), partyId, invoiceId, -redeemPoints, bal, `Redeemed on ${invoiceNo}`, clock.toISOString(),
+        );
+      }
+      pointsEarned = Math.floor(totalPaise / 10000) * Number(program.points_per_hundred_rupees);
+      if (pointsEarned > 0) {
+        bal += pointsEarned;
+        this.run(
+          `INSERT INTO loyalty_transactions (id, party_id, invoice_id, type, points, balance_points, notes, created_at) VALUES (?, ?, ?, 'EARN', ?, ?, ?, ?)`,
+          newId(), partyId, invoiceId, pointsEarned, bal, `Earned on ${invoiceNo}`, clock.toISOString(),
+        );
+      }
+      this.run(`UPDATE parties SET loyalty_points = ? WHERE id = ?`, bal, partyId);
+      pointsBalance = bal;
+    }
+
     // Generate compact 80mm thermal receipt plain text (seller = this business's branch, never placeholders)
     const shop = this.queryOne(`SELECT name, address, gstin FROM branches WHERE id = ?`, input.branchId) as
       | { name: string; address: string; gstin: string | null }
       | null;
-    const shopName = String(this.queryOne(`SELECT value FROM settings WHERE key = 'business_name'`)?.value ?? shop?.name ?? '');
+    const shopName = input.shopName || shop?.name || '';
     const center = (t: string) => {
       const x = t.slice(0, 32);
       return x.padStart(Math.floor((32 + x.length) / 2), ' ').padEnd(32, ' ');
@@ -584,11 +677,14 @@ export class PosService {
       '--------------------------------',
       `Subtotal:             ₹${(subtotalPaise / 100).toFixed(2)}`,
       `Tax (GST):            ₹${(taxTotalPaise / 100).toFixed(2)}`,
-      discountPaise > 0 ? `Discount:            -₹${(discountPaise / 100).toFixed(2)}` : null,
+      applied ? `${applied.name.slice(0, 18).padEnd(18, ' ')}-₹${(offerDiscountPaise / 100).toFixed(2)}` : null,
+      loyaltyDiscountPaise > 0 ? `Points (${redeemPoints})`.padEnd(18, ' ') + `-₹${(loyaltyDiscountPaise / 100).toFixed(2)}` : null,
+      manualDiscountPaise > 0 ? `Discount:            -₹${(manualDiscountPaise / 100).toFixed(2)}` : null,
       `TOTAL:                ₹${(totalPaise / 100).toFixed(2)}`,
       '--------------------------------',
       ...input.payments.map((p) => `${p.mode.padEnd(18, ' ')} ₹${(p.amountPaise / 100).toFixed(2)}`),
       changePaise > 0 ? `Change Returned:      ₹${(changePaise / 100).toFixed(2)}` : null,
+      pointsBalance !== null ? `Points earned: ${pointsEarned}  Balance: ${pointsBalance}` : null,
       '================================',
       '   Thank you for shopping!      ',
       '       Visit Again              ',
@@ -602,6 +698,8 @@ export class PosService {
       totalPaise,
       changePaise,
       receipt80mm,
+      offer: applied,
+      loyalty: pointsBalance === null ? null : { redeemed: redeemPoints, discountPaise: loyaltyDiscountPaise, earned: pointsEarned, balance: pointsBalance },
     };
   }
 

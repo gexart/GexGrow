@@ -21,7 +21,13 @@ import {
   Boxes,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { useSession } from '../../lib/session';
+import { api, ApiError } from '../../lib/api';
+
+interface PosQuote {
+  offer: { offerId: string; name: string; discountPaise: number } | null;
+  unknownCoupon: boolean;
+  loyalty: { partyId: string; name: string; points: number; paisePerPoint: number; minRedeem: number; maxPercent: number } | null;
+}
 
 interface PosItem {
   id: string;
@@ -32,6 +38,8 @@ interface PosItem {
   pricePaise: number;
   stockQty: number;
   unit: string;
+  /** GST rate in basis points (1800 = 18%); POS prices include GST */
+  taxBp: number;
 }
 
 interface CartItem extends PosItem {
@@ -50,7 +58,6 @@ interface HeldBill {
 }
 
 export function PosRegisterPage() {
-  const { company } = useSession();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -65,7 +72,12 @@ export function PosRegisterPage() {
   const [splitCashAmount, setSplitCashAmount] = useState('');
   const [splitUpiAmount, setSplitUpiAmount] = useState('');
   const [showReceiptModal, setShowReceiptModal] = useState(false);
-  const [lastReceipt, setLastReceipt] = useState<any>(null);
+  const [lastReceipt, setLastReceipt] = useState<{ invoiceNo: string; text: string; totalPaise: number } | null>(null);
+  const [couponCode, setCouponCode] = useState('');
+  const [redeemPoints, setRedeemPoints] = useState('');
+  const [quote, setQuote] = useState<PosQuote | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
   // Shift & Cash Register State
   const [openingCashPaise] = useState(200000); // ₹2,000.00
@@ -89,14 +101,17 @@ export function PosRegisterPage() {
     let alive = true;
     Promise.all([
       fetch('/api/masters/items?limit=500').then((r) => (r.ok ? r.json() : Promise.reject(r.status))),
+      fetch('/api/masters/taxes').then((r) => (r.ok ? r.json() : { taxRates: [] })).catch(() => ({ taxRates: [] })),
       fetch('/api/inventory/summary')
         .then((r) => (r.ok ? r.json() : { summary: [] }))
         .catch(() => ({ summary: [] })),
     ])
-      .then(([itemsRes, stockRes]: [
-        { items?: { id: string; name: string; sku?: string; barcode?: string; salePricePaise: number; showInPos: boolean; isActive: boolean }[] },
+      .then(([itemsRes, taxRes, stockRes]: [
+        { items?: { id: string; name: string; sku?: string; barcode?: string; salePricePaise: number; showInPos: boolean; isActive: boolean; taxRateId: string }[] },
+        { taxRates?: { id: string; rate_basis_points: number }[] },
         { summary?: { itemId: string; category: string; unit: string; currentQtyThousandths: number }[] },
       ]) => {
+        const taxBp = new Map((taxRes.taxRates ?? []).map((t) => [t.id, Number(t.rate_basis_points)]));
         if (!alive) return;
         const stock = new Map<string, { category: string; unit: string; qty: number }>();
         for (const s of stockRes.summary ?? []) {
@@ -115,6 +130,7 @@ export function PosRegisterPage() {
               pricePaise: i.salePricePaise,
               stockQty: stock.get(i.id)?.qty ?? 0,
               unit: stock.get(i.id)?.unit ?? 'PCS',
+              taxBp: taxBp.get(i.taxRateId) ?? 0,
             })),
         );
       })
@@ -217,6 +233,36 @@ export function PosRegisterPage() {
     0,
   );
   const cartTotalPaise = Math.max(0, cartSubtotalPaise - billDiscountPaise);
+  // GST included in the prices, per product rate
+  const cartTaxPaise = cart.reduce((sum, i) => {
+    const line = Math.round(i.qty * i.pricePaise) - i.discountPaise;
+    return sum + Math.round((line * i.taxBp) / (10000 + i.taxBp));
+  }, 0);
+  const offerPaise = quote?.offer?.discountPaise ?? 0;
+  const pointsWanted = Math.max(0, Math.trunc(Number(redeemPoints) || 0));
+  const pointsPaise = quote?.loyalty && pointsWanted > 0 ? pointsWanted * quote.loyalty.paisePerPoint : 0;
+  const payablePaise = Math.max(0, cartTotalPaise - offerPaise - pointsPaise);
+
+  // Preview the best offer and the customer's points whenever the payment window is open
+  useEffect(() => {
+    if (!showPaymentModal || cart.length === 0) return;
+    let alive = true;
+    const t = setTimeout(() => {
+      api<PosQuote>('/api/pos/quote', {
+        body: {
+          lines: cart.map((i) => ({ itemId: i.id, quantityThousandths: Math.round(i.qty * 1000), unitPricePaise: i.pricePaise })),
+          couponCode: couponCode.trim() || undefined,
+          customerPhone: customerPhone.trim() || undefined,
+        },
+      })
+        .then((q) => alive && setQuote(q))
+        .catch(() => alive && setQuote(null));
+    }, 250);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [showPaymentModal, cart, couponCode, customerPhone]);
 
   // Hold Bill
   const handleHoldBill = () => {
@@ -246,40 +292,76 @@ export function PosRegisterPage() {
     setShowHeldBillsModal(false);
   };
 
-  // Complete Payment & Generate Receipt
-  const handleCompleteCheckout = () => {
-    const invoiceNo = `POS/26-27/${String(Math.floor(Math.random() * 9000) + 1000)}`;
-    const tendered = parseFloat(cashTendered) * 100 || cartTotalPaise;
-    const change = Math.max(0, tendered - cartTotalPaise);
-
-    const receipt = {
-      invoiceNo,
-      date: new Date().toLocaleDateString('en-GB'),
-      time: new Date().toLocaleTimeString(),
-      customer: customerName || customerPhone || 'Walk-in Customer',
-      items: cart,
-      subtotalPaise: cartSubtotalPaise,
-      discountPaise: billDiscountPaise,
-      totalPaise: cartTotalPaise,
-      paymentMode,
-      tenderedPaise: tendered,
-      changePaise: change,
-    };
-
-    if (paymentMode === 'CASH') {
-      setCashInDrawerPaise((prev) => prev + cartTotalPaise);
+  // Complete Payment: saved by the server (bill number, stock, payment, accounts, loyalty)
+  const handleCompleteCheckout = async () => {
+    if (cart.length === 0 || saving) return;
+    setCheckoutError(null);
+    const cashIn = Math.round((parseFloat(cashTendered) || 0) * 100);
+    let payments: { mode: 'CASH' | 'UPI' | 'CARD'; amountPaise: number; tenderedPaise?: number; changePaise?: number }[];
+    if (paymentMode === 'SPLIT') {
+      const cash = Math.round((parseFloat(splitCashAmount) || 0) * 100);
+      const upi = Math.round((parseFloat(splitUpiAmount) || 0) * 100);
+      if (cash + upi !== payablePaise) {
+        setCheckoutError(`Cash + UPI must add up to ₹${(payablePaise / 100).toFixed(2)}`);
+        return;
+      }
+      payments = [
+        ...(cash > 0 ? [{ mode: 'CASH' as const, amountPaise: cash }] : []),
+        ...(upi > 0 ? [{ mode: 'UPI' as const, amountPaise: upi }] : []),
+      ];
+    } else if (paymentMode === 'CASH') {
+      if (cashIn > 0 && cashIn < payablePaise) {
+        setCheckoutError('Cash received is less than the amount payable');
+        return;
+      }
+      payments = [{ mode: 'CASH', amountPaise: payablePaise, tenderedPaise: cashIn || payablePaise, changePaise: Math.max(0, cashIn - payablePaise) }];
+    } else {
+      payments = [{ mode: paymentMode, amountPaise: payablePaise }];
     }
-
-    setLastReceipt(receipt);
-    setShowPaymentModal(false);
-    setShowReceiptModal(true);
-
-    // Reset Cart
-    setCart([]);
-    setCustomerPhone('');
-    setCustomerName('');
-    setBillDiscountPaise(0);
-    setCashTendered('');
+    if (payablePaise > 0 && payments.length === 0) {
+      setCheckoutError('Enter how the customer paid');
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await api<{ invoiceNo: string; totalPaise: number; receipt80mm: string }>('/api/pos/checkout', {
+        body: {
+          customerPhone: customerPhone.trim() || undefined,
+          customerName: customerName.trim() || undefined,
+          lines: cart.map((i) => ({
+            itemId: i.id,
+            name: i.name,
+            quantityThousandths: Math.round(i.qty * 1000),
+            unitPricePaise: i.pricePaise,
+            discountPaise: i.discountPaise || undefined,
+            taxRateBasisPoints: i.taxBp,
+          })),
+          discountPaise: billDiscountPaise,
+          couponCode: couponCode.trim() || undefined,
+          redeemPoints: pointsWanted || undefined,
+          payments: payments.length > 0 ? payments : [{ mode: 'CASH', amountPaise: 0 }],
+        },
+      });
+      const cashPaid = payments.filter((x) => x.mode === 'CASH').reduce((t, x) => t + x.amountPaise, 0);
+      if (cashPaid > 0) setCashInDrawerPaise((prev) => prev + cashPaid);
+      setLastReceipt({ invoiceNo: res.invoiceNo, text: res.receipt80mm, totalPaise: res.totalPaise });
+      setShowPaymentModal(false);
+      setShowReceiptModal(true);
+      setCart([]);
+      setCustomerPhone('');
+      setCustomerName('');
+      setBillDiscountPaise(0);
+      setCashTendered('');
+      setSplitCashAmount('');
+      setSplitUpiAmount('');
+      setCouponCode('');
+      setRedeemPoints('');
+      setQuote(null);
+    } catch (e) {
+      setCheckoutError(e instanceof ApiError ? e.message : 'Could not complete the sale. Check your connection and try again.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   // Filter items
@@ -506,7 +588,7 @@ export function PosRegisterPage() {
               </div>
               <div className="flex justify-between text-muted-foreground">
                 <span>Tax (GST Included)</span>
-                <span>₹{((cartSubtotalPaise * 0.18) / 1.18 / 100).toFixed(2)}</span>
+                <span>₹{(cartTaxPaise / 100).toFixed(2)}</span>
               </div>
               {billDiscountPaise > 0 && (
                 <div className="flex justify-between text-emerald-600 font-medium">
@@ -564,8 +646,50 @@ export function PosRegisterPage() {
       <Dialog open={showPaymentModal} onOpenChange={setShowPaymentModal}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Complete Checkout (₹{(cartTotalPaise / 100).toFixed(2)})</DialogTitle>
+            <DialogTitle>Complete Checkout (₹{(payablePaise / 100).toFixed(2)})</DialogTitle>
           </DialogHeader>
+
+          {/* Offers, coupon and loyalty points */}
+          <div className="space-y-2 rounded-xl border border-border p-3 text-sm">
+            {quote?.offer ? (
+              <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-medium">
+                <span>Offer: {quote.offer.name}</span>
+                <span>-₹{(quote.offer.discountPaise / 100).toFixed(2)}</span>
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">No offer applies to this bill.</p>
+            )}
+            <div className="flex gap-2">
+              <Input placeholder="Coupon code" value={couponCode} onChange={(e) => setCouponCode(e.target.value.toUpperCase())} aria-label="Coupon code" />
+            </div>
+            {quote?.unknownCoupon && <p className="text-xs text-danger">This coupon is not valid or has expired.</p>}
+            {quote?.loyalty && (
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground">
+                  {quote.loyalty.name} has <b className="text-foreground">{quote.loyalty.points}</b> points (₹{(quote.loyalty.paisePerPoint / 100).toFixed(2)} each, min {quote.loyalty.minRedeem})
+                </p>
+                {quote.loyalty.points >= quote.loyalty.minRedeem && (
+                  <Input
+                    inputMode="numeric"
+                    placeholder={`Points to use (max ${quote.loyalty.points})`}
+                    value={redeemPoints}
+                    onChange={(e) => setRedeemPoints(e.target.value.replace(/\D/g, ''))}
+                    aria-label="Points to use"
+                  />
+                )}
+                {pointsPaise > 0 && (
+                  <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-medium">
+                    <span>Points ({pointsWanted})</span>
+                    <span>-₹{(pointsPaise / 100).toFixed(2)}</span>
+                  </div>
+                )}
+              </div>
+            )}
+            <div className="flex justify-between font-bold border-t border-border pt-2">
+              <span>Payable</span>
+              <span>₹{(payablePaise / 100).toFixed(2)}</span>
+            </div>
+          </div>
 
           {/* Payment Method Tabs */}
           <div className="grid grid-cols-4 gap-2 pt-2">
@@ -604,11 +728,11 @@ export function PosRegisterPage() {
                     autoFocus
                   />
                 </div>
-                {parseFloat(cashTendered) * 100 >= cartTotalPaise && (
+                {parseFloat(cashTendered) * 100 >= payablePaise && (
                   <div className="flex items-center justify-between rounded-xl bg-emerald-50 dark:bg-emerald-950/40 p-3 text-emerald-800 dark:text-emerald-300">
                     <span className="text-sm font-semibold">Change to return:</span>
                     <span className="text-xl font-black">
-                      ₹{((parseFloat(cashTendered) * 100 - cartTotalPaise) / 100).toFixed(2)}
+                      ₹{((parseFloat(cashTendered) * 100 - payablePaise) / 100).toFixed(2)}
                     </span>
                   </div>
                 )}
@@ -621,7 +745,7 @@ export function PosRegisterPage() {
                   <QrCode className="h-28 w-28 text-slate-900" />
                 </div>
                 <div className="text-xs font-semibold text-foreground">
-                  Scan to Pay ₹{(cartTotalPaise / 100).toFixed(2)}
+                  Collect ₹{(payablePaise / 100).toFixed(2)} by UPI
                 </div>
                 <div className="text-[11px] font-mono text-muted-foreground">
                   Scan the UPI QR at the counter
@@ -665,9 +789,10 @@ export function PosRegisterPage() {
             <Button variant="outline" onClick={() => setShowPaymentModal(false)}>
               Cancel
             </Button>
-            <Button onClick={handleCompleteCheckout} className="gap-2 bg-primary">
+            {checkoutError && <p role="alert" className="mr-auto text-sm text-danger">{checkoutError}</p>}
+            <Button onClick={() => void handleCompleteCheckout()} disabled={saving} className="gap-2 bg-primary">
               <CheckCircle2 className="h-4 w-4" />
-              Complete Sale
+              {saving ? 'Saving…' : 'Complete Sale'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -681,40 +806,7 @@ export function PosRegisterPage() {
           </DialogHeader>
 
           {lastReceipt && (
-            <div className="rounded-lg border border-dashed border-border p-4 font-mono text-xs bg-muted/10 space-y-2">
-              <div className="text-center font-bold text-sm uppercase">{company?.name ?? ''}</div>
-              {company?.gstin && <div className="text-center text-[10px] text-muted-foreground">GSTIN: {company.gstin}</div>}
-              <div className="border-t border-dashed border-border pt-2 text-[11px]">
-                <div>Bill No: {lastReceipt.invoiceNo}</div>
-                <div>Date: {lastReceipt.date} {lastReceipt.time}</div>
-                <div>Customer: {lastReceipt.customer}</div>
-              </div>
-              <div className="border-t border-dashed border-border pt-2 space-y-1">
-                {lastReceipt.items.map((it: CartItem) => (
-                  <div key={it.id} className="flex justify-between">
-                    <span className="truncate max-w-[160px]">{it.name}</span>
-                    <span>
-                      {it.qty} × ₹{(it.pricePaise / 100).toFixed(0)} = ₹{((it.qty * it.pricePaise) / 100).toFixed(2)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              <div className="border-t border-dashed border-border pt-2 space-y-1 font-bold">
-                <div className="flex justify-between">
-                  <span>TOTAL:</span>
-                  <span>₹{(lastReceipt.totalPaise / 100).toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between text-muted-foreground font-normal">
-                  <span>Paid ({lastReceipt.paymentMode}):</span>
-                  <span>₹{(lastReceipt.totalPaise / 100).toFixed(2)}</span>
-                </div>
-              </div>
-              <div className="border-t border-dashed border-border pt-2 text-center text-[10px] text-muted-foreground">
-                Thank you for shopping with us!
-                <br />
-                Powered by GexGrow
-              </div>
-            </div>
+            <pre className="rounded-lg border border-dashed border-border p-4 font-mono text-[11px] leading-snug bg-muted/10 whitespace-pre overflow-x-auto">{lastReceipt.text}</pre>
           )}
 
           <DialogFooter>

@@ -668,6 +668,26 @@ export class BusinessDO extends DurableObject {
     return listPayments((this.ctx.storage as any).sql, params);
   }
 
+  /** Points balance and redemption rules for a customer by mobile (POS checkout preview). */
+  async posLoyaltyLookup(phone: string): Promise<{ partyId: string; name: string; points: number; paisePerPoint: number; minRedeem: number; maxPercent: number } | null> {
+    const sql = (this.ctx.storage as any).sql;
+    const digits = phone.replace(/\D/g, '').slice(-10);
+    if (digits.length !== 10) return null;
+    const party = sql
+      .exec("SELECT id, name, loyalty_points FROM parties WHERE deleted_at IS NULL AND (phone = ? OR phone = ? OR phone = ?) LIMIT 1", digits, `+91${digits}`, `91${digits}`)
+      .toArray()[0];
+    if (!party) return null;
+    const prog = sql.exec('SELECT * FROM loyalty_programs WHERE is_active = 1 LIMIT 1').toArray()[0] ?? {};
+    return {
+      partyId: String(party.id),
+      name: String(party.name),
+      points: Number(party.loyalty_points ?? 0),
+      paisePerPoint: Number(prog.paise_per_point_redemption ?? 50),
+      minRedeem: Number(prog.min_redeem_points ?? 100),
+      maxPercent: Number(prog.max_redeem_percentage ?? 50),
+    };
+  }
+
   async listPosBills(params: any): Promise<any> {
     return listPosBills((this.ctx.storage as any).sql, params);
   }

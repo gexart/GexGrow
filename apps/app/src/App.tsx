@@ -51,6 +51,7 @@ import { TradeDocViewPage } from './pages/documents/view';
 import { PaymentsPage } from './pages/payments';
 import { PosBillHistoryPage } from './pages/pos/history';
 import { PosReportsPage } from './pages/pos/reports';
+import { PosOffersPage } from './pages/pos/offers';
 import { RestaurantReportsPage } from './pages/restaurant/reports';
 import { PaymentRemindersPage } from './pages/payments/reminders';
 import { UpgradePage } from './pages/upgrade';
@@ -109,6 +110,7 @@ export function App() {
                   <Route path="/mfg/users" element={<ModuleUsersPage workspace="manufacturing" />} />
                   <Route path="/projects/users" element={<ModuleUsersPage workspace="projects" />} />
                   <Route path="/pos/bills" element={<PosBillHistoryPage />} />
+                  <Route path="/pos/offers" element={<PosOffersPage />} />
                   <Route path="/pos/reports" element={<PosReportsPage />} />
                   <Route path="/pos/customers" element={<SharedListPage />} />
                   <Route path="/pos/products" element={<SharedListPage />} />
