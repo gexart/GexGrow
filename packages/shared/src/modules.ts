@@ -306,10 +306,11 @@ export const MODULES: ModuleDef[] = [
       { id: 'tables', menu: 'restaurant', label: 'Tables & Orders', route: '/restaurant/tables', permission: 'restaurant.order' },
       { id: 'kds', menu: 'restaurant', label: 'Kitchen Display', route: '/restaurant/kds', permission: 'kds.view' },
       { id: 'menu', menu: 'restaurant', label: 'Menu', route: '/restaurant/menu', permission: 'restaurant.table_manage' },
+      { id: 'restaurant-reports', menu: 'restaurant', label: 'Reports & Day Close', route: '/restaurant/reports', permission: 'report.view' },
       { id: 'restaurant-numbering', menu: 'users', label: 'Bill Numbering', route: '/restaurant/numbering', permission: 'settings.manage' },
     ],
     quickCreate: [{ id: 'table-order', label: 'Table Order', route: '/restaurant/tables', icon: 'ChefHat', permission: 'restaurant.order' }],
-    reports: [{ id: 'restaurant-sales', label: 'Item-wise restaurant sales', category: 'Restaurant', route: '/reports/sales?by=item&channel=restaurant' }],
+    reports: [{ id: 'restaurant-day-close', label: 'Restaurant day close', category: 'Restaurant', route: '/restaurant/reports' }],
     onboarding: [
       { id: 'floors', title: 'Create floors & tables', route: '/restaurant/tables' },
       { id: 'menu', title: 'Add your menu', route: '/restaurant/menu' },

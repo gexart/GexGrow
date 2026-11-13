@@ -235,6 +235,7 @@ restaurantRoutes.get('/reports/day-close', async (c) => {
   const stub = getStub(c);
   const branchId = c.req.query('branchId') || c.req.header('X-Branch-Id');
   const date = c.req.query('date');
+  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return c.json({ error: 'date must be YYYY-MM-DD' }, 400);
   const report = await (stub as any).getRestaurantDayCloseReport(branchId, date);
   return c.json(report);
 });

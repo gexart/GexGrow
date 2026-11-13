@@ -52,6 +52,7 @@ import { TradeDocViewPage } from './pages/documents/view';
 import { PaymentsPage } from './pages/payments';
 import { PosBillHistoryPage } from './pages/pos/history';
 import { PosReportsPage } from './pages/pos/reports';
+import { RestaurantReportsPage } from './pages/restaurant/reports';
 import { PaymentRemindersPage } from './pages/payments/reminders';
 import { UpgradePage } from './pages/upgrade';
 
@@ -112,6 +113,7 @@ export function App() {
                   <Route path="/pos/reports" element={<PosReportsPage />} />
                   <Route path="/pos/customers" element={<SharedListPage />} />
                   <Route path="/pos/products" element={<SharedListPage />} />
+                  <Route path="/restaurant/reports" element={<RestaurantReportsPage />} />
                   <Route path="/restaurant/customers" element={<SharedListPage />} />
                   <Route path="/restaurant/products" element={<SharedListPage />} />
                   <Route path="/inventory/products" element={<SharedListPage />} />
