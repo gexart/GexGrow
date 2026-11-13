@@ -98,6 +98,9 @@ class MockPosSqlite {
         if (trimmed.includes('FROM branches WHERE id = ?')) {
           return this.branches.filter((b) => b.id === params[0]);
         }
+        if (trimmed.includes('FROM warehouses WHERE branch_id = ?')) {
+          return this.warehouses.filter((w) => w.branch_id === params[0]);
+        }
         if (trimmed.includes('FROM accounts WHERE code = ?')) {
           return this.accounts.filter((a) => a.code === params[0]);
         }

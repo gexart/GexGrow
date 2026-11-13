@@ -747,6 +747,14 @@ class MockRestaurantSqlite {
     }
 
     // For Inventory / Posting integration
+    // Branch / warehouse resolution (default branch 'br_main' with warehouse 'wh_main')
+    if (trimmed.includes('FROM branches')) {
+      return this.createResult([{ id: 'br_main', code: 'MAIN', state_code: '19', name: 'Main', address: 'Kolkata', phone: '', gstin: null }]);
+    }
+    if (trimmed.includes('FROM warehouses')) {
+      return this.createResult([{ id: 'wh_main' }]);
+    }
+
     if (trimmed.includes('FROM accounts')) {
       if (trimmed.includes('WHERE code = ?')) {
         const acc = this.accounts.find((a) => a.code === bindings[0]);

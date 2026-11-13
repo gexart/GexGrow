@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { Env } from '../types';
+import { locate } from './location';
 import type { BusinessVariables } from '../middleware/tenant';
 
 export const restaurantRoutes = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
@@ -95,7 +96,7 @@ restaurantRoutes.post('/orders/open', async (c) => {
   if (!parsed.success) {
     return c.json({ error: 'Validation failed', details: parsed.error.flatten() }, 400);
   }
-  const branchId = parsed.data.branchId || c.req.header('X-Branch-Id') || 'branch_main';
+  const { branchId } = await locate(c, { branchId: parsed.data.branchId });
   const order = await (stub as any).openRestaurantTableOrder({
     ...parsed.data,
     branchId,
@@ -130,7 +131,7 @@ restaurantRoutes.post('/kot/send', async (c) => {
   if (!parsed.success) {
     return c.json({ error: 'Validation failed', details: parsed.error.flatten() }, 400);
   }
-  const branchId = parsed.data.branchId || c.req.header('X-Branch-Id') || 'branch_main';
+  const { branchId } = await locate(c, { branchId: parsed.data.branchId });
   const kot = await (stub as any).sendRestaurantKot({
     ...parsed.data,
     branchId,
@@ -217,12 +218,13 @@ restaurantRoutes.post('/orders/:id/settle', async (c) => {
   if (!parsed.success) {
     return c.json({ error: 'Validation failed', details: parsed.error.flatten() }, 400);
   }
-  const branchId = c.req.header('X-Branch-Id') || 'branch_main';
-  const cashierId = c.get('userId') || 'cashier_default';
+  const { branchId, warehouseId } = await locate(c);
+  const cashierId = c.get('userId') || 'system';
   const res = await (stub as any).settleRestaurantOrder({
     ...parsed.data,
     orderId,
     branchId,
+    warehouseId: warehouseId ?? undefined,
     cashierId,
   });
   return c.json(res);

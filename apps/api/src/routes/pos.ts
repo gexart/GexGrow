@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { Env } from '../types';
+import { locate } from './location';
 import type { BusinessVariables } from '../middleware/tenant';
 
 export const posRoutes = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
@@ -90,7 +91,7 @@ posRoutes.get('/scan', async (c) => {
 // 2. GET /api/pos/shifts/current
 posRoutes.get('/shifts/current', async (c) => {
   const stub = getStub(c);
-  const branchId = c.req.header('X-Branch-Id') || 'branch_main';
+  const { branchId } = await locate(c);
   const cashierId = c.get('userId') || 'cashier_default';
 
   const shift = await (stub as any).getPosCurrentShift(branchId, cashierId);
@@ -107,7 +108,7 @@ posRoutes.post('/shifts/open', async (c) => {
     return c.json({ error: 'Validation failed', details: parsed.error.flatten() }, 400);
   }
 
-  const branchId = parsed.data.branchId || c.req.header('X-Branch-Id') || 'branch_main';
+  const { branchId } = await locate(c, { branchId: parsed.data.branchId });
   const cashierId = c.get('userId') || 'cashier_default';
 
   const result = await (stub as any).openPosShift({
@@ -129,7 +130,7 @@ posRoutes.post('/shifts/movement', async (c) => {
     return c.json({ error: 'Validation failed', details: parsed.error.flatten() }, 400);
   }
 
-  const branchId = parsed.data.branchId || c.req.header('X-Branch-Id') || 'branch_main';
+  const { branchId } = await locate(c, { branchId: parsed.data.branchId });
   const cashierId = c.get('userId') || 'cashier_default';
 
   try {
@@ -172,7 +173,7 @@ posRoutes.post('/checkout', async (c) => {
     return c.json({ error: 'Validation failed', details: parsed.error.flatten() }, 400);
   }
 
-  const branchId = parsed.data.branchId || c.req.header('X-Branch-Id') || 'branch_main';
+  const { branchId } = await locate(c, { branchId: parsed.data.branchId });
   const cashierId = c.get('userId') || 'cashier_default';
 
   try {
@@ -197,7 +198,7 @@ posRoutes.post('/hold', async (c) => {
     return c.json({ error: 'Validation failed', details: parsed.error.flatten() }, 400);
   }
 
-  const branchId = parsed.data.branchId || c.req.header('X-Branch-Id') || 'branch_main';
+  const { branchId } = await locate(c, { branchId: parsed.data.branchId });
   const cashierId = c.get('userId') || 'cashier_default';
 
   const result = await (stub as any).holdPosBill({
@@ -212,7 +213,7 @@ posRoutes.post('/hold', async (c) => {
 // 8. GET /api/pos/held (List parked bills)
 posRoutes.get('/held', async (c) => {
   const stub = getStub(c);
-  const branchId = c.req.header('X-Branch-Id') || 'branch_main';
+  const { branchId } = await locate(c);
   const cashierId = c.get('userId') || 'cashier_default';
 
   const held = await (stub as any).listPosHeldBills(branchId, cashierId);

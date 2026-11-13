@@ -1,4 +1,5 @@
 import { allocateDocNumber } from './numbering';
+import { resolveLocation } from './location';
 import { recordPaymentRow, walkInPartyId } from './payment-record';
 import { eq, and, sql, desc, inArray } from 'drizzle-orm';
 import {
@@ -95,7 +96,7 @@ export class RestaurantService {
       floors = [
         {
           id: 'floor_main',
-          branchId: branchId || 'branch_main',
+          branchId: branchId ?? null,
           name: 'Main Dining Hall',
           sortOrder: 0,
           createdAt: new Date().toISOString(),
@@ -816,7 +817,7 @@ export class RestaurantService {
         invoiceId: input.orderId,
         invoiceNo: billNo,
         date: now.substring(0, 10),
-        branchId: input.branchId || 'branch_main',
+        branchId: input.branchId || order.branch_id,
         isInterState: false,
         taxableAmountPaise: taxableSubtotal,
         cgstPaise,
@@ -830,8 +831,9 @@ export class RestaurantService {
 
     // 2. Consume raw ingredients for all items that have recipe BOMs
     if (this.inventoryService) {
-      const warehouseId = input.warehouseId || 'wh_main';
-      const branchId = input.branchId || 'br_main';
+      const loc = rawSql?.exec ? resolveLocation(rawSql, { branchId: input.branchId, warehouseId: input.warehouseId }) : null;
+      const warehouseId = loc?.warehouseId ?? input.warehouseId ?? '';
+      const branchId = loc?.branchId ?? input.branchId ?? '';
       for (const l of lines) {
         try {
           this.inventoryService.consumeRecipe({
@@ -960,7 +962,7 @@ export class RestaurantService {
 
     return {
       date: targetDate,
-      branchId: branchId || 'branch_main',
+      branchId: branchId ?? null,
       settledOrdersCount,
       totalSalesPaise,
       totalDiscountPaise,

@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { Env } from '../types';
+import { locate } from './location';
 import type { BusinessVariables } from '../middleware/tenant';
 
 export const expenseRoutes = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
@@ -69,7 +70,7 @@ expenseRoutes.post('/', async (c) => {
     );
 
   const data = parse.data;
-  const branchId = data.branchId || 'br_main';
+  const { branchId } = await locate(c, { branchId: data.branchId });
 
   const expense = await (stub as any).createExpense({
     ...data,

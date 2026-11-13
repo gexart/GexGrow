@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { Env } from '../types';
+import { locate } from './location';
 import type { BusinessVariables } from '../middleware/tenant';
 import { newId } from '@gexpro/shared';
 
@@ -114,13 +115,10 @@ purchaseRoutes.post('/bills', async (c) => {
       c.env.BUSINESS_DO.idFromName(c.req.header('X-Business-Id') || 'biz_default'),
     );
 
-  let branchId = data.branchId;
-  let warehouseId = data.warehouseId;
-
-  if (!branchId || !warehouseId) {
-    branchId = branchId || 'br_main';
-    warehouseId = warehouseId || 'wh_main';
-  }
+  const loc = await locate(c, { branchId: data.branchId, warehouseId: data.warehouseId });
+  const branchId = loc.branchId;
+  const warehouseId = loc.warehouseId;
+  if (!warehouseId) return c.json({ error: 'Create a warehouse for this branch first' }, 400);
 
   const bill = await (stub as any).createPurchaseBill({
     ...data,

@@ -379,7 +379,8 @@ export class PosService {
     const invoiceId = newId();
     const now = new Date().toISOString();
     const date = now.slice(0, 10);
-    const warehouseId = input.warehouseId || defaultWh?.id || 'wh_main';
+    const warehouseId = input.warehouseId || defaultWh?.id;
+    if (!warehouseId) throw new Error('Create a warehouse for this branch before billing');
 
     // Insert Invoice
     this.run(

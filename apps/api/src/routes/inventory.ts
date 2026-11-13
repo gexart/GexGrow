@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { Env } from '../types';
+import { locate } from './location';
 import type { BusinessVariables } from '../middleware/tenant';
 
 export const inventoryRoutes = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
@@ -129,7 +130,7 @@ inventoryRoutes.post('/transfers', async (c) => {
     return c.json({ error: 'Validation failed', details: parsed.error.flatten() }, 400);
   }
 
-  const branchId = parsed.data.branchId || c.req.header('X-Branch-Id') || 'branch_main';
+  const { branchId } = await locate(c, { branchId: parsed.data.branchId });
 
   try {
     const result = await (stub as any).transferStock({
@@ -153,7 +154,7 @@ inventoryRoutes.post('/adjustments', async (c) => {
     return c.json({ error: 'Validation failed', details: parsed.error.flatten() }, 400);
   }
 
-  const branchId = parsed.data.branchId || c.req.header('X-Branch-Id') || 'branch_main';
+  const { branchId } = await locate(c, { branchId: parsed.data.branchId });
 
   try {
     const result = await (stub as any).adjustStock({
@@ -232,7 +233,7 @@ inventoryRoutes.post('/recipes/consume', async (c) => {
     return c.json({ error: 'Validation failed', details: parsed.error.flatten() }, 400);
   }
 
-  const branchId = parsed.data.branchId || c.req.header('X-Branch-Id') || 'branch_main';
+  const { branchId } = await locate(c, { branchId: parsed.data.branchId });
 
   try {
     const result = await (stub as any).consumeRecipe({
