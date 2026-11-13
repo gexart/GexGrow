@@ -95,6 +95,9 @@ class MockPosSqlite {
 
     return {
       all: (...params: any[]) => {
+        if (trimmed.includes('FROM branches WHERE id = ?')) {
+          return this.branches.filter((b) => b.id === params[0]);
+        }
         if (trimmed.includes('FROM accounts WHERE code = ?')) {
           return this.accounts.filter((a) => a.code === params[0]);
         }
@@ -444,7 +447,9 @@ describe('Step 11: Retail POS & Cash Register (AGENTS.md §5 & §7)', () => {
     expect(shift?.expected_cash_paise).toBe(200000);
 
     // Verify 80mm thermal receipt formatted properly
-    expect(checkoutResult.receipt80mm).toContain('GEXGROW MART');
+    // Receipt header comes from this business's own branch (no placeholder shop name / GSTIN)
+    expect(checkoutResult.receipt80mm).toContain('GEXART MAIN BRANCH');
+    expect(checkoutResult.receipt80mm).toContain('GSTIN: 19AABCU9603R1ZK');
     expect(checkoutResult.receipt80mm).toContain('Bill No: POS/26-27/0001');
     expect(checkoutResult.receipt80mm).toContain('Rahul Banerjee');
     expect(checkoutResult.receipt80mm).toContain('TOTAL:                ₹2750.00');

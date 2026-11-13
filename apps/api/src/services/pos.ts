@@ -541,12 +541,20 @@ export class PosService {
       }
     }
 
-    // Generate compact 80mm thermal receipt plain text
+    // Generate compact 80mm thermal receipt plain text (seller = this business's branch, never placeholders)
+    const shop = this.queryOne(`SELECT name, address, gstin FROM branches WHERE id = ?`, input.branchId) as
+      | { name: string; address: string; gstin: string | null }
+      | null;
+    const shopName = String(this.queryOne(`SELECT value FROM settings WHERE key = 'business_name'`)?.value ?? shop?.name ?? '');
+    const center = (t: string) => {
+      const x = t.slice(0, 32);
+      return x.padStart(Math.floor((32 + x.length) / 2), ' ').padEnd(32, ' ');
+    };
     const receipt80mm = [
       '================================',
-      '          GEXGROW MART           ',
-      '   Park Street, Kolkata - 700016',
-      '       GSTIN: 19AABCU9603R1ZK   ',
+      center(shopName.toUpperCase()),
+      shop?.address ? center(shop.address) : null,
+      shop?.gstin ? center(`GSTIN: ${shop.gstin}`) : null,
       '--------------------------------',
       `Bill No: ${invoiceNo}`,
       `Date: ${date}   Time: ${now.slice(11, 19)}`,

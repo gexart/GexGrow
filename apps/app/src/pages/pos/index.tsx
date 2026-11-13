@@ -683,11 +683,7 @@ export function PosRegisterPage() {
           {lastReceipt && (
             <div className="rounded-lg border border-dashed border-border p-4 font-mono text-xs bg-muted/10 space-y-2">
               <div className="text-center font-bold text-sm uppercase">{company?.name ?? ''}</div>
-              <div className="text-center text-[10px] text-muted-foreground">
-                Park Street, Kolkata - 700016
-                <br />
-                GSTIN: 19AABCU9603R1ZK
-              </div>
+              {company?.gstin && <div className="text-center text-[10px] text-muted-foreground">GSTIN: {company.gstin}</div>}
               <div className="border-t border-dashed border-border pt-2 text-[11px]">
                 <div>Bill No: {lastReceipt.invoiceNo}</div>
                 <div>Date: {lastReceipt.date} {lastReceipt.time}</div>

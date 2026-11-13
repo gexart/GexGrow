@@ -113,14 +113,11 @@ export function CustomerDisplayPage() {
                 </div>
 
                 <div className="h-48 w-48 mx-auto bg-white p-3 rounded-2xl flex items-center justify-center shadow-inner">
-                  {cart.totalPaise > 0 ? (
-                    <img
-                      src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
-                        cart.upiQrPayload || `upi://pay?pa=gexpro@icici&pn=GexGrow&am=${(cart.totalPaise / 100).toFixed(2)}&cu=INR`
-                      )}`}
-                      alt="UPI QR Code"
-                      className="h-full w-full object-contain"
-                    />
+                  {cart.totalPaise > 0 && cart.upiQrPayload ? (
+                    <a href={cart.upiQrPayload} className="text-center text-slate-800">
+                      <span className="block text-[11px] font-semibold">Tap to pay with UPI</span>
+                      <span className="block text-2xl font-bold tabular-nums">₹{(cart.totalPaise / 100).toFixed(2)}</span>
+                    </a>
                   ) : (
                     <div className="flex flex-col items-center justify-center text-slate-400">
                       <QrCode className="h-12 w-12 stroke-1 mb-1" />
