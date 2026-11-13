@@ -90,6 +90,31 @@ await step('guest orders from the table QR (creates a KOT)', async () =>
   ok(await call('POST', '/api/online-orders/table-qr/order', { sessionToken: qr?.sessionToken ?? qr?.token, items: [{ id: dish?.id, name: 'Paneer Butter Masala', quantity: 1, ratePaise: 28000 }] }), 'qr order'),
 );
 await step('online orders list', async () => ok(await call('GET', '/api/online-orders/orders'), 'online orders'));
+await step('Swiggy/Zomato screen works without a branch id (real branch picked)', async () => {
+  ok(await call('GET', '/api/online-orders/config'), 'config');
+  ok(await call('GET', '/api/online-orders/menu-mappings'), 'mappings');
+  ok(await call('GET', '/api/online-orders/reconciliation'), 'recon');
+  ok(await call('POST', '/api/online-orders/menu-mappings', { itemId: dish?.id, platform: 'SWIGGY', pricePaise: 32000, isAvailable: true }), 'price override');
+  ok(await call('POST', '/api/online-orders/table-qr', { tableId: tables?.[2]?.id }), 'table qr without branch');
+});
+await step('a stale/fake branch id falls back to the real branch', async () => {
+  const loc = ok(await call('GET', '/api/settings/locations'), 'locations');
+  const j = ok(await call('POST', '/api/online-orders/menu-mappings', { branchId: 'branch_main', itemId: dish?.id, platform: 'SWIGGY', pricePaise: 33000 }), 'mapping');
+  if (j.data.branchId !== loc.branches[0].id) throw new Error(`saved under ${j.data.branchId}`);
+  const list = ok(await call('GET', '/api/online-orders/menu-mappings?platform=SWIGGY'), 'list');
+  if (list.data.length !== 1 || list.data[0].price_paise !== 33000) throw new Error(`expected one updated price, got ${JSON.stringify(list.data).slice(0, 200)}`);
+});
+await step('kitchen: item ready + KOT served is saved and leaves the screen', async () => {
+  const kds = ok(await call('GET', '/api/restaurant/kds'), 'kds');
+  const kot = kds.orders[0];
+  if (!kot) throw new Error('no KOT on screen');
+  ok(await call('POST', '/api/restaurant/kot/item-status', { kotItemId: kot.items[0].id, status: 'READY' }), 'item ready');
+  ok(await call('POST', '/api/restaurant/kot/status', { kotId: kot.id, status: 'SERVED' }), 'served');
+  const after = ok(await call('GET', '/api/restaurant/kds'), 'kds again');
+  if (after.orders.some((o) => o.id === kot.id)) throw new Error('served KOT still on screen');
+  const bad = await call('POST', '/api/restaurant/kot/status', { kotId: kot.id, status: 'BOGUS' });
+  if (bad.status !== 400) throw new Error(`bad status gave ${bad.status}`);
+});
 
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.ok ? '' : `\n      ${r.error}`}`);
 console.log(`\n${results.filter((r) => r.ok).length}/${results.length} passed`);

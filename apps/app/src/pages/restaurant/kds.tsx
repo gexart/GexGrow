@@ -9,7 +9,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { Button } from '@gexpro/ui';
-import { getCurrentBusinessId } from '../../lib/api';
+import { api } from '../../lib/api';
 
 interface KdsItem {
   id: string;
@@ -37,6 +37,18 @@ export function KitchenDisplayPage() {
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
 
   const [orders, setOrders] = useState<KdsOrder[]>([]);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  // Stations come from the menu (each dish is sent to its own station)
+  const [stations, setStations] = useState<string[]>(['Kitchen', 'Bar', 'Tandoor']);
+  useEffect(() => {
+    api<{ categories: { items: { station?: string }[] }[] }>('/api/restaurant/menu')
+      .then((r) => {
+        const fromMenu = r.categories.flatMap((c) => c.items.map((i) => i.station || 'Kitchen'));
+        setStations([...new Set(['Kitchen', ...fromMenu])]);
+      })
+      .catch(() => undefined);
+  }, []);
 
   // Fetch KDS orders from API
   useEffect(() => {
@@ -46,22 +58,25 @@ export function KitchenDisplayPage() {
           ? '/api/restaurant/kds'
           : `/api/restaurant/kds?station=${encodeURIComponent(stationFilter)}`;
 
-      fetch(url, { headers: { 'X-Business-Id': getCurrentBusinessId() ?? '' } })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          if (data?.orders && data.orders.length > 0) {
-            setOrders(data.orders);
-          }
-        })
+      api<{ orders: KdsOrder[] }>(url)
+        .then((data) => setOrders(data.orders ?? []))
         .catch(() => {});
     };
 
     fetchOrders();
     const interval = setInterval(fetchOrders, 5000);
     return () => clearInterval(interval);
-  }, [stationFilter]);
+  }, [stationFilter, reloadKey]);
 
   const toggleItemReady = (orderId: string, itemId: string) => {
+    const item = orders.find((o) => o.id === orderId)?.items.find((i) => i.id === itemId);
+    const next = item?.status === 'READY' ? 'PREPARING' : 'READY';
+    api('/api/restaurant/kot/item-status', { body: { kotItemId: itemId, status: next } })
+      .then(() => setSaveError(null))
+      .catch(() => {
+        setSaveError('Could not save. Check your connection.');
+        setReloadKey((k) => k + 1);
+      });
     setOrders((prev) =>
       prev.map((ord) => {
         if (ord.id !== orderId) return ord;
@@ -77,6 +92,12 @@ export function KitchenDisplayPage() {
 
   const markKotDone = (orderId: string) => {
     setOrders((prev) => prev.filter((ord) => ord.id !== orderId));
+    api('/api/restaurant/kot/status', { body: { kotId: orderId, status: 'SERVED' } })
+      .then(() => setSaveError(null))
+      .catch(() => {
+        setSaveError('Could not save. Check your connection.');
+        setReloadKey((k) => k + 1);
+      });
   };
 
   const filteredOrders = orders.filter((ord) => {
@@ -109,9 +130,11 @@ export function KitchenDisplayPage() {
           </div>
         </div>
 
+        {saveError && <p role="alert" className="rounded-lg bg-red-500/10 px-3 py-1.5 text-xs text-red-300">{saveError}</p>}
+
         {/* Station Filters */}
         <div className="flex items-center gap-2 flex-wrap">
-          {['All', 'Kitchen', 'Bar', 'Tandoor'].map((station) => (
+          {['All', ...stations].map((station) => (
             <button
               key={station}
               onClick={() => setStationFilter(station)}

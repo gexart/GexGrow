@@ -25,7 +25,7 @@ import {
   DialogTitle,
 } from '@gexpro/ui';
 import { formatIndianCurrency } from '@gexpro/shared';
-import { getCurrentBusinessId } from '../../lib/api';
+import { api, ApiError, getCurrentBusinessId } from '../../lib/api';
 
 export interface OnlineOrdersPageProps {
   defaultTab?: 'LIVE_FEED' | 'MENU_PRICING' | 'PAYOUT_RECON' | 'TABLE_QR' | 'CONFIG';
@@ -48,12 +48,27 @@ export function OnlineOrdersPage({ defaultTab = 'LIVE_FEED' }: OnlineOrdersPageP
   const [isConfigModalOpen, setIsConfigModalOpen] = React.useState(false);
 
   // Form states
-  const [qrTableId, setQrTableId] = React.useState('T-01');
+  const [qrTableId, setQrTableId] = React.useState('');
+  const [tables, setTables] = React.useState<{ id: string; name: string }[]>([]);
+  const [dishes, setDishes] = React.useState<{ id: string; name: string; pricePaise: number }[]>([]);
+  const [actionError, setActionError] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    api<{ floors: { name: string; tables: { id: string; name: string }[] }[] }>('/api/restaurant/tables')
+      .then((r) => {
+        const all = r.floors.flatMap((f) => f.tables.map((t) => ({ id: t.id, name: `${t.name} · ${f.name}` })));
+        setTables(all);
+        setQrTableId((cur) => cur || all[0]?.id || '');
+      })
+      .catch(() => undefined);
+    api<{ categories: { items: { id: string; name: string; pricePaise: number }[] }[] }>('/api/restaurant/menu')
+      .then((r) => setDishes(r.categories.flatMap((c) => c.items)))
+      .catch(() => undefined);
+  }, []);
   const [generatedQr, setGeneratedQr] = React.useState<any>(null);
 
   const [priceItemName, setPriceItemName] = React.useState('');
   const [pricePlatform, setPricePlatform] = React.useState<'SWIGGY' | 'ZOMATO' | 'OWN'>('SWIGGY');
-  const [priceOverridePaise, setPriceOverridePaise] = React.useState(32000);
+  const [priceOverrideRupees, setPriceOverrideRupees] = React.useState('');
 
   const [configUsername, setConfigUsername] = React.useState('');
   const [configApiKey, setConfigApiKey] = React.useState('');
@@ -66,10 +81,10 @@ export function OnlineOrdersPage({ defaultTab = 'LIVE_FEED' }: OnlineOrdersPageP
     try {
       const headers = { 'X-Business-Id': getCurrentBusinessId() ?? '' };
       const [ordRes, menuRes, reconRes, cfgRes] = await Promise.all([
-        fetch('/api/online-orders/orders?branchId=branch_main', { headers }).then((r) => r.json()).catch(() => ({ data: [] })),
-        fetch('/api/online-orders/menu-mappings?branchId=branch_main', { headers }).then((r) => r.json()).catch(() => ({ data: [] })),
-        fetch('/api/online-orders/reconciliation?branchId=branch_main', { headers }).then((r) => r.json()).catch(() => ({ data: null })),
-        fetch('/api/online-orders/config?branchId=branch_main', { headers }).then((r) => r.json()).catch(() => ({ data: null })),
+        fetch('/api/online-orders/orders', { headers }).then((r) => r.json()).catch(() => ({ data: [] })),
+        fetch('/api/online-orders/menu-mappings', { headers }).then((r) => r.json()).catch(() => ({ data: [] })),
+        fetch('/api/online-orders/reconciliation', { headers }).then((r) => r.json()).catch(() => ({ data: null })),
+        fetch('/api/online-orders/config', { headers }).then((r) => r.json()).catch(() => ({ data: null })),
       ]);
 
       if (ordRes.success) setOrders(ordRes.data);
@@ -102,7 +117,7 @@ export function OnlineOrdersPage({ defaultTab = 'LIVE_FEED' }: OnlineOrdersPageP
       await fetch(`/api/online-orders/orders/${orderId}/reject`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Business-Id': getCurrentBusinessId() ?? '' },
-        body: JSON.stringify({ reason: 'Kitchen capacity full' }),
+        body: JSON.stringify({ reason: window.prompt('Reason for rejecting this order', 'Kitchen capacity full') || 'Kitchen capacity full' }),
       });
       fetchOrders();
     } catch (err) {
@@ -127,7 +142,7 @@ export function OnlineOrdersPage({ defaultTab = 'LIVE_FEED' }: OnlineOrdersPageP
       await fetch(`/api/online-orders/orders/${orderId}/dispatched`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Business-Id': getCurrentBusinessId() ?? '' },
-        body: JSON.stringify({ name: 'Rahul Sharma (Delivery Partner)', phone: '9876543210' }),
+        body: JSON.stringify({ name: window.prompt('Delivery partner name (optional)') || undefined, phone: window.prompt('Delivery partner phone (optional)') || undefined }),
       });
       fetchOrders();
     } catch (err) {
@@ -141,7 +156,6 @@ export function OnlineOrdersPage({ defaultTab = 'LIVE_FEED' }: OnlineOrdersPageP
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Business-Id': getCurrentBusinessId() ?? '' },
         body: JSON.stringify({
-          branchId: 'branch_main',
           itemId,
           isAvailable: !currentAvail,
         }),
@@ -154,41 +168,29 @@ export function OnlineOrdersPage({ defaultTab = 'LIVE_FEED' }: OnlineOrdersPageP
 
   const handleGenerateQr = async (e: React.FormEvent) => {
     e.preventDefault();
+    setActionError(null);
+    if (!qrTableId) return setActionError('Add a table first (Restaurant → Tables)');
     try {
-      const res = await fetch('/api/online-orders/table-qr', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Business-Id': getCurrentBusinessId() ?? '' },
-        body: JSON.stringify({ branchId: 'branch_main', tableId: qrTableId }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        setGeneratedQr(data.data);
-      }
+      const data = await api<{ data: unknown }>('/api/online-orders/table-qr', { body: { tableId: qrTableId } });
+      setGeneratedQr(data.data);
     } catch (err) {
-      console.error(err);
+      setActionError(err instanceof ApiError ? err.message : 'Could not create the table QR');
     }
   };
 
   const handleSavePriceOverride = async (e: React.FormEvent) => {
     e.preventDefault();
+    setActionError(null);
+    const pricePaise = Math.round(Number(priceOverrideRupees) * 100);
+    if (!priceItemName) return setActionError('Choose a dish');
+    if (!Number.isFinite(pricePaise) || pricePaise <= 0) return setActionError('Enter the platform price');
     try {
-      const res = await fetch('/api/online-orders/menu-mappings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Business-Id': getCurrentBusinessId() ?? '' },
-        body: JSON.stringify({
-          branchId: 'branch_main',
-          itemId: priceItemName || 'item_biryani',
-          platform: pricePlatform,
-          pricePaise: Number(priceOverridePaise),
-          isAvailable: true,
-        }),
-      });
-      if (res.ok) {
-        setIsPriceModalOpen(false);
-        fetchOrders();
-      }
+      await api('/api/online-orders/menu-mappings', { body: { itemId: priceItemName, platform: pricePlatform, pricePaise, isAvailable: true } });
+      setIsPriceModalOpen(false);
+      setPriceOverrideRupees('');
+      fetchOrders();
     } catch (err) {
-      console.error(err);
+      setActionError(err instanceof ApiError ? err.message : 'Could not save the price');
     }
   };
 
@@ -199,7 +201,6 @@ export function OnlineOrdersPage({ defaultTab = 'LIVE_FEED' }: OnlineOrdersPageP
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Business-Id': getCurrentBusinessId() ?? '' },
         body: JSON.stringify({
-          branchId: 'branch_main',
           provider: 'URBANPIPER',
           username: configUsername,
           apiKeyEncrypted: configApiKey,
@@ -609,7 +610,13 @@ export function OnlineOrdersPage({ defaultTab = 'LIVE_FEED' }: OnlineOrdersPageP
             <DialogTitle>Generate Dine-In Table QR</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleGenerateQr} className="space-y-4">
-            <Input label="Table ID / Name" value={qrTableId} onChange={(e) => setQrTableId(e.target.value)} required />
+            <label className="block text-sm font-medium text-foreground">Table
+              <select className="mt-1 h-10 w-full rounded-[10px] border border-input bg-background px-2 text-sm" value={qrTableId} onChange={(e) => setQrTableId(e.target.value)} required>
+                {tables.length === 0 && <option value="">No tables yet</option>}
+                {tables.map((t) => (<option key={t.id} value={t.id}>{t.name}</option>))}
+              </select>
+            </label>
+            {actionError && <p role="alert" className="text-sm text-danger">{actionError}</p>}
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" onClick={() => setIsQrModalOpen(false)}>Cancel</Button>
               <Button type="submit">Generate QR Code</Button>
@@ -625,7 +632,12 @@ export function OnlineOrdersPage({ defaultTab = 'LIVE_FEED' }: OnlineOrdersPageP
             <DialogTitle>Set Platform Price Override</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSavePriceOverride} className="space-y-4">
-            <Input label="Item ID / Name" value={priceItemName} onChange={(e) => setPriceItemName(e.target.value)} required />
+            <label className="block text-sm font-medium text-foreground">Dish
+              <select className="mt-1 h-10 w-full rounded-[10px] border border-input bg-background px-2 text-sm" value={priceItemName} onChange={(e) => setPriceItemName(e.target.value)} required>
+                <option value="">Choose a dish…</option>
+                {dishes.map((d) => (<option key={d.id} value={d.id}>{d.name} (menu {formatIndianCurrency(d.pricePaise)})</option>))}
+              </select>
+            </label>
             <div className="space-y-1.5">
               <label className="text-xs font-medium text-muted-foreground">Platform</label>
               <select
@@ -638,7 +650,8 @@ export function OnlineOrdersPage({ defaultTab = 'LIVE_FEED' }: OnlineOrdersPageP
                 <option value="OWN">Own Website / QR</option>
               </select>
             </div>
-            <Input label="Price (Paise)" type="number" value={priceOverridePaise} onChange={(e) => setPriceOverridePaise(Number(e.target.value))} required />
+            <Input label="Platform price ₹" inputMode="decimal" value={priceOverrideRupees} onChange={(e) => setPriceOverrideRupees(e.target.value.replace(/[^0-9.]/g, ''))} required />
+            {actionError && <p role="alert" className="text-sm text-danger">{actionError}</p>}
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" onClick={() => setIsPriceModalOpen(false)}>Cancel</Button>
               <Button type="submit">Save Override</Button>

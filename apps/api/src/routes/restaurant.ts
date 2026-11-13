@@ -186,18 +186,23 @@ restaurantRoutes.get('/kds', async (c) => {
 // 10. POST /api/restaurant/kot/item-status
 restaurantRoutes.post('/kot/item-status', async (c) => {
   const stub = getStub(c);
-  const body = await c.req.json();
-  const { kotItemId, status, reason } = body;
-  const userId = c.get('userId') || 'user_default';
-  const res = await (stub as any).updateRestaurantKotItemStatus(kotItemId, status, reason, userId);
+  const parsed = z
+    .object({ kotItemId: z.string().min(1).max(64), status: z.enum(['PREPARING', 'READY', 'SERVED', 'CANCELLED']), reason: z.string().max(200).optional() })
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Invalid status' }, 400);
+  const { kotItemId, status, reason } = parsed.data;
+  const res = await (stub as any).updateRestaurantKotItemStatus(kotItemId, status, reason, c.get('userId'));
   return c.json(res);
 });
 
 // 11. POST /api/restaurant/kot/status
 restaurantRoutes.post('/kot/status', async (c) => {
   const stub = getStub(c);
-  const body = await c.req.json();
-  const { kotId, status } = body;
+  const parsed = z
+    .object({ kotId: z.string().min(1).max(64), status: z.enum(['PREPARING', 'READY', 'SERVED']) })
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Invalid status' }, 400);
+  const { kotId, status } = parsed.data;
   const res = await (stub as any).updateRestaurantKotStatus(kotId, status);
   return c.json(res);
 });

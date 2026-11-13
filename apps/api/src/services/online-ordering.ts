@@ -201,18 +201,33 @@ export class OnlineOrderService {
     pricePaise: number;
     isAvailable?: boolean;
   }) {
-    const id = `omm_${newId()}`;
     const now = new Date().toISOString();
     const avail = params.isAvailable !== false ? 1 : 0;
+    // The screen picks a dish; the platform price belongs to its product.
+    const dish = this.sql.exec('SELECT item_id FROM menu_items WHERE id = ?', params.itemId).toArray()[0] as { item_id: string } | undefined;
+    const itemId = dish?.item_id ?? params.itemId;
+    if (this.sql.exec('SELECT id FROM items WHERE id = ?', itemId).toArray().length === 0) throw new Error('Dish or product not found');
 
-    this.sql.exec(
-      `INSERT INTO online_menu_mappings (
-        id, branch_id, item_id, platform, platform_item_id, price_paise, is_available, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      id, params.branchId, params.itemId, params.platform, params.platformItemId || '', Math.trunc(params.pricePaise), avail, now, now,
-    );
+    // One price per product per platform: update when it already exists.
+    const existing = this.sql
+      .exec('SELECT id FROM online_menu_mappings WHERE branch_id = ? AND item_id = ? AND platform = ?', params.branchId, itemId, params.platform)
+      .toArray()[0] as { id: string } | undefined;
+    const id = existing?.id ?? `omm_${newId()}`;
+    if (existing) {
+      this.sql.exec(
+        'UPDATE online_menu_mappings SET platform_item_id = ?, price_paise = ?, is_available = ?, updated_at = ? WHERE id = ?',
+        params.platformItemId || '', Math.trunc(params.pricePaise), avail, now, id,
+      );
+    } else {
+      this.sql.exec(
+        `INSERT INTO online_menu_mappings (
+          id, branch_id, item_id, platform, platform_item_id, price_paise, is_available, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, params.branchId, itemId, params.platform, params.platformItemId || '', Math.trunc(params.pricePaise), avail, now, now,
+      );
+    }
 
-    return { id, ...params, isAvailable: avail === 1 };
+    return { id, ...params, itemId, isAvailable: avail === 1 };
   }
 
   listMenuMappings(branchId: string, platform?: string) {

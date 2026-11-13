@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Env } from '../types';
 import { requirePublicBusinessId, verifyOrderWebhook } from '../middleware/entitlement';
 import type { BusinessVariables } from '../middleware/tenant';
+import { locate } from './location';
 
 export const onlineOrdersRouter = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
 
@@ -14,6 +15,12 @@ function getStub(c: any) {
       c.env.BUSINESS_DO.idFromName(requirePublicBusinessId(c)),
     )
   );
+}
+
+/** The real branch for this request (validated; never a made-up id like 'branch_main'). */
+async function branchFor(c: any, wanted?: string | null): Promise<string> {
+  if (!c.get('businessStub')) return wanted || '';
+  return (await locate(c, { branchId: wanted || null })).branchId;
 }
 
 // Schemas
@@ -41,7 +48,7 @@ const webhookSchema = z.object({
 });
 
 const configSchema = z.object({
-  branchId: z.string().min(1),
+  branchId: z.string().max(64).optional(),
   provider: z.enum(['URBANPIPER', 'DIRECT']).optional(),
   apiKeyEncrypted: z.string().optional(),
   username: z.string().optional(),
@@ -52,7 +59,7 @@ const configSchema = z.object({
 });
 
 const menuMappingSchema = z.object({
-  branchId: z.string().min(1),
+  branchId: z.string().max(64).optional(),
   itemId: z.string().min(1),
   platform: z.enum(['SWIGGY', 'ZOMATO', 'OWN']),
   platformItemId: z.string().optional(),
@@ -61,13 +68,13 @@ const menuMappingSchema = z.object({
 });
 
 const itemToggleSchema = z.object({
-  branchId: z.string().min(1),
+  branchId: z.string().max(64).optional(),
   itemId: z.string().min(1),
   isAvailable: z.boolean(),
 });
 
 const tableQrSchema = z.object({
-  branchId: z.string().min(1),
+  branchId: z.string().max(64).optional(),
   tableId: z.string().min(1),
 });
 
@@ -149,7 +156,7 @@ onlineOrdersRouter.post('/orders/:id/dispatched', async (c) => {
 
 onlineOrdersRouter.get('/config', async (c) => {
   const stub = getStub(c);
-  const branchId = c.req.query('branchId') || 'branch_default';
+  const branchId = await branchFor(c, c.req.query('branchId'));
   const config = await stub.getOnlineOrderConfig(branchId);
   return c.json({ success: true, data: config });
 });
@@ -161,13 +168,13 @@ onlineOrdersRouter.post('/config', async (c) => {
   if (!parsed.success) {
     return c.json({ success: false, error: parsed.error.issues[0]?.message }, 400);
   }
-  const result = await stub.saveOnlineOrderConfig(parsed.data);
+  const result = await stub.saveOnlineOrderConfig({ ...parsed.data, branchId: await branchFor(c, parsed.data.branchId) });
   return c.json({ success: true, data: result }, 201);
 });
 
 onlineOrdersRouter.get('/menu-mappings', async (c) => {
   const stub = getStub(c);
-  const branchId = c.req.query('branchId') || 'branch_default';
+  const branchId = await branchFor(c, c.req.query('branchId'));
   const platform = c.req.query('platform');
   const mappings = await stub.listOnlineMenuMappings(branchId, platform);
   return c.json({ success: true, data: mappings });
@@ -180,8 +187,12 @@ onlineOrdersRouter.post('/menu-mappings', async (c) => {
   if (!parsed.success) {
     return c.json({ success: false, error: parsed.error.issues[0]?.message }, 400);
   }
-  const result = await stub.saveOnlineMenuMapping(parsed.data);
-  return c.json({ success: true, data: result }, 201);
+  try {
+    const result = await stub.saveOnlineMenuMapping({ ...parsed.data, branchId: await branchFor(c, parsed.data.branchId) });
+    return c.json({ success: true, data: result }, 201);
+  } catch (e) {
+    return c.json({ success: false, error: e instanceof Error ? e.message : 'Could not save the price' }, 400);
+  }
 });
 
 onlineOrdersRouter.post('/item-toggle', async (c) => {
@@ -192,7 +203,7 @@ onlineOrdersRouter.post('/item-toggle', async (c) => {
     return c.json({ success: false, error: parsed.error.issues[0]?.message }, 400);
   }
   const result = await stub.toggleOnlineItemAvailability(
-    parsed.data.branchId,
+    await branchFor(c, parsed.data.branchId),
     parsed.data.itemId,
     parsed.data.isAvailable,
   );
@@ -217,7 +228,7 @@ onlineOrdersRouter.post('/table-qr', async (c) => {
   if (!parsed.success) {
     return c.json({ success: false, error: parsed.error.issues[0]?.message }, 400);
   }
-  const result = await stub.generateTableQr(parsed.data.branchId, parsed.data.tableId);
+  const result = await stub.generateTableQr(await branchFor(c, parsed.data.branchId), parsed.data.tableId);
   return c.json({ success: true, data: result }, 201);
 });
 
