@@ -1,3 +1,4 @@
+import { moneyAccountFor, recordPaymentRow } from './payment-record';
 import { allocateDocNumber } from './numbering';
 import {
   Decimal,
@@ -312,6 +313,24 @@ export class InvoiceService {
       paidAmountPaise: paidPaise,
       narration: `Sales Invoice ${invoiceNo} to ${input.partyName}`,
     });
+
+    // Money received at billing time also gets a payments row (Payments Received, mode totals, receipts).
+    // The journal above already booked it; the account matches PostingService (UPI/BANK → bank, else cash).
+    if (paidPaise > 0) {
+      const mode = !input.paymentMode || input.paymentMode === 'CREDIT' ? 'CASH' : input.paymentMode;
+      recordPaymentRow(this.sql, {
+        branchId: input.branchId,
+        partyId: String(input.partyId),
+        type: 'IN',
+        mode,
+        amountPaise: paidPaise,
+        date: input.date,
+        invoiceId,
+        accountId: moneyAccountFor(this.sql, mode === 'BANK' || mode === 'UPI' ? 'BANK' : 'CASH', input.paymentAccountId),
+        notes: `Received with ${invoiceNo}`,
+        createdById: input.createdById,
+      });
+    }
 
     // 4. Generate Public Share Token
     const shareToken = this.generateShareToken();

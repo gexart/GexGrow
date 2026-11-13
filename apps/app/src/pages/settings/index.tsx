@@ -33,7 +33,7 @@ export function SettingsPage() {
   >([]);
   useEffect(() => {
     if (!company) return;
-    api<{ branches: Record<string, unknown>[] }>('/api/settings/branches')
+    api<{ branches: Record<string, unknown>[] }>('/api/settings/locations')
       .then((r) =>
         setBranches(
           r.branches.map((b) => ({

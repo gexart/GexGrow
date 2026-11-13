@@ -65,7 +65,7 @@ export function CreateSalesInvoicePage() {
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
-    api<{ branches: Branch[] }>('/api/settings/branches')
+    api<{ branches: Branch[] }>('/api/settings/locations')
       .then((r) => {
         setBranches(r.branches ?? []);
         if (r.branches?.[0]) setBranchId(r.branches[0].id);

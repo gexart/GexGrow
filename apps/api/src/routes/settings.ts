@@ -44,6 +44,14 @@ settingsRoutes.post('/branches', async (c) => {
   return c.json(branch, 201);
 });
 
+// GET /api/settings/locations — the business's branches, readable by every business (Billing core).
+// (/settings/branches stays with the Multi-Branch module for creating more branches.)
+settingsRoutes.get('/locations', async (c) => {
+  const stub = getStub(c);
+  const branches = await (stub as any).listBranches();
+  return c.json({ branches });
+});
+
 // 3. GET /api/settings/config
 settingsRoutes.get('/config', async (c) => {
   const stub = getStub(c);

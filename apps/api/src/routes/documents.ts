@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { isTradeDocType, TRADE_DOC_TYPES } from '@gexpro/shared';
 import type { Env } from '../types';
+import { locate } from './location';
 import type { BusinessVariables } from '../middleware/tenant';
 
 /**
@@ -24,7 +25,8 @@ const lineSchema = z.object({
 });
 const createSchema = z.object({
   docType: z.enum(TRADE_DOC_TYPES),
-  branchId: z.string().min(1).max(64),
+  /** optional: defaults to the business's default branch */
+  branchId: z.string().min(1).max(64).optional(),
   partyId: z.string().min(1).max(64),
   date,
   validUntil: date.optional(),
@@ -66,7 +68,8 @@ documentRoutes.post('/', async (c) => {
   const parsed = createSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: 'Validation failed', details: parsed.error.flatten() }, 400);
   try {
-    const document = await stubOf(c).createTradeDocument({ ...parsed.data, createdById: userIdOf(c) });
+    const { branchId } = await locate(c, { branchId: parsed.data.branchId });
+    const document = await stubOf(c).createTradeDocument({ ...parsed.data, branchId, createdById: userIdOf(c) });
     return c.json({ document }, 201);
   } catch (e) {
     return fail(c, e);

@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { locate } from './location';
 import { z } from 'zod';
 import type { Env } from '../types';
 import type { BusinessVariables } from '../middleware/tenant';
@@ -75,7 +76,8 @@ salesRoutes.get('/invoices/:id', async (c) => {
 // 3. CREATE INVOICE
 const createInvoiceSchema = z.object({
   invoiceType: z.enum(['REGULAR', 'BILL_OF_SUPPLY', 'EXPORT', 'SEZ']).default('REGULAR'),
-  branchId: z.string().min(1),
+  /** optional: defaults to the business's default branch */
+  branchId: z.string().min(1).optional(),
   warehouseId: z.string().min(1).optional(),
   partyId: z.string().optional(),
   partyName: z.string().min(1, 'Customer name is required'),
@@ -134,8 +136,11 @@ salesRoutes.post('/invoices', async (c) => {
   const userId = String(c.get('userId') ?? 'system');
 
   try {
+    const loc = await locate(c, { branchId: parsed.data.branchId, warehouseId: parsed.data.warehouseId });
     const result = await stub.createSalesInvoice({
       ...parsed.data,
+      branchId: loc.branchId,
+      warehouseId: loc.warehouseId ?? undefined,
       createdById: userId,
     });
     return c.json({ ok: true, ...result }, 201);

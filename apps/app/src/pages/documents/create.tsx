@@ -34,7 +34,7 @@ export function TradeDocCreatePage({ docType }: { docType: TradeDocType }) {
   const dirty = Boolean(party) || lines.some((l) => l.name);
 
   React.useEffect(() => {
-    api<{ branches: Branch[] }>('/api/settings/branches')
+    api<{ branches: Branch[] }>('/api/settings/locations')
       .then((r) => {
         setBranches(r.branches ?? []);
         if (r.branches?.[0]) setBranchId(r.branches[0].id);
