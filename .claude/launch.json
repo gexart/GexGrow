@@ -4,20 +4,42 @@
     {
       "name": "api",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@gexpro/api", "dev"],
+      "runtimeArgs": [
+        "--filter",
+        "@gexpro/api",
+        "dev"
+      ],
       "port": 8788
     },
     {
       "name": "app",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@gexpro/app", "dev"],
+      "runtimeArgs": [
+        "--filter",
+        "@gexpro/app",
+        "dev"
+      ],
       "port": 5173
     },
     {
       "name": "web",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@gexpro/web", "dev"],
+      "runtimeArgs": [
+        "--filter",
+        "@gexpro/web",
+        "dev"
+      ],
       "port": 4321
+    },
+    {
+      "name": "admin",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@gexpro/admin",
+        "dev"
+      ],
+      "port": 5174
     }
   ]
 }
