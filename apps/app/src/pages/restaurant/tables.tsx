@@ -45,6 +45,12 @@ export function RestaurantTablesPage() {
   const [paxInput, setPaxInput] = useState<number>(2);
   const [stewardInput, setStewardInput] = useState<string>('');
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [layoutForm, setLayoutForm] = useState<null | 'area' | 'table'>(null);
+  const [layoutName, setLayoutName] = useState('');
+  const [layoutSeats, setLayoutSeats] = useState('4');
+  const [layoutBusy, setLayoutBusy] = useState(false);
+  const [layoutError, setLayoutError] = useState<string | null>(null);
 
   // Menu items for punching orders
   const [quickMenu, setQuickMenu] = useState<{ id: string; name: string; pricePaise: number; station: string; isVeg: boolean }[]>([]);
@@ -75,7 +81,34 @@ export function RestaurantTablesPage() {
         setLoadError(null);
       })
       .catch(() => setLoadError('Could not load tables. Check your connection and refresh.'));
-  }, []);
+  }, [reloadKey]);
+
+  const saveLayout = async () => {
+    const name = layoutName.trim();
+    if (!name) return setLayoutError(layoutForm === 'area' ? 'Enter an area name' : 'Enter a table number');
+    const seats = Math.trunc(Number(layoutSeats));
+    if (layoutForm === 'table' && (!Number.isFinite(seats) || seats < 1 || seats > 50)) return setLayoutError('Seats must be 1 to 50');
+    if (layoutForm === 'table' && activeFloor?.tables.some((t) => t.tableNo.toLowerCase() === name.toLowerCase())) {
+      return setLayoutError('A table with this number already exists in this area');
+    }
+    setLayoutBusy(true);
+    setLayoutError(null);
+    try {
+      const res = await fetch(layoutForm === 'area' ? '/api/restaurant/floors' : '/api/restaurant/tables', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Business-Id': getCurrentBusinessId() ?? '', 'X-Requested-With': 'gexpro' },
+        body: JSON.stringify(layoutForm === 'area' ? { name, sortOrder: floors.length } : { floorId: activeFloor?.id, tableNo: name, capacity: seats }),
+      });
+      if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error || 'Could not save');
+      setLayoutForm(null);
+      setLayoutName('');
+      setReloadKey((k) => k + 1);
+    } catch (e) {
+      setLayoutError(e instanceof Error ? e.message : 'Could not save');
+    } finally {
+      setLayoutBusy(false);
+    }
+  };
 
   const activeFloor = floors.find((f) => f.id === activeFloorId) || floors[0];
   const allTables = floors.flatMap((f) => f.tables);
@@ -227,7 +260,55 @@ export function RestaurantTablesPage() {
               {fl.name} ({fl.tables.length})
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => {
+              setLayoutForm('area');
+              setLayoutName('');
+              setLayoutError(null);
+            }}
+            className="px-3 py-2 rounded-xl text-sm font-semibold text-flux-orange hover:bg-muted whitespace-nowrap"
+          >
+            + Area
+          </button>
+          {activeFloor && (
+            <button
+              type="button"
+              onClick={() => {
+                setLayoutForm('table');
+                setLayoutName(`T${allTables.length + 1}`);
+                setLayoutSeats('4');
+                setLayoutError(null);
+              }}
+              className="px-3 py-2 rounded-xl text-sm font-semibold text-flux-orange hover:bg-muted whitespace-nowrap"
+            >
+              + Table
+            </button>
+          )}
         </div>
+        {layoutForm && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void saveLayout();
+            }}
+            className="w-full flex flex-wrap items-end gap-2 rounded-xl border border-border bg-card p-3"
+          >
+            <label className="text-xs font-medium text-foreground">
+              {layoutForm === 'area' ? 'Area name (e.g. AC Hall, Rooftop)' : `Table number in ${activeFloor?.name ?? ''}`}
+              <input autoFocus value={layoutName} onChange={(e) => setLayoutName(e.target.value)} maxLength={layoutForm === 'area' ? 60 : 20} className="mt-1 block h-10 w-56 rounded-[10px] border border-input bg-background px-3 text-sm" />
+            </label>
+            {layoutForm === 'table' && (
+              <label className="text-xs font-medium text-foreground">
+                Seats
+                <input inputMode="numeric" value={layoutSeats} onChange={(e) => setLayoutSeats(e.target.value.replace(/\D/g, ''))} className="mt-1 block h-10 w-20 rounded-[10px] border border-input bg-background px-3 text-sm" />
+              </label>
+            )}
+            <Button type="submit" disabled={layoutBusy}>{layoutBusy ? 'Saving…' : 'Save'}</Button>
+            <Button type="button" variant="secondary" onClick={() => setLayoutForm(null)}>Cancel</Button>
+            {layoutError && <p role="alert" className="w-full text-xs text-danger">{layoutError}</p>}
+          </form>
+        )}
 
         <div className="flex items-center gap-2 text-xs flex-wrap">
           <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-card border border-border">
