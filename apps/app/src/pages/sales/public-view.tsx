@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
-import { Printer, ShieldCheck, QrCode, ExternalLink, Check, Copy } from 'lucide-react';
+import { Printer, ShieldCheck, ExternalLink, Check, Copy } from 'lucide-react';
 import { Button, Logo, StatusPill } from '@gexpro/ui';
 import { formatIndianCurrency } from '@gexpro/shared';
 import { InvoicePrintView } from '../../components/sales/invoice-print-view';
@@ -60,14 +60,14 @@ export function PublicInvoiceViewPage() {
   const isCancelled = Boolean(invoice.is_cancelled);
 
   const amountToPay = (balancePaise > 0 ? balancePaise / 100 : totalPaise / 100).toFixed(2);
-  const defaultUpi = bank?.upiId || 'gexpro@okhdfcbank';
-
-  const upiQrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(
-    upiDeepLink || `upi://pay?pa=${defaultUpi}&pn=${encodeURIComponent(business?.name || 'GexGrow')}&am=${amountToPay}&cu=INR`,
-  )}`;
+  // Only the seller's own UPI (from the bank chosen on the invoice). No fallback UPI, no third-party QR service.
+  const sellerUpi: string | null = bank?.upiId || null;
+  const payLink: string | null =
+    upiDeepLink || (sellerUpi ? `upi://pay?pa=${encodeURIComponent(sellerUpi)}&pn=${encodeURIComponent(business?.name || '')}&am=${amountToPay}&cu=INR` : null);
 
   const handleCopyUpi = () => {
-    navigator.clipboard.writeText(defaultUpi);
+    if (!sellerUpi) return;
+    void navigator.clipboard.writeText(sellerUpi);
     setCopiedUpi(true);
     setTimeout(() => setCopiedUpi(false), 2000);
   };
@@ -118,10 +118,10 @@ export function PublicInvoiceViewPage() {
                   : `Due by ${new Date(invoice.due_date || invoice.invoice_date).toLocaleDateString('en-IN')}`}
               </p>
 
-              {!isPaid && !isCancelled && (
+              {!isPaid && !isCancelled && payLink && (
                 <div className="pt-2 flex flex-wrap items-center gap-2">
                   <a
-                    href={upiDeepLink || `upi://pay?pa=${defaultUpi}&pn=${encodeURIComponent(business?.name || '')}&am=${amountToPay}&cu=INR`}
+                    href={payLink}
                     className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs px-4 py-2.5 shadow transition-colors"
                   >
                     <ExternalLink className="h-4 w-4" /> Pay with UPI App (GPay/PhonePe/Paytm)
@@ -131,20 +131,12 @@ export function PublicInvoiceViewPage() {
                     className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-muted text-muted-foreground transition-colors"
                   >
                     {copiedUpi ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-                    {copiedUpi ? 'Copied UPI ID' : `Copy UPI: ${defaultUpi}`}
+                    {copiedUpi ? 'Copied UPI ID' : `Copy UPI: ${sellerUpi ?? ''}`}
                   </button>
                 </div>
               )}
             </div>
 
-            {!isPaid && !isCancelled && (
-              <div className="flex flex-col items-center p-3 rounded-xl border border-dashed border-border bg-slate-50 dark:bg-slate-900">
-                <img src={upiQrUrl} alt="UPI QR Code" className="w-32 h-32 rounded-lg" />
-                <span className="text-[11px] font-medium text-muted-foreground mt-2 flex items-center gap-1">
-                  <QrCode className="h-3.5 w-3.5" /> Scan to pay ₹{amountToPay}
-                </span>
-              </div>
-            )}
           </div>
         </div>
 

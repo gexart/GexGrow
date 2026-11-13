@@ -120,6 +120,7 @@ describe('Security: tenant isolation', () => {
     '/api/online-orders/orders',
     '/api/offline/devices',
     '/api/documents?type=QUOTATION',
+    '/api/payments?type=IN',
     '/api/platform/approvals/requests',
   ])('user of A gets 403 on business B: %s', async (path) => {
     const res = await get(env, path, { Authorization: `Bearer ${await token('u_a')}`, 'X-Business-Id': 'biz_b' });

@@ -63,3 +63,55 @@ export function recordPaymentRow(sql: NumberingSql, p: PaymentRowInput): { id: s
   );
   return { id, paymentNo: docNumber };
 }
+
+export interface ListPaymentsParams {
+  type: 'IN' | 'OUT';
+  startDate?: string;
+  endDate?: string;
+  mode?: string;
+  search?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/** Payments Received / Made with party name, linked invoice number, per-mode totals. */
+export function listPayments(sql: NumberingSql, p: ListPaymentsParams) {
+  let where = 'WHERE p.type = ?';
+  const args: unknown[] = [p.type];
+  if (p.startDate) {
+    where += ' AND p.date >= ?';
+    args.push(p.startDate);
+  }
+  if (p.endDate) {
+    where += ' AND p.date <= ?';
+    args.push(p.endDate);
+  }
+  if (p.mode) {
+    where += ' AND p.mode = ?';
+    args.push(p.mode);
+  }
+  if (p.search) {
+    const q = `%${p.search.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+    where += " AND (p.payment_no LIKE ? ESCAPE '\\' OR pt.name LIKE ? ESCAPE '\\' OR p.reference_no LIKE ? ESCAPE '\\')";
+    args.push(q, q, q);
+  }
+  const from = 'FROM payments p LEFT JOIN parties pt ON pt.id = p.party_id LEFT JOIN invoices i ON i.id = p.invoice_id';
+  const byMode = rows(sql.exec(`SELECT p.mode AS mode, COUNT(*) AS n, COALESCE(SUM(p.amount_paise), 0) AS total ${from} ${where} GROUP BY p.mode`, ...args));
+  const limit = Math.min(Math.max(Math.trunc(p.limit ?? 50) || 50, 1), 500);
+  const offset = Math.max(Math.trunc(p.offset ?? 0) || 0, 0);
+  const payments = rows(
+    sql.exec(
+      `SELECT p.id, p.payment_no, p.date, p.mode, p.amount_paise, p.reference_no, p.notes, p.invoice_id, i.invoice_no, pt.name AS party_name
+       ${from} ${where} ORDER BY p.date DESC, p.created_at DESC LIMIT ? OFFSET ?`,
+      ...args, limit, offset,
+    ),
+  );
+  const totalPaise = byMode.reduce((s, r) => s + Number(r.total), 0);
+  const count = byMode.reduce((s, r) => s + Number(r.n), 0);
+  return {
+    payments,
+    totalCount: count,
+    totalPaise,
+    byMode: Object.fromEntries(byMode.map((r) => [String(r.mode), Number(r.total)])),
+  };
+}

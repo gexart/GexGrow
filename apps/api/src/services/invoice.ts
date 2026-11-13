@@ -26,7 +26,8 @@ export interface CreateInvoiceLineInput {
 export interface CreateInvoiceInput {
   invoiceType?: 'REGULAR' | 'BILL_OF_SUPPLY' | 'EXPORT' | 'SEZ';
   branchId: string;
-  warehouseId: string;
+  /** optional: defaults to the branch's default warehouse */
+  warehouseId?: string;
   partyId?: string;
   partyName: string;
   partyGstin?: string;
@@ -41,6 +42,10 @@ export interface CreateInvoiceInput {
   paidAmountPaise?: number;
   notes?: string;
   terms?: string;
+  shippingAddress?: string;
+  transport?: { transporter?: string; vehicleNo?: string; lrNo?: string };
+  bankAccountId?: string;
+  signatoryName?: string;
   createdById: string;
 }
 
@@ -146,6 +151,13 @@ export class InvoiceService {
     }
 
     const branch = this.getBranch(input.branchId);
+    if (!input.warehouseId) {
+      const wh = this.sql
+        .exec('SELECT id FROM warehouses WHERE branch_id = ? AND deleted_at IS NULL ORDER BY is_default DESC, created_at ASC LIMIT 1', input.branchId)
+        .toArray()[0] as { id: string } | undefined;
+      if (!wh) throw new Error('No warehouse for this branch');
+      input = { ...input, warehouseId: wh.id };
+    }
     const sellerStateCode = String(branch.state_code || '19');
     const buyerStateCode = String(input.partyStateCode || sellerStateCode);
 
@@ -222,6 +234,17 @@ export class InvoiceService {
       input.partyName, input.partyGstin ?? null, buyerStateCode, input.invoiceType || 'REGULAR', input.date, input.dueDate,
       subtotalPaise, discountPaise, taxTotalPaise, roundOffPaise, totalPaise, paidPaise, balancePaise, status,
       input.notes ?? null, input.terms ?? null, input.createdById, now, now,
+    );
+
+    // Print details: dispatch address (defaults to the customer's shipping address), transport, bank, signatory
+    const partyRow = this.sql.exec('SELECT shipping_address, billing_address FROM parties WHERE id = ?', input.partyId).toArray()[0] as
+      | { shipping_address: string | null; billing_address: string | null }
+      | undefined;
+    const shipTo = input.shippingAddress?.trim() || partyRow?.shipping_address || null;
+    const hasTransport = input.transport && (input.transport.transporter || input.transport.vehicleNo || input.transport.lrNo);
+    this.sql.exec(
+      'UPDATE invoices SET shipping_address = ?, transport_json = ?, bank_account_id = ?, signatory_name = ? WHERE id = ?',
+      shipTo, hasTransport ? JSON.stringify(input.transport) : null, input.bankAccountId ?? null, input.signatoryName?.trim() || null, invoiceId,
     );
 
     // 2. Insert Invoice Lines
@@ -344,9 +367,38 @@ export class InvoiceService {
     const tRow = this.sql.exec(`SELECT token, view_count FROM invoice_share_tokens WHERE invoice_id = ? LIMIT 1`, String(id)).toArray()[0];
     const shareToken = tRow ? String(tRow.token) : null;
 
+    // Printed seller branch (address / GSTIN / state) and the bank chosen on the invoice — never placeholders.
+    const branch = this.sql
+      .exec('SELECT name, code, gstin, state_code, address, phone FROM branches WHERE id = ?', String(inv.branch_id))
+      .toArray()[0] ?? null;
+    const bankRow = inv.bank_account_id
+      ? (this.sql
+          .exec('SELECT name, last_4, ifsc, branch, upi_id FROM bank_accounts WHERE id = ? AND deleted_at IS NULL', String(inv.bank_account_id))
+          .toArray()[0] as Record<string, unknown> | undefined)
+      : undefined;
+    const bank = bankRow
+      ? {
+          bankName: String(bankRow.name),
+          accountNumber: bankRow.last_4 ? `•••• ${String(bankRow.last_4)}` : '',
+          ifsc: bankRow.ifsc ? String(bankRow.ifsc) : '',
+          branch: bankRow.branch ? String(bankRow.branch) : undefined,
+          upiId: bankRow.upi_id ? String(bankRow.upi_id) : undefined,
+        }
+      : null;
+    const transport = (() => {
+      try {
+        return inv.transport_json ? JSON.parse(String(inv.transport_json)) : null;
+      } catch {
+        return null;
+      }
+    })();
+
     return {
       ...inv,
       lines,
+      branch,
+      bank,
+      transport,
       shareToken,
       amountInWords: amountInWords(new Decimal(inv.total_paise || 0).div(100)),
     };

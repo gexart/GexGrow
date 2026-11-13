@@ -49,6 +49,7 @@ import { TRADE_DOCS } from '@gexpro/shared';
 import { TradeDocListPage } from './pages/documents/list';
 import { TradeDocCreatePage } from './pages/documents/create';
 import { TradeDocViewPage } from './pages/documents/view';
+import { PaymentsPage } from './pages/payments';
 import { UpgradePage } from './pages/upgrade';
 
 function ModulePlaceholder({ title, description }: { title: string; description: string }) {
@@ -130,6 +131,8 @@ export function App() {
                     <Route key={`${d.type}-new`} path={`${d.route}/new`} element={<TradeDocCreatePage docType={d.type} />} />,
                     <Route key={`${d.type}-view`} path={`${d.route}/:id`} element={<TradeDocViewPage docType={d.type} />} />,
                   ])}
+                  <Route path="/payments/received" element={<PaymentsPage type="IN" />} />
+                  <Route path="/payments/made" element={<PaymentsPage type="OUT" />} />
                   <Route path="/sales" element={<SalesInvoicesPage />} />
                   <Route path="/sales/invoices" element={<SalesInvoicesPage />} />
                   <Route path="/sales/invoices/new" element={<CreateSalesInvoicePage />} />

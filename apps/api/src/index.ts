@@ -1,3 +1,4 @@
+import { paymentRoutes } from './routes/payments';
 import { documentRoutes } from './routes/documents';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
@@ -231,6 +232,7 @@ mountBusiness('/reports', reportRoutes);
 mountBusiness('/settings', settingsRoutes);
 mountBusiness('/notifications', notificationRoutes);
 mountBusiness('/documents', documentRoutes);
+mountBusiness('/payments', paymentRoutes);
 mountBusiness('/einvoice', einvoiceRouter);
 mountBusiness('/crm', crmRouter);
 mountBusiness('/hr', hrRouter);

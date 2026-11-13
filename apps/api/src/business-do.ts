@@ -3,6 +3,7 @@ import { applyColumnAdditions, BUSINESS_MIGRATION_SQL } from './db/business/migr
 import { allocateDocNumber, listSeriesSettings, saveSeriesSetting } from './services/numbering';
 import { TradeDocumentService, type CreateTradeDocInput, type ListTradeDocsParams } from './services/trade-documents';
 import { convertTradeDocument, type ConvertInput } from './services/trade-conversion';
+import { listPayments, type ListPaymentsParams } from './services/payment-record';
 import type { TradeDocStatus } from '@gexpro/shared';
 import { seedBusinessDatabase, SeedBusinessOptions } from './db/seeds/business';
 import { PartyService, PartyInput, PartyRecord } from './services/party';
@@ -659,6 +660,10 @@ export class BusinessDO extends DurableObject {
       this.accountingService.setInventoryValuationMethod(method);
       return { success: true, method };
     });
+  }
+
+  async listPayments(params: ListPaymentsParams): Promise<any> {
+    return listPayments((this.ctx.storage as any).sql, params);
   }
 
   // --- Trade documents: quotations, proforma, sales orders, challans, packing lists, purchase orders ---

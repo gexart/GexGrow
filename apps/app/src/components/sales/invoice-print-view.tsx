@@ -21,30 +21,13 @@ export interface InvoicePrintViewProps {
   printMode?: 'A4' | 'THERMAL_80MM';
 }
 
-export function InvoicePrintView({
-  invoice,
-  businessDetails = {
-    name: 'Gexart Technologies Pvt Ltd',
-    tradeName: 'GexGrow Cloud POS',
-    gstin: '19AABCU9603R1ZK',
-    stateCode: '19 (West Bengal)',
-    address: 'Park Street, Kolkata, West Bengal - 700016',
-    phone: '+91 98300 00000',
-    email: 'billing@gexgrow.com',
-  },
-  bankDetails = {
-    bankName: 'HDFC Bank Current Account',
-    accountNumber: '•••• •••• 4321',
-    ifsc: 'HDFC0000123',
-    branch: 'Park Street, Kolkata',
-    upiId: 'gexpro@okhdfcbank',
-  },
-  printMode = 'A4',
-}: InvoicePrintViewProps) {
-  const isInterState =
-    invoice.party_state_code &&
-    invoice.party_state_code !== '19' &&
-    !invoice.party_state_code.startsWith('19');
+export function InvoicePrintView({ invoice, businessDetails, bankDetails, printMode = 'A4' }: InvoicePrintViewProps) {
+  // Seller and bank come from the invoice API (company + branch, bank chosen on the invoice). Never placeholders.
+  const seller = businessDetails ??
+    invoice.seller ?? { name: '', stateCode: invoice.branch?.state_code ?? '', address: invoice.branch?.address ?? '', phone: invoice.branch?.phone ?? '' };
+  const bank: InvoicePrintViewProps['bankDetails'] | null = bankDetails ?? invoice.bank ?? null;
+  const sellerState = String(seller.stateCode || '').slice(0, 2);
+  const isInterState = Boolean(invoice.party_state_code && sellerState && String(invoice.party_state_code).slice(0, 2) !== sellerState);
 
   const totalPaise = Number(invoice.total_paise || 0);
   const totalRupees = totalPaise / 100;
@@ -52,20 +35,19 @@ export function InvoicePrintView({
   const paidPaise = Number(invoice.paid_amount_paise || 0);
 
   const cleanAmount = (balancePaise > 0 ? balancePaise / 100 : totalRupees).toFixed(2);
-  const upiQrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(
-    `upi://pay?pa=${bankDetails.upiId || 'gexpro@okhdfcbank'}&pn=${encodeURIComponent(
-      businessDetails.name,
-    )}&am=${cleanAmount}&cu=INR&tn=${encodeURIComponent(invoice.invoice_no)}`,
-  )}`;
+  // upi:// deep link (opens any UPI app on a phone). QR image rendering needs a local QR library — not sent to third parties.
+  const upiLink = bank?.upiId
+    ? `upi://pay?pa=${encodeURIComponent(bank.upiId)}&pn=${encodeURIComponent(seller.name)}&am=${cleanAmount}&cu=INR&tn=${encodeURIComponent(invoice.invoice_no)}`
+    : null;
 
   // 80mm Thermal Receipt Layout
   if (printMode === 'THERMAL_80MM') {
     return (
       <div className="w-[80mm] max-w-full mx-auto p-3 font-mono text-[11px] text-black bg-white leading-tight">
         <div className="text-center space-y-0.5 border-b border-black pb-2 mb-2">
-          <div className="font-bold text-sm tracking-wide">{businessDetails.name}</div>
-          <div>{businessDetails.address}</div>
-          <div>GSTIN: {businessDetails.gstin} | Ph: {businessDetails.phone}</div>
+          <div className="font-bold text-sm tracking-wide">{seller.name}</div>
+          <div>{seller.address}</div>
+          <div>GSTIN: {seller.gstin} | Ph: {seller.phone}</div>
         </div>
 
         <div className="text-center font-bold text-xs py-1 border-b border-dashed border-black">
@@ -142,11 +124,10 @@ export function InvoicePrintView({
         </div>
 
         {/* UPI QR */}
-        {bankDetails.upiId && (
+        {bank?.upiId && upiLink && (
           <div className="py-2 text-center border-b border-dashed border-black">
-            <div className="text-[9px] font-bold uppercase mb-1">Scan & Pay via UPI</div>
-            <img src={upiQrUrl} alt="UPI QR" className="h-24 w-24 mx-auto border border-black p-1" />
-            <div className="text-[9px] mt-1 font-mono">{bankDetails.upiId}</div>
+            <div className="text-[9px] font-bold uppercase mb-1">Pay via UPI</div>
+            <a href={upiLink} className="text-[10px] font-mono font-bold underline">{bank.upiId}</a>
           </div>
         )}
 
@@ -165,18 +146,18 @@ export function InvoicePrintView({
       <div className="flex justify-between items-start border-b-2 border-slate-900 pb-4">
         <div>
           <div className="text-xl font-extrabold tracking-tight text-slate-900">
-            {businessDetails.name}
+            {seller.name}
           </div>
-          {businessDetails.tradeName && (
-            <div className="text-xs font-semibold text-slate-600">{businessDetails.tradeName}</div>
+          {seller.tradeName && (
+            <div className="text-xs font-semibold text-slate-600">{seller.tradeName}</div>
           )}
-          <div className="text-[11px] text-slate-600 max-w-sm mt-1">{businessDetails.address}</div>
+          <div className="text-[11px] text-slate-600 max-w-sm mt-1">{seller.address}</div>
           <div className="text-[11px] font-medium text-slate-700 mt-1">
-            <span className="font-bold">GSTIN:</span> {businessDetails.gstin} |{' '}
-            <span className="font-bold">State:</span> {businessDetails.stateCode}
+            <span className="font-bold">GSTIN:</span> {seller.gstin} |{' '}
+            <span className="font-bold">State:</span> {seller.stateCode}
           </div>
           <div className="text-[11px] text-slate-600">
-            Ph: {businessDetails.phone} | Email: {businessDetails.email}
+            Ph: {seller.phone} | Email: {seller.email}
           </div>
         </div>
 
@@ -228,7 +209,12 @@ export function InvoicePrintView({
             Dispatch / Ship To
           </div>
           <div className="font-bold text-xs text-slate-900">{invoice.party_name}</div>
-          <div className="text-[11px] text-slate-600">Same as billing address</div>
+          <div className="text-[11px] text-slate-600 whitespace-pre-line">{invoice.shipping_address || 'Same as billing address'}</div>
+          {invoice.transport && (invoice.transport.transporter || invoice.transport.vehicleNo || invoice.transport.lrNo) && (
+            <div className="text-[11px] text-slate-600">
+              Transport: {[invoice.transport.transporter, invoice.transport.vehicleNo && `Vehicle ${invoice.transport.vehicleNo}`, invoice.transport.lrNo && `LR ${invoice.transport.lrNo}`].filter(Boolean).join(' · ')}
+            </div>
+          )}
           <div className="text-[11px] text-slate-600 pt-1">
             Reverse Charge Applicable: <span className="font-bold">NO</span>
           </div>
@@ -299,21 +285,20 @@ export function InvoicePrintView({
             </div>
           </div>
 
-          {/* Bank & Payment Info */}
-          <div className="flex items-start gap-4 p-3 rounded-lg border border-slate-200 bg-slate-50/80">
-            <img
-              src={upiQrUrl}
-              alt="UPI QR"
-              className="h-20 w-20 shrink-0 border border-slate-300 rounded bg-white p-1"
-            />
-            <div className="text-[11px] space-y-0.5">
+          {/* Bank & Payment Info (bank chosen on the invoice) */}
+          {bank && (
+            <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/80 text-[11px] space-y-0.5">
               <div className="font-bold text-slate-800">Bank Transfer / UPI Payment</div>
-              <div>Bank: <span className="font-medium">{bankDetails.bankName}</span></div>
-              <div>A/C No: <span className="font-mono font-bold">{bankDetails.accountNumber}</span></div>
-              <div>IFSC: <span className="font-mono font-bold">{bankDetails.ifsc}</span></div>
-              <div>UPI ID: <span className="font-mono font-bold text-primary">{bankDetails.upiId}</span></div>
+              <div>Bank: <span className="font-medium">{bank.bankName}</span></div>
+              {bank.accountNumber && <div>A/C No: <span className="font-mono font-bold">{bank.accountNumber}</span></div>}
+              {bank.ifsc && <div>IFSC: <span className="font-mono font-bold">{bank.ifsc}</span></div>}
+              {bank.upiId && upiLink && (
+                <div>
+                  UPI ID: <a href={upiLink} className="font-mono font-bold text-primary underline">{bank.upiId}</a>
+                </div>
+              )}
             </div>
-          </div>
+          )}
 
           {invoice.terms && (
             <div className="text-[10px] text-slate-500">
@@ -399,12 +384,12 @@ export function InvoicePrintView({
       {/* Signature Section */}
       <div className="flex justify-between items-end pt-8 mt-4 border-t border-slate-200">
         <div className="text-[10px] text-slate-400">
-          This is a computer-generated tax invoice issued by {businessDetails.name}.
+          This is a computer-generated tax invoice issued by {seller.name}.
         </div>
         <div className="text-center space-y-8">
-          <div className="text-[11px] font-bold text-slate-700">For {businessDetails.name}</div>
+          <div className="text-[11px] font-bold text-slate-700">For {seller.name}</div>
           <div className="text-[10px] text-slate-500 border-t border-slate-400 pt-1 px-6">
-            Authorized Signatory
+            {invoice.signatory_name ? `${invoice.signatory_name} · ` : ''}Authorised Signatory
           </div>
         </div>
       </div>

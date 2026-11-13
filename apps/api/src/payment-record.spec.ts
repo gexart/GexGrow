@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { recordPaymentRow, walkInPartyId } from './services/payment-record';
+import { listPayments, recordPaymentRow, walkInPartyId } from './services/payment-record';
 import { createSeededBusinessSql } from './test-utils/business-db';
 
 describe('payments table writes (real SQLite)', () => {
@@ -14,5 +14,13 @@ describe('payments table writes (real SQLite)', () => {
     expect(rows.map((r) => r.code)).toEqual(['1001', '1010']);
     expect(a.paymentNo).not.toBe(b.paymentNo);
     expect(() => recordPaymentRow(sql, { branchId, partyId: party, type: 'OUT', mode: 'CASH', amountPaise: 0, date: '2026-11-13', createdById: 'x' })).toThrow();
+    const list = listPayments(sql, { type: 'IN', startDate: '2026-11-01', endDate: '2026-11-30' });
+    expect(list.totalPaise).toBe(20000);
+    expect(list.byMode).toEqual({ CASH: 15000, UPI: 5000 });
+    expect(list.payments[0].party_name).toBe('Walk-in Customer');
+    expect(listPayments(sql, { type: 'OUT' }).totalCount).toBe(0);
+    expect(listPayments(sql, { type: 'IN', mode: 'UPI' }).totalPaise).toBe(5000);
+    expect(listPayments(sql, { type: 'IN', search: 'Walk-in' }).totalCount).toBe(2);
+    expect(listPayments(sql, { type: 'IN', search: '100%_x' }).totalCount).toBe(0);
   });
 });
