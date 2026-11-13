@@ -1,6 +1,6 @@
 /**
- * Authentication flows against a real SQLite D1 (real migrations): signup with verified mobile + email,
- * OTP login, password login, refresh rotation + theft detection, no account enumeration.
+ * Authentication flows against a real SQLite D1 (real migrations): email + password signup and login,
+ * email-code password reset, refresh rotation + theft detection, no account enumeration. No SMS OTP.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import app from './index';
@@ -24,81 +24,86 @@ const post = (env: TestEnv, path: string, body: unknown, headers: Record<string,
 /** Bypass the 30s resend cooldown between test steps. */
 const ageOtps = (env: TestEnv) => env.DB.raw.prepare("UPDATE otp_requests SET created_at = '2000-01-01T00:00:00.000Z'").run();
 
-async function signup(env: TestEnv, phone = '9830012345', email = 'owner@shop.in', password?: string) {
-  const p = (await (await post(env, '/api/auth/otp/request', { target: phone, channel: 'SMS', purpose: 'SIGNUP' })).json()) as { devCode: string };
-  const pv = (await (await post(env, '/api/auth/otp/verify-contact', { target: phone, channel: 'SMS', code: p.devCode })).json()) as { contactToken: string };
-  const e = (await (await post(env, '/api/auth/otp/request', { target: email, channel: 'EMAIL', purpose: 'SIGNUP' })).json()) as { devCode: string };
-  const ev = (await (await post(env, '/api/auth/otp/verify-contact', { target: email, channel: 'EMAIL', code: e.devCode })).json()) as { contactToken: string };
-  return post(env, '/api/auth/signup', { name: 'Riya Sen', phoneToken: pv.contactToken, emailToken: ev.contactToken, password });
+function signup(env: TestEnv, phone = '9830012345', email = 'owner@shop.in', password = 'Str0ngPassw0rd') {
+  return post(env, '/api/auth/signup', { name: 'Riya Sen', email, phone, password });
 }
 
-describe('Auth: signup, login and sessions', () => {
+describe('Auth: email + password signup, login, reset and sessions', () => {
   let env: TestEnv;
   beforeEach(() => {
     env = makeEnv();
   });
 
-  it('creates an account only after BOTH mobile and email are verified', async () => {
+  it('creates an account with email + password; mobile stored as contact', async () => {
     const res = await signup(env);
     expect(res.status).toBe(201);
     const body = (await res.json()) as { accessToken: string; user: { phone: string; email: string } };
     expect(body.user.phone).toBe('+919830012345');
     expect(body.user.email).toBe('owner@shop.in');
     expect(res.headers.get('Set-Cookie')).toContain('HttpOnly');
+    const row = env.DB.raw.prepare('SELECT password_hash FROM users').get() as { password_hash: string };
+    expect(row.password_hash).toMatch(/^pbkdf2_sha256\$210000\$/);
   });
 
-  it('stores only OTP hashes, never the code', async () => {
-    const r = (await (await post(env, '/api/auth/otp/request', { target: '9830012345', channel: 'SMS', purpose: 'SIGNUP' })).json()) as { devCode: string };
-    const row = env.DB.raw.prepare('SELECT code_hash FROM otp_requests').get() as { code_hash: string };
-    expect(row.code_hash).not.toContain(r.devCode);
-    expect(row.code_hash).toHaveLength(64);
+  it('rejects weak passwords, bad emails and duplicates', async () => {
+    expect((await signup(env, '9830012345', 'owner@shop.in', 'short1')).status).toBe(400);
+    expect((await signup(env, '9830012345', 'owner@shop.in', 'onlyletters')).status).toBe(400);
+    expect((await signup(env, '9830012345', 'not-an-email')).status).toBe(400);
+    expect((await signup(env, '123')).status).toBe(400);
+    expect((await signup(env)).status).toBe(201);
+    expect((await signup(env, '9830099999', 'OWNER@shop.in')).status).toBe(409);
+    expect((await signup(env, '9830012345', 'other@shop.in')).status).toBe(409);
   });
 
-  it('enforces the 30s resend cooldown', async () => {
-    await post(env, '/api/auth/otp/request', { target: '9830012345', channel: 'SMS', purpose: 'SIGNUP' });
-    const again = await post(env, '/api/auth/otp/request', { target: '9830012345', channel: 'SMS', purpose: 'SIGNUP' });
-    expect(again.status).toBe(429);
+  it('has no SMS / OTP login endpoints any more', async () => {
+    expect((await post(env, '/api/auth/otp/request', { target: '9830012345', channel: 'SMS', purpose: 'LOGIN' })).status).toBe(404);
+    expect((await post(env, '/api/auth/otp/verify', { target: '9830012345', channel: 'SMS', code: '123456' })).status).toBe(404);
   });
 
-  it('rejects a phone contact token used as the email token', async () => {
-    const p = (await (await post(env, '/api/auth/otp/request', { target: '9830012345', channel: 'SMS', purpose: 'SIGNUP' })).json()) as { devCode: string };
-    const pv = (await (await post(env, '/api/auth/otp/verify-contact', { target: '9830012345', channel: 'SMS', code: p.devCode })).json()) as { contactToken: string };
-    const res = await post(env, '/api/auth/signup', { name: 'X Y', phoneToken: pv.contactToken, emailToken: pv.contactToken });
-    expect(res.status).toBe(400);
-  });
-
-  it('locks an OTP after 5 wrong attempts', async () => {
-    await post(env, '/api/auth/otp/request', { target: '9830012345', channel: 'SMS', purpose: 'SIGNUP' });
-    for (let i = 0; i < 5; i++) await post(env, '/api/auth/otp/verify-contact', { target: '9830012345', channel: 'SMS', code: '000000' });
-    const res = await post(env, '/api/auth/otp/verify-contact', { target: '9830012345', channel: 'SMS', code: '000000' });
-    expect(res.status).toBe(429);
-  });
-
-  it('login OTP for an unknown number returns the same generic response and sends nothing', async () => {
-    const res = await post(env, '/api/auth/otp/request', { target: '9000000000', channel: 'SMS', purpose: 'LOGIN' });
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as { devCode?: string };
-    expect(body.devCode).toBeUndefined();
-    expect(env.DB.raw.prepare('SELECT COUNT(*) AS n FROM otp_requests').get()).toEqual({ n: 0 });
-  });
-
-  it('logs in an existing user with OTP and never creates accounts on login', async () => {
+  it('password login by email; same error for wrong password and unknown user', async () => {
     await signup(env);
-    await ageOtps(env);
-    const r = (await (await post(env, '/api/auth/otp/request', { target: '+91 98300 12345', channel: 'SMS', purpose: 'LOGIN' })).json()) as { devCode: string };
-    const res = await post(env, '/api/auth/otp/verify', { target: '9830012345', channel: 'SMS', code: r.devCode });
-    expect(res.status).toBe(200);
-    expect(env.DB.raw.prepare('SELECT COUNT(*) AS n FROM users').get()).toEqual({ n: 1 });
-  });
-
-  it('password login with PBKDF2; same error for wrong password and unknown user', async () => {
-    await signup(env, '9830012345', 'owner@shop.in', 'Str0ngPassw0rd');
-    expect((await post(env, '/api/auth/password/login', { identifier: 'owner@shop.in', password: 'Str0ngPassw0rd' })).status).toBe(200);
-    const wrong = await post(env, '/api/auth/password/login', { identifier: 'owner@shop.in', password: 'nope' });
-    const unknown = await post(env, '/api/auth/password/login', { identifier: 'ghost@shop.in', password: 'nope' });
+    expect((await post(env, '/api/auth/password/login', { email: 'Owner@Shop.in', password: 'Str0ngPassw0rd' })).status).toBe(200);
+    const wrong = await post(env, '/api/auth/password/login', { email: 'owner@shop.in', password: 'nope' });
+    const unknown = await post(env, '/api/auth/password/login', { email: 'ghost@shop.in', password: 'nope' });
     expect(wrong.status).toBe(401);
     expect(unknown.status).toBe(401);
     expect(await wrong.json()).toEqual(await unknown.json());
+  });
+
+  it('forgot password: email code only, hashed, no enumeration, cooldown', async () => {
+    await signup(env);
+    const unknown = await post(env, '/api/auth/password/forgot', { email: 'ghost@shop.in' });
+    expect(unknown.status).toBe(200);
+    expect(((await unknown.json()) as { devCode?: string }).devCode).toBeUndefined();
+    const res = (await (await post(env, '/api/auth/password/forgot', { email: 'owner@shop.in' })).json()) as { devCode: string };
+    const row = env.DB.raw.prepare('SELECT code_hash, channel FROM otp_requests').get() as { code_hash: string; channel: string };
+    expect(row.channel).toBe('EMAIL');
+    expect(row.code_hash).not.toContain(res.devCode);
+    expect((await post(env, '/api/auth/password/forgot', { email: 'owner@shop.in' })).status).toBe(429);
+  });
+
+  it('reset with the code sets the new password and revokes other sessions', async () => {
+    await signup(env);
+    await ageOtps(env);
+    const { devCode } = (await (await post(env, '/api/auth/password/forgot', { email: 'owner@shop.in' })).json()) as { devCode: string };
+    const bad = await post(env, '/api/auth/password/reset', { email: 'owner@shop.in', code: '000000', newPassword: 'N3wPassword9' });
+    expect(bad.status).toBe(400);
+    const ok = await post(env, '/api/auth/password/reset', { email: 'owner@shop.in', code: devCode, newPassword: 'N3wPassword9' });
+    expect(ok.status).toBe(200);
+    const live = env.DB.raw.prepare('SELECT COUNT(*) AS n FROM sessions WHERE revoked_at IS NULL').get() as { n: number };
+    expect(live.n).toBe(1);
+    expect((await post(env, '/api/auth/password/login', { email: 'owner@shop.in', password: 'Str0ngPassw0rd' })).status).toBe(401);
+    expect((await post(env, '/api/auth/password/login', { email: 'owner@shop.in', password: 'N3wPassword9' })).status).toBe(200);
+    // the code is single-use
+    expect((await post(env, '/api/auth/password/reset', { email: 'owner@shop.in', code: devCode, newPassword: 'An0therPass1' })).status).toBe(400);
+  });
+
+  it('locks a reset code after 5 wrong attempts', async () => {
+    await signup(env);
+    await post(env, '/api/auth/password/forgot', { email: 'owner@shop.in' });
+    for (let i = 0; i < 5; i++) await post(env, '/api/auth/password/reset', { email: 'owner@shop.in', code: '000000', newPassword: 'N3wPassword9' });
+    const res = await post(env, '/api/auth/password/reset', { email: 'owner@shop.in', code: '000000', newPassword: 'N3wPassword9' });
+    expect(res.status).toBe(429);
   });
 
   it('rotates refresh tokens and revokes everything when an old token is reused', async () => {

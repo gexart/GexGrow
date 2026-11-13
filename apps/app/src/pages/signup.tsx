@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Check, CheckCircle2, Loader2, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Check, Loader2, ShieldCheck } from 'lucide-react';
 import { Button, Logo } from '@gexpro/ui';
 import {
   BUSINESS_TYPES,
@@ -54,114 +54,6 @@ function Field({ label, error, children, hint }: { label: string; error?: string
   );
 }
 
-/** One contact (mobile or email) with send-code → enter-code → verified. */
-function ContactVerify({
-  channel,
-  onVerified,
-  token,
-}: {
-  channel: 'SMS' | 'EMAIL';
-  token: string | null;
-  onVerified: (target: string, token: string) => void;
-}) {
-  const [value, setValue] = React.useState('');
-  const [code, setCode] = React.useState('');
-  const [sent, setSent] = React.useState(false);
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState('');
-  const [cooldown, setCooldown] = React.useState(0);
-  const [devCode, setDevCode] = React.useState('');
-
-  React.useEffect(() => {
-    if (cooldown <= 0) return;
-    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
-    return () => clearTimeout(t);
-  }, [cooldown]);
-
-  const send = async () => {
-    setError('');
-    setBusy(true);
-    try {
-      const r = await api<{ cooldownSeconds: number; devCode?: string }>('/api/auth/otp/request', {
-        body: { target: value, channel, purpose: 'SIGNUP' },
-        noBusiness: true,
-      });
-      setSent(true);
-      setCooldown(r.cooldownSeconds);
-      setDevCode(r.devCode ?? '');
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not send code');
-      if (e instanceof ApiError && typeof e.data.retryAfter === 'number') setCooldown(e.data.retryAfter);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const verify = async () => {
-    setError('');
-    setBusy(true);
-    try {
-      const r = await api<{ target: string; contactToken: string }>('/api/auth/otp/verify-contact', {
-        body: { target: value, channel, code },
-        noBusiness: true,
-      });
-      onVerified(r.target, r.contactToken);
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Verification failed');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const label = channel === 'SMS' ? 'Mobile number' : 'Email address';
-  if (token) {
-    return (
-      <Field label={label}>
-        <div className="h-11 flex items-center gap-2 rounded-[10px] border border-ledger-green/40 bg-ledger-green/5 px-3 text-sm">
-          <CheckCircle2 className="h-4 w-4 text-ledger-green" /> <span className="truncate">{value}</span>
-          <span className="ml-auto text-xs font-semibold text-ledger-green">Verified</span>
-        </div>
-      </Field>
-    );
-  }
-  return (
-    <Field label={label} error={error} hint={devCode ? `Development code: ${devCode}` : undefined}>
-      <div className="flex gap-2">
-        {channel === 'SMS' && <span className="h-11 grid place-items-center rounded-[10px] border border-border px-3 text-sm text-muted-foreground">+91</span>}
-        <input
-          className={inputCls}
-          type={channel === 'SMS' ? 'tel' : 'email'}
-          inputMode={channel === 'SMS' ? 'numeric' : 'email'}
-          autoComplete={channel === 'SMS' ? 'tel-national' : 'email'}
-          placeholder={channel === 'SMS' ? '98300 12345' : 'you@business.in'}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          disabled={sent && busy}
-        />
-        <Button type="button" variant="secondary" onClick={send} disabled={busy || !value || cooldown > 0} className="shrink-0">
-          {cooldown > 0 ? `${cooldown}s` : sent ? 'Resend' : 'Send code'}
-        </Button>
-      </div>
-      {sent && (
-        <div className="flex gap-2 pt-2">
-          <input
-            className={cn(inputCls, 'tracking-[0.4em] text-center font-semibold')}
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={6}
-            placeholder="••••••"
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-            aria-label={`${label} verification code`}
-          />
-          <Button type="button" onClick={verify} disabled={busy || code.length !== 6} className="shrink-0">
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Verify'}
-          </Button>
-        </div>
-      )}
-    </Field>
-  );
-}
-
 declare global {
   interface Window {
     Razorpay?: new (opts: Record<string, unknown>) => { open: () => void };
@@ -205,20 +97,28 @@ export function SignupPage() {
 
   // ---------------- account
   const [name, setName] = React.useState('');
+  const [email, setEmail] = React.useState('');
+  const [phone, setPhone] = React.useState('');
   const [password, setPassword] = React.useState('');
-  const [phoneToken, setPhoneToken] = React.useState<string | null>(null);
-  const [emailToken, setEmailToken] = React.useState<string | null>(null);
+  const [password2, setPassword2] = React.useState('');
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
+  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const phoneOk = /^[6-9]\d{9}$/.test(phone.replace(/\D/g, '').slice(-10));
+  const passwordOk = password.length >= 8 && /[A-Za-z]/.test(password) && /\d/.test(password);
+  const accountReady = name.trim().length >= 2 && emailOk && phoneOk && passwordOk && password === password2;
 
   const createAccount = async () => {
     setError('');
     if (name.trim().length < 2) return setError('Enter your full name');
-    if (password && password.length < 8) return setError('Password must be at least 8 characters');
+    if (!emailOk) return setError('Enter a valid email');
+    if (!phoneOk) return setError('Enter a valid 10-digit mobile number');
+    if (!passwordOk) return setError('Password needs at least 8 characters with letters and numbers');
+    if (password !== password2) return setError('Passwords do not match');
     setBusy(true);
     try {
       const r = await api<{ accessToken: string }>('/api/auth/signup', {
-        body: { name: name.trim(), phoneToken, emailToken, password: password || undefined },
+        body: { name: name.trim(), email: email.trim(), phone: phone.replace(/\D/g, '').slice(-10), password },
         noBusiness: true,
       });
       setAccessToken(r.accessToken);
@@ -403,19 +303,40 @@ export function SignupPage() {
           <section className="max-w-lg mx-auto rounded-2xl border border-border bg-card p-5 sm:p-8 space-y-5">
             <div>
               <h1 className="text-2xl font-semibold text-foreground">Create your GexGrow account</h1>
-              <p className="mt-1 text-sm text-muted-foreground">Verify your mobile and email. Takes under a minute.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Sign up with your email and a password. Takes under a minute.</p>
             </div>
-            <Field label="Full name">
-              <input className={inputCls} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" />
-            </Field>
-            <ContactVerify channel="SMS" token={phoneToken} onVerified={(_, t) => setPhoneToken(t)} />
-            <ContactVerify channel="EMAIL" token={emailToken} onVerified={(_, t) => setEmailToken(t)} />
-            <Field label="Password (optional)" hint="Set one to log in without OTP. At least 8 characters.">
-              <input className={inputCls} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-            </Field>
-            <Button className="w-full h-11" onClick={createAccount} disabled={busy || !phoneToken || !emailToken}>
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Create account'}
-            </Button>
+            <form
+              className="space-y-5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void createAccount();
+              }}
+            >
+              <Field label="Full name">
+                <input className={inputCls} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" required />
+              </Field>
+              <Field label="Email" error={email && !emailOk ? 'Enter a valid email' : undefined} hint="You will log in with this email">
+                <input className={inputCls} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@business.in" required />
+              </Field>
+              <Field label="Mobile number" error={phone && !phoneOk ? 'Enter a valid 10-digit mobile number' : undefined} hint="For your invoices and support. We do not send SMS codes.">
+                <div className="flex gap-2">
+                  <span className="h-11 grid place-items-center rounded-[10px] border border-border px-3 text-sm text-muted-foreground">+91</span>
+                  <input className={inputCls} type="tel" inputMode="numeric" autoComplete="tel-national" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="98300 12345" required />
+                </div>
+              </Field>
+              <Field label="Password" error={password && !passwordOk ? 'At least 8 characters, with letters and numbers' : undefined}>
+                <input className={inputCls} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+              </Field>
+              <Field label="Confirm password" error={password2 && password !== password2 ? 'Passwords do not match' : undefined}>
+                <input className={inputCls} type="password" autoComplete="new-password" value={password2} onChange={(e) => setPassword2(e.target.value)} required />
+              </Field>
+              <Button type="submit" className="w-full h-11" disabled={busy || !accountReady}>
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Create account'}
+              </Button>
+            </form>
+            <p className="text-sm text-muted-foreground">
+              Already have an account? <Link to="/login" className="font-semibold text-flux-orange hover:underline">Log in</Link>
+            </p>
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <ShieldCheck className="h-4 w-4" /> We never share your number or email. No Google login, no spam.
             </p>

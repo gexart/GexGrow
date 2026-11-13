@@ -66,3 +66,10 @@ This document records all architectural choices, assumptions, and trade-offs mad
   in KV. Without a provider only state + PAN (from the checksum) are filled — names are never invented.
 - Shared-list "view only" hides Add/Import in the UI. Server-side per-user enforcement needs team members linked to login
   accounts (D1 memberships) — pending.
+
+## 2026-11-13 — Login is email + password only (owner decision: SMS OTP is costly)
+- Replaces AGENTS.md §4 "mobile OTP or email OTP": signup = name + email + mobile (contact only, not verified) + password
+  (≥8 chars, letters + numbers, PBKDF2 210k). Login = email + password. `/api/auth/otp/*` endpoints removed.
+- Forgot password = 6-digit code by **email** (hashed + peppered, 5 min, 5 attempts, 30 s cooldown, rate limited,
+  no enumeration). A reset revokes every session.
+- Login `next=` redirect accepts only same-site paths (blocks `//host` open redirect).

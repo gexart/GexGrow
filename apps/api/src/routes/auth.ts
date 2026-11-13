@@ -19,11 +19,11 @@ import { getAccountOverview } from '../services/account';
 import type { Env } from '../types';
 
 /**
- * Authentication (AGENTS.md §4): mobile/email OTP, optional password, rotating refresh tokens.
+ * Authentication: email + password (owner decision 2026-11-13 — no SMS OTP, it is costly), rotating refresh tokens.
  * Security notes:
- *  - OTPs: 6 digits, SHA-256 + server pepper, 5-min expiry, max 5 attempts, 30-s resend cooldown, rate limited.
- *  - LOGIN OTPs never create accounts. Accounts are created only by POST /signup with BOTH a verified
- *    mobile and a verified email (contact tokens from /otp/verify-contact).
+ *  - Passwords: PBKDF2-SHA256 210k iterations; same error + same timing for unknown email and wrong password.
+ *  - Password reset: 6-digit code by EMAIL only, SHA-256 + pepper, 5-min expiry, 5 attempts, 30-s cooldown,
+ *    rate limited, no account enumeration; a reset revokes every session.
  *  - No test fallbacks: without a D1 binding every endpoint fails closed.
  */
 export const authRoutes = new Hono<{ Bindings: Env; Variables: AuthVariables }>();
@@ -35,7 +35,6 @@ const REFRESH_TTL_S = 30 * 86400;
 const OTP_TTL_MS = 5 * 60 * 1000;
 const OTP_MAX_ATTEMPTS = 5;
 const OTP_COOLDOWN_S = 30;
-const CONTACT_TOKEN_TTL_S = 30 * 60;
 /** Valid-format PBKDF2 hash that matches nothing; unknown users cost the same PBKDF2 time as real ones. */
 const DUMMY_HASH = ['pbkdf2_sha256', '210000', '0'.repeat(32), '0'.repeat(64)].join('$');
 
@@ -126,17 +125,6 @@ async function issueSession(c: Ctx, user: UserRow) {
   };
 }
 
-/** Contact tokens prove "this browser verified this phone/email" during signup. Separate key + typ='contact'. */
-async function signContactToken(env: Env, target: string, ch: 'SMS' | 'EMAIL') {
-  const now = Math.floor(Date.now() / 1000);
-  const payload: JwtPayload = { sub: target, name: '', phone: '', typ: 'contact', ch, iat: now, exp: now + CONTACT_TOKEN_TTL_S };
-  return signJwt(payload, `${requireJwtSecret(env)}:contact`);
-}
-async function readContactToken(env: Env, token: string, ch: 'SMS' | 'EMAIL'): Promise<string | null> {
-  const p = await verifyJwt(token, `${requireJwtSecret(env)}:contact`);
-  if (!p || p.typ !== 'contact' || p.ch !== ch) return null;
-  return p.sub;
-}
 
 async function findUserByContact(env: Env, target: string): Promise<UserRow | null> {
   const col = target.includes('@') ? 'email' : 'phone';
@@ -175,148 +163,142 @@ authRoutes.use('*', async (c, next) => {
   return next();
 });
 
-// ---------------------------------------------------------------------------- OTP
-const otpRequestSchema = z.object({
-  target: z.string().min(3).max(254),
-  channel: z.enum(['SMS', 'EMAIL']),
-  purpose: z.enum(['LOGIN', 'SIGNUP']).default('LOGIN'),
-});
+// ---------------------------------------------------------------------------- signup / login (email + password)
+// Owner decision 2026-11-13: no SMS OTP anywhere (cost). Accounts use email + password; email is used only for
+// the password-reset code. The mobile number is stored as a contact detail (not verified, never used for login).
 
-authRoutes.post('/otp/request', async (c) => {
-  const parsed = otpRequestSchema.safeParse(await c.req.json().catch(() => ({})));
-  if (!parsed.success) return c.json({ error: 'Enter a valid mobile number or email', code: 'INVALID_INPUT' }, 400);
-  const { channel, purpose } = parsed.data;
-  const target = normalizeContact(parsed.data.target, channel);
-  if (!target) {
-    return c.json({ error: channel === 'SMS' ? 'Enter a valid 10-digit mobile number' : 'Enter a valid email', code: 'INVALID_INPUT' }, 400);
-  }
-  const ip = clientIp(c);
-  if (c.env.AUTH_LIMITER) {
-    const [byTarget, byIp] = await Promise.all([
-      c.env.AUTH_LIMITER.limit({ key: `otp:t:${target}` }),
-      c.env.AUTH_LIMITER.limit({ key: `otp:ip:${ip}` }),
-    ]);
-    if (!byTarget.success || !byIp.success) {
-      return c.json({ error: 'Too many requests. Please wait a minute.', code: 'RATE_LIMIT_EXCEEDED' }, 429);
-    }
-  }
-
-  const last = await c.env.DB.prepare(
-    'SELECT created_at FROM otp_requests WHERE target = ? AND purpose = ? ORDER BY created_at DESC LIMIT 1',
-  )
-    .bind(target, purpose)
-    .first<{ created_at: string }>();
-  if (last) {
-    const wait = OTP_COOLDOWN_S - Math.floor((Date.now() - new Date(last.created_at).getTime()) / 1000);
-    if (wait > 0) return c.json({ error: `Please wait ${wait}s before requesting another code.`, code: 'OTP_COOLDOWN', retryAfter: wait }, 429);
-  }
-
-  const existing = await findUserByContact(c.env, target);
-  if (purpose === 'SIGNUP' && existing) {
-    return c.json({ error: 'An account already exists with this. Please log in instead.', code: 'ACCOUNT_EXISTS' }, 409);
-  }
-
-  const generic = { success: true, message: 'If this is valid, a 6-digit code has been sent. It is valid for 5 minutes.', cooldownSeconds: OTP_COOLDOWN_S };
-  // LOGIN for an unknown contact: identical response, no code stored or sent (no account enumeration).
-  if (purpose === 'LOGIN' && !existing) return c.json(generic);
-
-  const code = generateOtp();
-  const now = new Date();
-  await c.env.DB.prepare(
-    `INSERT INTO otp_requests (id, target, channel, purpose, code_hash, attempts, expires_at, ip, created_at)
-     VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)`,
-  )
-    .bind(newId(), target, channel, purpose, await hashOtp(code, pepperFor(c.env)), new Date(now.getTime() + OTP_TTL_MS).toISOString(), ip, now.toISOString())
-    .run();
-  await getOtpSender(channel, c.env).sendOtp(target, code, purpose);
-
-  // Local development only: return the code so the flow can be tested without SMS/email keys.
-  if (c.env.ENVIRONMENT === 'development' && !(channel === 'SMS' ? c.env.MSG91_AUTH_KEY : c.env.RESEND_API_KEY)) {
-    return c.json({ ...generic, devCode: code });
-  }
-  return c.json(generic);
-});
-
-const verifySchema = z.object({ target: z.string().min(3).max(254), channel: z.enum(['SMS', 'EMAIL']), code: z.string().regex(/^\d{6}$/) });
-
-/** Login with OTP — existing accounts only. */
-authRoutes.post('/otp/verify', async (c) => {
-  const parsed = verifySchema.safeParse(await c.req.json().catch(() => ({})));
-  if (!parsed.success) return c.json({ error: 'Enter the 6-digit code', code: 'INVALID_INPUT' }, 400);
-  const target = normalizeContact(parsed.data.target, parsed.data.channel);
-  if (!target) return c.json({ error: 'Invalid mobile or email', code: 'INVALID_INPUT' }, 400);
-  const err = await consumeOtp(c.env, target, 'LOGIN', parsed.data.code);
-  if (err) {
-    const [msg, status] = OTP_ERRORS[err] ?? ['Verification failed', 400];
-    return c.json({ error: msg, code: err }, status);
-  }
-  const user = await findUserByContact(c.env, target);
-  if (!user) return c.json({ error: 'No account found. Please create an account.', code: 'NO_ACCOUNT' }, 404);
-  return c.json(await issueSession(c, user));
-});
-
-/** Signup step: verify a mobile or email and receive a short-lived contact token. */
-authRoutes.post('/otp/verify-contact', async (c) => {
-  const parsed = verifySchema.safeParse(await c.req.json().catch(() => ({})));
-  if (!parsed.success) return c.json({ error: 'Enter the 6-digit code', code: 'INVALID_INPUT' }, 400);
-  const target = normalizeContact(parsed.data.target, parsed.data.channel);
-  if (!target) return c.json({ error: 'Invalid mobile or email', code: 'INVALID_INPUT' }, 400);
-  const err = await consumeOtp(c.env, target, 'SIGNUP', parsed.data.code);
-  if (err) {
-    const [msg, status] = OTP_ERRORS[err] ?? ['Verification failed', 400];
-    return c.json({ error: msg, code: err }, status);
-  }
-  return c.json({ verified: true, target, contactToken: await signContactToken(c.env, target, parsed.data.channel) });
-});
+const passwordRule = z
+  .string()
+  .min(8, 'Use at least 8 characters')
+  .max(128)
+  .refine((p) => /[A-Za-z]/.test(p) && /\d/.test(p), 'Use letters and numbers');
 
 const signupSchema = z.object({
   name: z.string().trim().min(2, 'Enter your full name').max(80),
-  phoneToken: z.string().min(10),
-  emailToken: z.string().min(10),
-  password: z.string().min(8).max(128).optional(),
+  email: z.string().trim().max(254),
+  phone: z.string().trim().max(20),
+  password: passwordRule,
 });
 
-/** Creates the account once BOTH mobile and email are verified. */
+/** Create an account with email + password. Mobile is a contact number (unique, not verified). */
 authRoutes.post('/signup', async (c) => {
   const parsed = signupSchema.safeParse(await c.req.json().catch(() => ({})));
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Invalid input', code: 'INVALID_INPUT' }, 400);
-  const [phone, email] = await Promise.all([
-    readContactToken(c.env, parsed.data.phoneToken, 'SMS'),
-    readContactToken(c.env, parsed.data.emailToken, 'EMAIL'),
-  ]);
-  if (!phone || !email) return c.json({ error: 'Verification expired. Please verify your mobile and email again.', code: 'CONTACT_NOT_VERIFIED' }, 400);
-  if ((await findUserByContact(c.env, phone)) || (await findUserByContact(c.env, email))) {
-    return c.json({ error: 'An account already exists. Please log in.', code: 'ACCOUNT_EXISTS' }, 409);
+  const email = normalizeContact(parsed.data.email, 'EMAIL');
+  const phone = normalizeContact(parsed.data.phone, 'SMS');
+  if (!email) return c.json({ error: 'Enter a valid email', code: 'INVALID_INPUT' }, 400);
+  if (!phone) return c.json({ error: 'Enter a valid 10-digit mobile number', code: 'INVALID_INPUT' }, 400);
+  if (c.env.AUTH_LIMITER) {
+    const r = await c.env.AUTH_LIMITER.limit({ key: `signup:ip:${clientIp(c)}` });
+    if (!r.success) return c.json({ error: 'Too many attempts. Please wait a minute.', code: 'RATE_LIMIT_EXCEEDED' }, 429);
+  }
+  if (await findUserByContact(c.env, email)) {
+    return c.json({ error: 'An account already exists with this email. Please log in.', code: 'ACCOUNT_EXISTS' }, 409);
+  }
+  if (await findUserByContact(c.env, phone)) {
+    return c.json({ error: 'This mobile number is already used by another account.', code: 'PHONE_IN_USE' }, 409);
   }
   const id = newId();
   const nowIso = new Date().toISOString();
-  const passwordHash = parsed.data.password ? await hashPassword(parsed.data.password) : null;
   await c.env.DB.prepare(
     `INSERT INTO users (id, phone, email, name, password_hash, is_super_admin, status, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, 0, 'ACTIVE', ?, ?)`,
   )
-    .bind(id, phone, email, parsed.data.name, passwordHash, nowIso, nowIso)
+    .bind(id, phone, email, parsed.data.name, await hashPassword(parsed.data.password), nowIso, nowIso)
     .run();
   const user = await c.env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(id).first<UserRow>();
   return c.json(await issueSession(c, user!), 201);
 });
 
-// ---------------------------------------------------------------------------- password
+const loginSchema = z.object({
+  email: z.string().min(3).max(254).optional(),
+  /** legacy field name */
+  identifier: z.string().min(3).max(254).optional(),
+  password: z.string().min(1).max(128),
+});
+
 authRoutes.post('/password/login', async (c) => {
-  const parsed = z.object({ identifier: z.string().min(3).max(254), password: z.string().min(1).max(128) }).safeParse(await c.req.json().catch(() => ({})));
-  if (!parsed.success) return c.json({ error: 'Mobile/email and password are required', code: 'INVALID_INPUT' }, 400);
-  const id = parsed.data.identifier;
-  const target = normalizeContact(id, id.includes('@') ? 'EMAIL' : 'SMS');
+  const parsed = loginSchema.safeParse(await c.req.json().catch(() => ({})));
+  const raw = parsed.success ? (parsed.data.email ?? parsed.data.identifier ?? '') : '';
+  if (!parsed.success || !raw) return c.json({ error: 'Email and password are required', code: 'INVALID_INPUT' }, 400);
+  const email = normalizeContact(raw, 'EMAIL');
   if (c.env.AUTH_LIMITER) {
-    const r = await c.env.AUTH_LIMITER.limit({ key: `pwd:${target ?? id}:${clientIp(c)}` });
+    const r = await c.env.AUTH_LIMITER.limit({ key: `pwd:${email ?? raw}:${clientIp(c)}` });
     if (!r.success) return c.json({ error: 'Too many attempts. Please wait a minute.', code: 'RATE_LIMIT_EXCEEDED' }, 429);
   }
-  const user = target ? await findUserByContact(c.env, target) : null;
+  const user = email ? await findUserByContact(c.env, email) : null;
   // Always run PBKDF2 to keep timing similar whether or not the user exists.
   const ok = await verifyPassword(parsed.data.password, user?.password_hash || DUMMY_HASH);
   if (!user || !user.password_hash || !ok) {
-    return c.json({ error: 'Invalid mobile/email or password', code: 'INVALID_CREDENTIALS' }, 401);
+    return c.json({ error: 'Invalid email or password', code: 'INVALID_CREDENTIALS' }, 401);
   }
+  return c.json(await issueSession(c, user));
+});
+
+// ---------------------------------------------------------------------------- forgot password (email code)
+authRoutes.post('/password/forgot', async (c) => {
+  const parsed = z.object({ email: z.string().min(3).max(254) }).safeParse(await c.req.json().catch(() => ({})));
+  const email = parsed.success ? normalizeContact(parsed.data.email, 'EMAIL') : null;
+  if (!email) return c.json({ error: 'Enter a valid email', code: 'INVALID_INPUT' }, 400);
+  const ip = clientIp(c);
+  if (c.env.AUTH_LIMITER) {
+    const [byTarget, byIp] = await Promise.all([
+      c.env.AUTH_LIMITER.limit({ key: `reset:t:${email}` }),
+      c.env.AUTH_LIMITER.limit({ key: `reset:ip:${ip}` }),
+    ]);
+    if (!byTarget.success || !byIp.success) return c.json({ error: 'Too many requests. Please wait a minute.', code: 'RATE_LIMIT_EXCEEDED' }, 429);
+  }
+  const last = await c.env.DB.prepare(
+    "SELECT created_at FROM otp_requests WHERE target = ? AND purpose = 'PASSWORD_RESET' ORDER BY created_at DESC LIMIT 1",
+  )
+    .bind(email)
+    .first<{ created_at: string }>();
+  if (last) {
+    const wait = OTP_COOLDOWN_S - Math.floor((Date.now() - new Date(last.created_at).getTime()) / 1000);
+    if (wait > 0) return c.json({ error: `Please wait ${wait}s before requesting another code.`, code: 'OTP_COOLDOWN', retryAfter: wait }, 429);
+  }
+  const generic = {
+    success: true,
+    message: 'If an account exists for this email, a 6-digit reset code has been sent. It is valid for 5 minutes.',
+    cooldownSeconds: OTP_COOLDOWN_S,
+  };
+  const user = await findUserByContact(c.env, email);
+  // Unknown email: identical response, nothing stored or sent (no account enumeration).
+  if (!user) return c.json(generic);
+  const code = generateOtp();
+  const now = new Date();
+  await c.env.DB.prepare(
+    `INSERT INTO otp_requests (id, target, channel, purpose, code_hash, attempts, expires_at, ip, created_at)
+     VALUES (?, ?, 'EMAIL', 'PASSWORD_RESET', ?, 0, ?, ?, ?)`,
+  )
+    .bind(newId(), email, await hashOtp(code, pepperFor(c.env)), new Date(now.getTime() + OTP_TTL_MS).toISOString(), ip, now.toISOString())
+    .run();
+  await getOtpSender('EMAIL', c.env).sendOtp(email, code, 'PASSWORD_RESET');
+  // Local development only: return the code so the flow can be tested without an email key.
+  if (c.env.ENVIRONMENT === 'development' && !c.env.RESEND_API_KEY) return c.json({ ...generic, devCode: code });
+  return c.json(generic);
+});
+
+authRoutes.post('/password/reset', async (c) => {
+  const parsed = z
+    .object({ email: z.string().min(3).max(254), code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit code'), newPassword: passwordRule })
+    .safeParse(await c.req.json().catch(() => ({})));
+  if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Invalid input', code: 'INVALID_INPUT' }, 400);
+  const email = normalizeContact(parsed.data.email, 'EMAIL');
+  if (!email) return c.json({ error: 'Enter a valid email', code: 'INVALID_INPUT' }, 400);
+  const err = await consumeOtp(c.env, email, 'PASSWORD_RESET', parsed.data.code);
+  if (err) {
+    const [msg, status] = OTP_ERRORS[err] ?? ['Verification failed', 400];
+    return c.json({ error: msg, code: err }, status);
+  }
+  const user = await findUserByContact(c.env, email);
+  if (!user) return c.json({ error: 'Account not found', code: 'NO_ACCOUNT' }, 404);
+  const nowIso = new Date().toISOString();
+  await c.env.DB.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?')
+    .bind(await hashPassword(parsed.data.newPassword), nowIso, user.id)
+    .run();
+  // A reset signs out every device (the old password may be known to someone else).
+  await c.env.DB.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').bind(nowIso, user.id).run();
   return c.json(await issueSession(c, user));
 });
 

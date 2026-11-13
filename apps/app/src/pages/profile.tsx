@@ -122,7 +122,7 @@ export const ProfilePage: React.FC = () => {
             label="Verified Mobile"
             value={phone}
             disabled
-            helperText="Used for SMS OTP login"
+            helperText="Contact number for invoices and support"
           />
           <Input
             label="Email Address"

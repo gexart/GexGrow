@@ -258,7 +258,7 @@ export function OnboardingWizardPage() {
 
   // Add team invite row
   const addInviteRow = () => {
-    setTeamInvites((prev) => [...prev, { identifier: '', channel: 'SMS', roleKey: 'cashier' }]);
+    setTeamInvites((prev) => [...prev, { identifier: '', channel: 'EMAIL', roleKey: 'cashier' }]);
   };
 
   const removeInviteRow = (idx: number) => {
