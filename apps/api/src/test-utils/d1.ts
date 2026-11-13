@@ -1,3 +1,4 @@
+import { BUSINESS_COLUMN_ADDITIONS } from '../db/business/migrations';
 /**
  * Test-only D1 + KV shims backed by real SQLite (node:sqlite) with the real migrations applied,
  * so API tests exercise real SQL instead of string-matching mocks.
@@ -113,6 +114,10 @@ export function createTestBusinessDO() {
 export function createTestBusinessSql(migrationSql: string) {
   const db = new DatabaseSync(':memory:');
   db.exec(migrationSql);
+  for (const add of BUSINESS_COLUMN_ADDITIONS) {
+    const cols = db.prepare(`PRAGMA table_info(${add.table})`).all() as { name: string }[];
+    if (cols.length > 0 && !cols.some((c) => c.name === add.column)) db.exec(add.ddl);
+  }
   const norm = (v: unknown) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : (v as Value));
   return {
     raw: db,

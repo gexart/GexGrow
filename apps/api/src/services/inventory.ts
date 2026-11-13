@@ -1,3 +1,4 @@
+import { allocateDocNumber, sqlRunner } from './numbering';
 import { PostingService } from './posting';
 import { newId } from '@gexpro/shared';
 
@@ -87,8 +88,7 @@ export class InventoryService {
   ) {}
 
   private query(queryStr: string, ...params: any[]): any[] {
-    const stmt = this.sql.prepare(queryStr);
-    return stmt.all(...params);
+    return sqlRunner(this.sql).all(queryStr, ...params);
   }
 
   private queryOne(queryStr: string, ...params: any[]): any | null {
@@ -97,8 +97,7 @@ export class InventoryService {
   }
 
   private run(queryStr: string, ...params: any[]): void {
-    const stmt = this.sql.prepare(queryStr);
-    stmt.run(...params);
+    sqlRunner(this.sql).run(queryStr, ...params);
   }
 
   private getSetting(key: string, defaultValue: string = ''): string {
@@ -106,49 +105,8 @@ export class InventoryService {
     return row ? row.value : defaultValue;
   }
 
-  private nextDocNumber(branchId: string, docType: string, prefixDefault: string): string {
-    const series = this.queryOne(
-      'SELECT id, prefix, current_number, number_length, financial_year FROM document_series WHERE branch_id = ? AND doc_type = ? LIMIT 1',
-      branchId,
-      docType,
-    );
-
-    const now = new Date();
-    const fyYear = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
-    const fy = `${String(fyYear).slice(-2)}-${String(fyYear + 1).slice(-2)}`;
-
-    if (!series) {
-      const nextNum = 1;
-      const numStr = String(nextNum).padStart(4, '0');
-      const docNo = `${prefixDefault}/${fy}/${numStr}`;
-      this.run(
-        `INSERT INTO document_series (id, branch_id, doc_type, name, prefix, current_number, number_length, financial_year, is_active, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
-        newId(),
-        branchId,
-        docType,
-        `${docType} Series`,
-        prefixDefault,
-        nextNum,
-        4,
-        fy,
-        new Date().toISOString(),
-      );
-      return docNo;
-    }
-
-    const nextNum = Number(series.current_number) + 1;
-    this.run(
-      'UPDATE document_series SET current_number = ? WHERE id = ?',
-      nextNum,
-      series.id,
-    );
-    const numStr = String(nextNum).padStart(Number(series.number_length) || 4, '0');
-    const rawPrefix = String(series.prefix).replace(/\/+$/, '');
-    if (rawPrefix.includes(fy)) {
-      return `${rawPrefix}/${numStr}`;
-    }
-    return `${rawPrefix}/${series.financial_year || fy}/${numStr}`;
+  private nextDocNumber(branchId: string, docType: string, _prefixDefault?: string): string {
+    return allocateDocNumber(sqlRunner(this.sql).asExec(), { docType, branchId }).docNumber;
   }
 
   // 1. Stock Summary & Valuation

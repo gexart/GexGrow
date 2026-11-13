@@ -1581,3 +1581,25 @@ CREATE TABLE IF NOT EXISTS ai_conversations (
 
 
 `;
+
+/**
+ * Columns added after a table was first created. SQLite has no "ADD COLUMN IF NOT EXISTS", so each one is
+ * applied only when PRAGMA table_info shows it missing. Safe to run on every Durable Object start.
+ */
+export const BUSINESS_COLUMN_ADDITIONS: { table: string; column: string; ddl: string }[] = [
+  { table: 'document_series', column: 'suffix', ddl: "ALTER TABLE document_series ADD COLUMN suffix TEXT NOT NULL DEFAULT ''" },
+  { table: 'parties', column: 'doc_prefix', ddl: 'ALTER TABLE parties ADD COLUMN doc_prefix TEXT' },
+  { table: 'parties', column: 'doc_suffix', ddl: 'ALTER TABLE parties ADD COLUMN doc_suffix TEXT' },
+  { table: 'restaurant_orders', column: 'bill_no', ddl: 'ALTER TABLE restaurant_orders ADD COLUMN bill_no TEXT' },
+];
+
+interface SqlLike {
+  exec(query: string, ...bindings: unknown[]): { toArray(): unknown[] };
+}
+
+export function applyColumnAdditions(sql: SqlLike): void {
+  for (const add of BUSINESS_COLUMN_ADDITIONS) {
+    const cols = sql.exec(`PRAGMA table_info(${add.table})`).toArray() as { name: string }[];
+    if (cols.length > 0 && !cols.some((c) => c.name === add.column)) sql.exec(add.ddl);
+  }
+}

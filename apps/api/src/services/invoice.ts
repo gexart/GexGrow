@@ -1,3 +1,4 @@
+import { allocateDocNumber } from './numbering';
 import {
   Decimal,
   newId,
@@ -96,31 +97,12 @@ export class InvoiceService {
   /**
    * Helper to allocate next gapless document number inside the DO SQLite transaction
    */
-  private nextDocNumber(docType: string, branchId?: string): { docNumber: string; seriesId: string } {
-    const query = `SELECT id, prefix, next_number, padding, financial_year FROM document_series WHERE doc_type = ?${
-      branchId ? ' AND branch_id = ?' : ''
-    } ORDER BY is_default DESC LIMIT 1`;
-    const cursor = branchId ? this.sql.exec(query, docType, branchId) : this.sql.exec(query, docType);
-    const row = cursor.next();
-
-    if (row.done || !row.value) {
-      const fallbackNo = `${docType === 'INVOICE' ? 'GX/26-27/' : 'CN/26-27/'}${String(
-        Math.floor(Math.random() * 9000) + 1000,
-      )}`;
-      return { docNumber: fallbackNo, seriesId: 'series_default' };
-    }
-
-    const series = row.value;
-    const seriesId = String(series.id);
-    const prefix = String(series.prefix);
-    const nextNum = Number(series.next_number || 1);
-    const padding = Number(series.padding || 4);
-
-    const paddedNum = String(nextNum).padStart(padding, '0');
-    const docNumber = `${prefix}${paddedNum}`;
-
-    this.sql.exec(`UPDATE document_series SET next_number = next_number + 1, updated_at = ? WHERE id = ?`, new Date().toISOString(), seriesId);
-
+  private nextDocNumber(
+    docType: string,
+    branchId?: string,
+    opts: { date?: string; partyId?: string | null } = {},
+  ): { docNumber: string; seriesId: string } {
+    const { docNumber, seriesId } = allocateDocNumber(this.sql, { docType, branchId, date: opts.date, partyId: opts.partyId });
     return { docNumber, seriesId };
   }
 
@@ -222,7 +204,7 @@ export class InvoiceService {
     input = { ...input, partyId };
 
     // Allocate gapless sequential number
-    const { docNumber: invoiceNo, seriesId } = this.nextDocNumber('INVOICE', input.branchId);
+    const { docNumber: invoiceNo, seriesId } = this.nextDocNumber('INVOICE', input.branchId, { date: input.date, partyId: input.partyId });
 
     const invoiceId = newId();
     const now = new Date().toISOString();

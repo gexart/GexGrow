@@ -1,3 +1,4 @@
+import { allocateDocNumber, sqlRunner } from './numbering';
 import { newId, calculateDocumentGst } from '@gexpro/shared';
 import { PostingService } from './posting';
 import { InvoiceService } from './invoice';
@@ -75,8 +76,7 @@ export class PosService {
   ) {}
 
   private query(queryStr: string, ...params: any[]): any[] {
-    const stmt = this.sql.prepare(queryStr);
-    return stmt.all(...params);
+    return sqlRunner(this.sql).all(queryStr, ...params);
   }
 
   private queryOne(queryStr: string, ...params: any[]): any | null {
@@ -85,8 +85,7 @@ export class PosService {
   }
 
   private run(queryStr: string, ...params: any[]): void {
-    const stmt = this.sql.prepare(queryStr);
-    stmt.run(...params);
+    sqlRunner(this.sql).run(queryStr, ...params);
   }
 
   // 1. Scan Barcode / Search Item (supports standard barcodes & embedded weighing scale barcodes)
@@ -358,17 +357,12 @@ export class PosService {
     const discountPaise = input.discountPaise || 0;
     const totalPaise = Math.max(0, subtotalPaise + taxTotalPaise - discountPaise);
 
-    // Document series sequential number
-    const series = this.queryOne(
-      `SELECT id, prefix, current_number, number_length, financial_year FROM document_series WHERE branch_id = ? AND doc_type = 'INVOICE' LIMIT 1`,
-      input.branchId,
-    );
-    const nextNum = (series ? Number(series.current_number) : 0) + 1;
-    if (series) {
-      this.run('UPDATE document_series SET current_number = ? WHERE id = ?', nextNum, series.id);
-    }
-    const numStr = String(nextNum).padStart(4, '0');
-    const invoiceNo = `POS/26-27/${numStr}`;
+    // Gapless POS bill number from the POS_BILL series (custom prefix / suffix; customer-wise override)
+    const { docNumber: invoiceNo, seriesId: posSeriesId } = allocateDocNumber(sqlRunner(this.sql).asExec(), {
+      docType: 'POS_BILL',
+      branchId: input.branchId,
+      partyId: partyId === 'party_walk_in' ? null : partyId,
+    });
 
     const invoiceId = newId();
     const now = new Date().toISOString();
@@ -383,7 +377,7 @@ export class PosService {
         paid_amount_paise, balance_amount_paise, status, notes, created_by_id, created_at, updated_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, '19', 'REGULAR', ?, ?, ?, ?, ?, ?, ?, 0, 'PAID', ?, ?, ?, ?)`,
       invoiceId,
-      series ? series.id : 'series_pos',
+      posSeriesId,
       invoiceNo,
       input.branchId,
       warehouseId,

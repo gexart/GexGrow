@@ -1,3 +1,4 @@
+import { allocateDocNumber } from './numbering';
 import { PostingService } from './posting';
 import { newId, calculateDocumentGst, GstLineItemInput } from '@gexpro/shared';
 
@@ -93,31 +94,8 @@ export class PurchaseService {
     this.sql.exec(statement, ...bindings);
   }
 
-  private nextDocNumber(branchId: string, docType: string): string {
-    const query = `SELECT * FROM document_series WHERE doc_type = ?${
-      branchId ? ' AND branch_id = ?' : ''
-    } ORDER BY is_default DESC LIMIT 1`;
-
-    const row = branchId
-      ? this.queryOne<any>(query, docType, branchId)
-      : this.queryOne<any>(query, docType);
-
-    if (!row) {
-      const prefix =
-        docType === 'BILL'
-          ? 'PB/26-27/'
-          : docType === 'DEBIT_NOTE'
-          ? 'DN/26-27/'
-          : docType === 'EXPENSE'
-          ? 'EXP/26-27/'
-          : 'POUT/26-27/';
-      return `${prefix}${String(Math.floor(Math.random() * 9000) + 1000)}`;
-    }
-
-    const padded = String(row.next_number || 1).padStart(Number(row.padding || 4), '0');
-    const docNo = `${row.prefix}${padded}`;
-    this.run(`UPDATE document_series SET next_number = next_number + 1 WHERE id = ?`, row.id);
-    return docNo;
+  private nextDocNumber(branchId: string, docType: string, date?: string): string {
+    return allocateDocNumber(this.sql, { docType: docType === 'BILL' ? 'PURCHASE_BILL' : docType, branchId, date }).docNumber;
   }
 
   /**

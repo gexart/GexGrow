@@ -1,3 +1,4 @@
+import { allocateDocNumber } from './numbering';
 import { eq, and, sql, desc, inArray } from 'drizzle-orm';
 import {
   restaurantFloors,
@@ -780,11 +781,16 @@ export class RestaurantService {
 
     const now = new Date().toISOString();
 
+    // Gapless restaurant bill number (RESTAURANT_BILL series: custom prefix / suffix per outlet)
+    const billNo: string = rawSql?.exec
+      ? allocateDocNumber(rawSql, { docType: 'RESTAURANT_BILL', branchId: input.branchId || order.branch_id }).docNumber
+      : order.order_no;
+
     // 1. Post double-entry journal entry via PostingService
     if (this.postingService) {
       this.postingService.postInvoice({
         invoiceId: input.orderId,
-        invoiceNo: order.order_no,
+        invoiceNo: billNo,
         date: now.substring(0, 10),
         branchId: input.branchId || 'branch_main',
         isInterState: false,
@@ -809,7 +815,7 @@ export class RestaurantService {
             quantityThousandths: l.quantityThousandths,
             warehouseId,
             branchId,
-            docNo: order.order_no,
+            docNo: billNo,
             docId: input.orderId,
           });
         } catch {
@@ -833,13 +839,15 @@ export class RestaurantService {
         input.orderId,
       );
 
+      rawSql.exec(`UPDATE restaurant_orders SET bill_no = ? WHERE id = ?`, billNo, input.orderId);
+
       // Record payments in payments table
       for (const p of input.payments) {
         const paymentId = `pay_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
         rawSql.exec(
           `INSERT INTO payments (id, payment_no, doc_type, doc_id, party_id, amount_paise, payment_mode, reference_no, payment_date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           paymentId,
-          `RCPT-${order.order_no}`,
+          `RCPT-${billNo}`,
           'INVOICE',
           input.orderId,
           'WALK_IN',
@@ -864,6 +872,7 @@ export class RestaurantService {
     return {
       orderId: input.orderId,
       orderNo: order.order_no,
+      billNo,
       tableNo: order.table_no,
       subtotalPaise,
       discountPaise,

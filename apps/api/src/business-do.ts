@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
-import { BUSINESS_MIGRATION_SQL } from './db/business/migrations';
+import { applyColumnAdditions, BUSINESS_MIGRATION_SQL } from './db/business/migrations';
+import { allocateDocNumber, previewDocNumber } from './services/numbering';
 import { seedBusinessDatabase, SeedBusinessOptions } from './db/seeds/business';
 import { PartyService, PartyInput, PartyRecord } from './services/party';
 import { ItemService, ItemInput, ItemRecord } from './services/item';
@@ -107,6 +108,7 @@ export class BusinessDO extends DurableObject {
         console.error('Migration statement error:', err, 'Statement:', statement);
       }
     }
+    applyColumnAdditions(sql);
   }
 
   /**
@@ -163,39 +165,8 @@ export class BusinessDO extends DurableObject {
     if (!sql) throw new Error('SQLite storage unavailable');
 
     return (this.ctx.storage as any).transactionSync(() => {
-      // Find matching series
-      const query = `SELECT id, prefix, next_number, padding, financial_year FROM document_series WHERE doc_type = ?${
-        branchId ? ' AND branch_id = ?' : ''
-      } ORDER BY is_default DESC LIMIT 1`;
-
-      const cursor = branchId ? sql.exec(query, docType, branchId) : sql.exec(query, docType);
-      const row = cursor.next();
-
-      if (row.done || !row.value) {
-        // Fallback default
-        return {
-          docNumber: `${docType}/26-27/0001`,
-          seriesId: 'default',
-        };
-      }
-
-      const { id, prefix, next_number, padding } = row.value;
-      const num = Number(next_number);
-      const padLen = Number(padding || 4);
-      const formattedNum = String(num).padStart(padLen, '0');
-      const docNumber = `${prefix}${formattedNum}`;
-
-      // Increment atomically
-      sql.exec(
-        `UPDATE document_series SET next_number = next_number + 1, updated_at = ? WHERE id = ?`,
-        new Date().toISOString(),
-        id,
-      );
-
-      return {
-        docNumber,
-        seriesId: String(id),
-      };
+      const { docNumber, seriesId } = allocateDocNumber(sql, { docType, branchId });
+      return { docNumber, seriesId };
     });
   }
 
