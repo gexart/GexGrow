@@ -890,6 +890,10 @@ export class BusinessDO extends DurableObject {
   }
 
   // --- Restaurant POS / Table & KOT RPC Methods ---
+  async ensureRestaurantDefaultLayout(branchId: string): Promise<{ created: boolean }> {
+    return (this.ctx.storage as any).transactionSync(() => this.restaurantService.ensureDefaultLayout(branchId));
+  }
+
   async getRestaurantFloorsAndTables(branchId?: string): Promise<any> {
     return this.restaurantService.getFloorsAndTables(branchId);
   }

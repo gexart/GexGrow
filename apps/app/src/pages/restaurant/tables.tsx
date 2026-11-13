@@ -43,7 +43,8 @@ export function RestaurantTablesPage() {
   const [activeFloorId, setActiveFloorId] = useState<string>('fl_main');
   const [selectedTable, setSelectedTable] = useState<Table | null>(null);
   const [paxInput, setPaxInput] = useState<number>(2);
-  const [stewardInput, setStewardInput] = useState<string>('Rahul');
+  const [stewardInput, setStewardInput] = useState<string>('');
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Menu items for punching orders
   const [quickMenu, setQuickMenu] = useState<{ id: string; name: string; pricePaise: number; station: string; isVeg: boolean }[]>([]);
@@ -65,14 +66,15 @@ export function RestaurantTablesPage() {
     fetch('/api/restaurant/tables', {
       headers: { 'X-Business-Id': getCurrentBusinessId() ?? '' },
     })
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
       .then((data) => {
         if (data?.floors && data.floors.length > 0) {
           setFloors(data.floors);
           setActiveFloorId(data.floors[0].id);
         }
+        setLoadError(null);
       })
-      .catch(() => {});
+      .catch(() => setLoadError('Could not load tables. Check your connection and refresh.'));
   }, []);
 
   const activeFloor = floors.find((f) => f.id === activeFloorId) || floors[0];
@@ -173,6 +175,9 @@ export function RestaurantTablesPage() {
 
   return (
     <div className="flex flex-col gap-6 p-6">
+      {loadError && (
+        <p role="alert" className="rounded-lg border border-danger/30 bg-danger/5 px-4 py-2.5 text-sm text-danger">{loadError}</p>
+      )}
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

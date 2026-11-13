@@ -141,6 +141,29 @@ export class RestaurantService {
     return resultFloors;
   }
 
+  /**
+   * First-time setup: a restaurant that has no floor yet for this branch gets "Main Hall" with tables T1–T10
+   * (4 seats each). Idempotent — does nothing once any floor exists for the branch.
+   */
+  ensureDefaultLayout(branchId: string, tableCount = 10): { created: boolean } {
+    const rawSql = this.getSql();
+    if (!rawSql?.exec) return { created: false };
+    const existing = [...rawSql.exec('SELECT id FROM restaurant_floors WHERE branch_id = ? LIMIT 1', branchId)];
+    if (existing.length > 0) return { created: false };
+    const branch = [...rawSql.exec('SELECT id FROM branches WHERE id = ?', branchId)];
+    if (branch.length === 0) throw new Error('Branch not found');
+    const now = new Date().toISOString();
+    const floorId = newId();
+    rawSql.exec('INSERT INTO restaurant_floors (id, branch_id, name, sort_order, created_at) VALUES (?, ?, ?, 0, ?)', floorId, branchId, 'Main Hall', now);
+    for (let i = 1; i <= tableCount; i++) {
+      rawSql.exec(
+        "INSERT INTO restaurant_tables (id, floor_id, table_no, capacity, status, created_at) VALUES (?, ?, ?, 4, 'VACANT', ?)",
+        newId(), floorId, `T${i}`, now,
+      );
+    }
+    return { created: true };
+  }
+
   async createFloor(input: { branchId: string; name: string; sortOrder?: number }): Promise<any> {
     const rawSql = this.getSql();
     const id = newId();

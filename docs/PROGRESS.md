@@ -70,3 +70,25 @@
 | Shared customers / vendors / products | DONE (UI-level) | `GET/PUT /api/settings/data-sharing`; module list pages (`/pos/customers`, `/restaurant/products`, …) show the same master list only when granted. **Pending:** view-only/add-only enforcement inside the list pages and on `/api/masters/*`. |
 | POS workspace | PARTIAL | Sidebar: POS Billing, Customers, Products, Devices & Offline, Users & Roles. **Pending:** returns, bill history, shifts, offers, POS reports screens (Step 2 remainder). |
 | Online Store removed | DONE | Module, routes, page, API router, service, DO methods, tests, seed entry removed. DB tables kept (deployed DOs already have them). |
+
+## ROADMAP Part 1 — session 2026-11-13 (continued)
+
+| Checklist line | Status | What landed |
+|---|---|---|
+| 1 Billing documents | DONE | Quotations, Proforma, Sales Orders, Delivery Challans, Packing Lists, Purchase Orders (`/api/documents`), conversions incl. partial deliveries and PO→Bill, list/create/view screens. |
+| 2 Auth | DONE | Email + password only (no SMS OTP); email-code password reset; open-redirect fix. |
+| 3 Billing payments & invoice | DONE | Payments Received/Made, payment links, WhatsApp reminders (wa.me), new invoice form (inline customer/product, dispatch, transport, bank, signatory), real seller/bank on prints. Numbering with prefix/suffix + customer-wise; GSTIN auto-fetch (needs provider key); period/FY/overdue filters. |
+| 4 POS | PARTIAL | Done: bill history + returns (credit note), POS reports (mode/cashier/item/hour), shift history, receipt uses own branch, GST state + warehouse from branch. **Left:** offers/promotion engine, loyalty redeem at counter. |
+| 5 Restaurant | STARTED | Done: default "Main Hall" with tables T1–T10 on first open; validated floor/table APIs. **Left:** areas UI, QR ordering polish, kitchen station routing, Swiggy/Zomato, revenue/GSTR-1/Tally inside restaurant. |
+| 6–12 | NOT STARTED | CRM, website/SEO, then all of Part 2 (see docs/ROADMAP.md). |
+
+### Real production bugs fixed this session (all were hidden by hand-written fake-DB tests)
+- POS + inventory used `sql.prepare()` (not available on Durable Object SQLite) and non-existent `current_number` columns.
+- POS, restaurant and purchase payments wrote non-existent `payments` columns; restaurant day-close read them.
+- Purchase bills: missing `items.average_cost_paise`, wrong `parties.address` column, wrong series type (`BILL`), random fallback numbers.
+- Invoices / POS receipts / customer display printed a placeholder Gexart GSTIN, address and UPI ID; QR images were sent to a third-party site.
+- POS checkout hard-coded state `19` and a fake warehouse id; invoice creator id came from a spoofable header.
+
+### Pending from owner
+- Approve installing the `qrcode` npm package (to draw UPI QR codes locally on invoices/receipts).
+- GST data provider key (`GSTIN_API_URL`, `GSTIN_API_KEY`) for GSTIN name/address auto-fill.

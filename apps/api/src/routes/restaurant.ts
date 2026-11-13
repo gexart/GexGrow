@@ -15,9 +15,17 @@ const getStub = (c: any) => {
 };
 
 // 1. GET /api/restaurant/tables
+/** The business's default branch (used when the app does not send one). */
+async function defaultBranchId(stub: any): Promise<string | undefined> {
+  const branches = (await stub.listBranches()) as { id: string }[];
+  return branches[0]?.id;
+}
+
 restaurantRoutes.get('/tables', async (c) => {
   const stub = getStub(c);
-  const branchId = c.req.query('branchId') || c.req.header('X-Branch-Id');
+  const branchId = c.req.query('branchId') || c.req.header('X-Branch-Id') || (await defaultBranchId(stub));
+  // First visit for this branch: set up "Main Hall" with 10 tables (no-op afterwards)
+  if (branchId) await (stub as any).ensureRestaurantDefaultLayout(branchId);
   const floors = await (stub as any).getRestaurantFloorsAndTables(branchId);
   return c.json({ floors });
 });
@@ -25,17 +33,24 @@ restaurantRoutes.get('/tables', async (c) => {
 // 2. POST /api/restaurant/floors
 restaurantRoutes.post('/floors', async (c) => {
   const stub = getStub(c);
-  const body = await c.req.json();
-  const branchId = body.branchId || c.req.header('X-Branch-Id') || 'branch_main';
-  const floor = await (stub as any).createRestaurantFloor({ ...body, branchId });
+  const parsed = z
+    .object({ name: z.string().trim().min(1).max(60), branchId: z.string().max(64).optional(), sortOrder: z.number().int().min(0).max(999).optional() })
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Validation failed', details: parsed.error.flatten() }, 400);
+  const branchId = parsed.data.branchId || c.req.header('X-Branch-Id') || (await defaultBranchId(stub));
+  if (!branchId) return c.json({ error: 'No branch found' }, 400);
+  const floor = await (stub as any).createRestaurantFloor({ name: parsed.data.name, sortOrder: parsed.data.sortOrder, branchId });
   return c.json(floor, 201);
 });
 
 // 3. POST /api/restaurant/tables
 restaurantRoutes.post('/tables', async (c) => {
   const stub = getStub(c);
-  const body = await c.req.json();
-  const table = await (stub as any).createRestaurantTable(body);
+  const parsed = z
+    .object({ floorId: z.string().min(1).max(64), tableNo: z.string().trim().min(1).max(20), capacity: z.number().int().min(1).max(50).optional() })
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Validation failed', details: parsed.error.flatten() }, 400);
+  const table = await (stub as any).createRestaurantTable(parsed.data);
   return c.json(table, 201);
 });
 
