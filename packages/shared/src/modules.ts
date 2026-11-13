@@ -280,11 +280,13 @@ export const MODULES: ModuleDef[] = [
     routePrefixes: ['/pos', '/settings/offline'],
     nav: [
       { id: 'pos', menu: 'pos', label: 'POS Billing', route: '/pos', permission: 'pos.use' },
+      { id: 'pos-bills', menu: 'pos', label: 'Bill History & Returns', route: '/pos/bills', permission: 'pos.use' },
+      { id: 'pos-reports', menu: 'pos', label: 'POS Reports & Shifts', route: '/pos/reports', permission: 'report.view' },
       { id: 'pos-devices', menu: 'pos', label: 'Devices & Offline', route: '/settings/offline', permission: 'settings.manage' },
       { id: 'pos-numbering', menu: 'users', label: 'Bill Numbering', route: '/pos/numbering', permission: 'settings.manage' },
     ],
     quickCreate: [{ id: 'pos-bill', label: 'POS Bill', route: '/pos', icon: 'Store', permission: 'pos.use', hint: 'F2' }],
-    reports: [{ id: 'shift-report', label: 'Shift / Z report', category: 'POS', route: '/reports/pos-shifts' }],
+    reports: [{ id: 'shift-report', label: 'POS sales & shift (Z) report', category: 'POS', route: '/pos/reports' }],
     onboarding: [{ id: 'pos', title: 'Open your first POS shift', route: '/pos' }],
   },
   {

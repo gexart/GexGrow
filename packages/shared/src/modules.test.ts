@@ -64,7 +64,7 @@ describe('module manifest', () => {
 
   it('filters nav by permission', () => {
     const nav = buildNavigation({ modules: ['billing', 'pos_retail'], permissions: ['pos.use'] });
-    expect(nav.flatMap((m) => m.items.map((i) => i.id))).toEqual(['dashboard', 'pos']);
+    expect(nav.flatMap((m) => m.items.map((i) => i.id))).toEqual(['dashboard', 'pos', 'pos-bills']);
   });
 
   it('no longer sells the Online Store module', () => {

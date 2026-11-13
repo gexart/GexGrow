@@ -293,6 +293,16 @@ export class PosService {
       throw new Error('Cannot complete POS checkout with an empty cart');
     }
 
+    // Counter sale: place of supply = the shop's state (branch). Warehouse = given, else the branch default.
+    const branchRow = this.queryOne(`SELECT state_code FROM branches WHERE id = ?`, input.branchId) as { state_code: string } | null;
+    const shopState = String(branchRow?.state_code ?? '19');
+    const defaultWh = input.warehouseId
+      ? null
+      : (this.queryOne(
+          `SELECT id FROM warehouses WHERE branch_id = ? AND deleted_at IS NULL ORDER BY is_default DESC, created_at ASC LIMIT 1`,
+          input.branchId,
+        ) as { id: string } | null);
+
     // Auto-create or resolve party if mobile number is provided
     let partyId = 'party_walk_in';
     let partyName = input.customerName || 'Walk-in Customer';
@@ -310,11 +320,12 @@ export class PosService {
         partyId = newId();
         this.run(
           `INSERT INTO parties (id, type, name, phone, gstin, state_code, created_at, updated_at)
-           VALUES (?, 'CUSTOMER', ?, ?, ?, '19', ?, ?)`,
+           VALUES (?, 'CUSTOMER', ?, ?, ?, ?, ?, ?)`,
           partyId,
           partyName,
           partyPhone,
           input.customerGstin || null,
+          shopState,
           new Date().toISOString(),
           new Date().toISOString(),
         );
@@ -337,7 +348,7 @@ export class PosService {
             discountAmount: (l.discountPaise || 0) / 100,
           },
         ],
-        { sellerStateCode: '19', placeOfSupplyStateCode: '19' },
+        { sellerStateCode: shopState, placeOfSupplyStateCode: shopState },
       );
 
       const taxablePaise = Math.round(Number(lineGst.taxableSubtotal) * 100);
@@ -368,7 +379,7 @@ export class PosService {
     const invoiceId = newId();
     const now = new Date().toISOString();
     const date = now.slice(0, 10);
-    const warehouseId = input.warehouseId || 'wh_main';
+    const warehouseId = input.warehouseId || defaultWh?.id || 'wh_main';
 
     // Insert Invoice
     this.run(
@@ -376,7 +387,7 @@ export class PosService {
         id, series_id, invoice_no, branch_id, warehouse_id, party_id, party_name, party_state_code,
         invoice_type, date, due_date, subtotal_paise, discount_paise, tax_total_paise, total_paise,
         paid_amount_paise, balance_amount_paise, status, notes, created_by_id, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, '19', 'REGULAR', ?, ?, ?, ?, ?, ?, ?, 0, 'PAID', ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'REGULAR', ?, ?, ?, ?, ?, ?, ?, 0, 'PAID', ?, ?, ?, ?)`,
       invoiceId,
       posSeriesId,
       invoiceNo,
@@ -384,6 +395,7 @@ export class PosService {
       warehouseId,
       partyId,
       partyName,
+      shopState,
       date,
       date,
       subtotalPaise,

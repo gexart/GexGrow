@@ -231,3 +231,30 @@ posRoutes.post('/recall/:id', async (c) => {
 
   return c.json({ success: true, recalled });
 });
+
+// --- Bill history, sales summary, shift history (POS workspace screens) ---
+const ymd = (v: string | undefined) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
+
+posRoutes.get('/bills', async (c) => {
+  const stub = getStub(c);
+  const result = await (stub as any).listPosBills({
+    from: ymd(c.req.query('startDate')),
+    to: ymd(c.req.query('endDate')),
+    search: (c.req.query('search') || '').slice(0, 100) || undefined,
+    limit: Number(c.req.query('limit') || 50),
+    offset: Number(c.req.query('offset') || 0),
+  });
+  return c.json(result);
+});
+
+posRoutes.get('/summary', async (c) => {
+  const stub = getStub(c);
+  const summary = await (stub as any).posSummary({ from: ymd(c.req.query('startDate')), to: ymd(c.req.query('endDate')) });
+  return c.json({ summary });
+});
+
+posRoutes.get('/shifts', async (c) => {
+  const stub = getStub(c);
+  const shifts = await (stub as any).listPosShifts({ from: ymd(c.req.query('startDate')), to: ymd(c.req.query('endDate')) });
+  return c.json({ shifts });
+});

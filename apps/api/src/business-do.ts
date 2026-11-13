@@ -4,6 +4,7 @@ import { allocateDocNumber, listSeriesSettings, saveSeriesSetting } from './serv
 import { TradeDocumentService, type CreateTradeDocInput, type ListTradeDocsParams } from './services/trade-documents';
 import { convertTradeDocument, type ConvertInput } from './services/trade-conversion';
 import { listPayments, type ListPaymentsParams } from './services/payment-record';
+import { listPosBills, listShifts, posSummary } from './services/pos-reports';
 import type { TradeDocStatus } from '@gexpro/shared';
 import { seedBusinessDatabase, SeedBusinessOptions } from './db/seeds/business';
 import { PartyService, PartyInput, PartyRecord } from './services/party';
@@ -664,6 +665,18 @@ export class BusinessDO extends DurableObject {
 
   async listPayments(params: ListPaymentsParams): Promise<any> {
     return listPayments((this.ctx.storage as any).sql, params);
+  }
+
+  async listPosBills(params: any): Promise<any> {
+    return listPosBills((this.ctx.storage as any).sql, params);
+  }
+
+  async posSummary(params: any): Promise<any> {
+    return posSummary((this.ctx.storage as any).sql, params);
+  }
+
+  async listPosShifts(params: any): Promise<any> {
+    return listShifts((this.ctx.storage as any).sql, params);
   }
 
   // --- Trade documents: quotations, proforma, sales orders, challans, packing lists, purchase orders ---
