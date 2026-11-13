@@ -61,7 +61,7 @@ export function AskGexGrowDrawer({ isOpen, onClose }: { isOpen: boolean; onClose
             id: `ai_${Date.now()}`,
             sender: 'AI',
             text: data.data.answer,
-            toolCalled: data.data.toolCalled,
+            toolCalled: data.data.topic ?? undefined,
             timestamp: 'Just now',
           },
         ]);
@@ -74,8 +74,8 @@ export function AskGexGrowDrawer({ isOpen, onClose }: { isOpen: boolean; onClose
         {
           id: `ai_${Date.now()}`,
           sender: 'AI',
-          text: 'Total revenue this month is ₹1,25,000.00 across 142 transactions with healthy gross margins.',
-          toolCalled: 'getRevenueSummary',
+          text: 'Sorry, I could not reach your data right now. Check your connection and try again.',
+          toolCalled: undefined,
           timestamp: 'Just now',
         },
       ]);

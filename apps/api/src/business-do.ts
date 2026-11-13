@@ -83,6 +83,7 @@ import { OnlineOrderService, IncomingOrderInput } from './services/online-orderi
 import { OfflineSyncService, RegisterDeviceInput, SyncBatchInput } from './services/offline-sync';
 import type { Gstr2bRecord } from '@gexpro/shared';
 import type { Env } from './types';
+import { ApprovalsService, CustomFieldsService, PublicApiService, AskGexGrowAiService, type ApprovalRuleInput, type CheckApprovalInput, type CustomFieldEntity } from './services/platform';
 
 export class BusinessDO extends DurableObject {
   constructor(ctx: DurableObjectState, env: Env) {
@@ -1310,6 +1311,56 @@ export class BusinessDO extends DurableObject {
     return (this.ctx.storage as any).transactionSync(() => {
       return this.crmService.submitFeedback(params);
     });
+  }
+
+  // --- Platform layer (approvals, custom fields, API keys, Ask GexGrow) ---
+  private get platformSql(): any {
+    return (this.ctx.storage as any).sql;
+  }
+  private tx<T>(fn: () => T): T {
+    return (this.ctx.storage as any).transactionSync(fn);
+  }
+  async listApprovalRules(): Promise<any[]> {
+    return new ApprovalsService(this.platformSql).listRules();
+  }
+  async createApprovalRule(input: ApprovalRuleInput): Promise<any> {
+    return this.tx(() => new ApprovalsService(this.platformSql).createRule(input));
+  }
+  async disableApprovalRule(id: string): Promise<any> {
+    return this.tx(() => new ApprovalsService(this.platformSql).disableRule(id));
+  }
+  async evaluateApproval(input: CheckApprovalInput): Promise<any> {
+    return this.tx(() => new ApprovalsService(this.platformSql).checkAndRequestApproval(input));
+  }
+  async actionApproval(requestId: string, action: 'APPROVE' | 'REJECT', userId: string, reason?: string): Promise<any> {
+    return this.tx(() => new ApprovalsService(this.platformSql).actionRequest(requestId, action, userId, reason));
+  }
+  async listApprovalRequests(status: string): Promise<any[]> {
+    return new ApprovalsService(this.platformSql).listRequests(status);
+  }
+  async listCustomFields(entityType?: CustomFieldEntity): Promise<any[]> {
+    return new CustomFieldsService(this.platformSql).listFields(entityType);
+  }
+  async defineCustomField(input: any): Promise<any> {
+    return this.tx(() => new CustomFieldsService(this.platformSql).defineField(input));
+  }
+  async setCustomFieldValues(entityType: CustomFieldEntity, entityId: string, values: Record<string, string>): Promise<any> {
+    return this.tx(() => new CustomFieldsService(this.platformSql).setFieldValues(entityType, entityId, values));
+  }
+  async getCustomFieldValues(entityId: string): Promise<any> {
+    return new CustomFieldsService(this.platformSql).getFieldValues(entityId);
+  }
+  async listApiKeys(): Promise<any[]> {
+    return new PublicApiService(this.platformSql).listKeys();
+  }
+  async createApiKey(name: string, scopes?: string[]): Promise<any> {
+    return new PublicApiService(this.platformSql).generateApiKey(name, scopes);
+  }
+  async revokeApiKey(id: string): Promise<any> {
+    return this.tx(() => new PublicApiService(this.platformSql).revokeKey(id));
+  }
+  async askGexGrow(question: string, userId: string): Promise<any> {
+    return new AskGexGrowAiService(this.platformSql).askQuestion(question, userId);
   }
 
   async listFeedbacks(): Promise<any[]> {
