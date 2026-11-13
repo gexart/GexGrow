@@ -72,6 +72,7 @@ Legend: ✅ works today (screen + server logic) · ⚠️ partial (menu exists b
 - 🔜 Module without access does not show that list at all
 - 🔜 **Customer 360** profile: invoices, POS bills, restaurant visits, CRM deals, loyalty, tickets, payments — filtered by the viewer's permissions
 - 🔜 Duplicate check by mobile / GSTIN / email; merge duplicates
+- 🔜 GSTIN auto-fetch: type a GSTIN anywhere (customer, vendor, company, invoice) → legal name, trade name, address, state, registration type and active/cancelled status filled automatically from the GST network (needs a GST data provider key; state + PAN already auto-fill today)
 - 🔜 Customer tags and segments shared across modules
 - 🔜 Every access and change logged
 
@@ -183,6 +184,9 @@ Legend: ✅ works today (screen + server logic) · ⚠️ partial (menu exists b
 
 **Document settings (per document type)**
 - 🔜 Prefix / series / number format with FY per branch
+- 🔜 Custom prefix AND suffix on every document number, with tokens ({FY}, {YYYY}, {MM}, {BRANCH}) — e.g. GX/{FY}/0042/KOL
+- 🔜 Customer-wise numbering: a customer can have its own prefix/suffix or its own series (owner decision pending on which)
+- 🔜 Live preview of the next number before saving; gapless per series per FY kept
 - 🔜 3+ templates, colours, show/hide columns, custom headers, terms per type, signature, bank, UPI QR
 - 🔜 Customer-specific layouts
 
@@ -231,6 +235,8 @@ Legend: ✅ works today (screen + server logic) · ⚠️ partial (menu exists b
 - 🔜 POS settings: printers, scale, receipt design, counters
 
 **Billing features**
+- 🔜 POS bill number with custom prefix / suffix per counter and branch (e.g. POS1/{FY}/00042), and customer-wise numbering
+- 🔜 GSTIN auto-fetch when adding a B2B customer at the counter
 - 🔜 Customer lookup by mobile in one keystroke
 - 🔜 Keyboard-only mode, shortcut keys for every action
 - 🔜 Quick-add favourites grid (rearrange tiles); image-based search; PLU codes for loose items
@@ -272,6 +278,8 @@ Legend: ✅ works today (screen + server logic) · ⚠️ partial (menu exists b
 - 🔜 Central kitchen with indents/transfers to outlets
 
 **Billing & pricing**
+- 🔜 Restaurant bill and KOT numbers with custom prefix / suffix per outlet and order type (dine-in, takeaway, delivery, Swiggy, Zomato), and customer-wise numbering
+- 🔜 GSTIN auto-fetch for corporate / B2B guests
 - 🔜 Separate price menus: dine-in / takeaway / delivery / each aggregator
 - 🔜 Parcel charges and packaging items
 - 🔜 Dine-in coupons; complimentary/NC orders with reason
@@ -474,6 +482,8 @@ Goal: every remaining module at full depth plus the shared platform tools. Ends 
 10. **Integrations page, Multi-Branch** depth; final tests (unit + API + end-to-end), screenshots, deploy (B11, B12)
 
 ## Part D — Pending from owner
+- GST data provider account for GSTIN auto-fetch (public GSTIN search API, e.g. via the GSP)
+- Decision: customer-wise numbering = separate series per customer, or customer code inside the main series
 - Razorpay live keys (subscriptions + merchant payment links)
 - UrbanPiper account for Swiggy/Zomato
 - GST Suvidha Provider (GSP) credentials for e-invoice / e-way bill
