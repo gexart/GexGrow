@@ -18,7 +18,10 @@ interface Party {
   openingBalanceType: 'RECEIVE' | 'PAY';
 }
 
-export function PartiesPage({ defaultType = 'ALL' }: { defaultType?: 'ALL' | 'CUSTOMER' | 'VENDOR' } = {}) {
+export function PartiesPage({
+  defaultType = 'ALL',
+  canAdd = true,
+}: { defaultType?: 'ALL' | 'CUSTOMER' | 'VENDOR'; /** false = view-only (shared list granted as view) */ canAdd?: boolean } = {}) {
   const navigate = useNavigate();
   const [parties, setParties] = useState<Party[]>([]);
   const [search, setSearch] = useState('');
@@ -163,6 +166,7 @@ export function PartiesPage({ defaultType = 'ALL' }: { defaultType?: 'ALL' | 'CU
         </div>
 
         <div className="flex items-center space-x-2">
+{canAdd && (
           <Button
             variant="primary"
             onClick={() => setSheetOpen(true)}
@@ -171,6 +175,7 @@ export function PartiesPage({ defaultType = 'ALL' }: { defaultType?: 'ALL' | 'CU
             <Plus className="mr-1.5 h-4 w-4" />
             Add Party
           </Button>
+          )}
         </div>
       </div>
 

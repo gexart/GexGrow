@@ -1,5 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
+import { validateNumberTemplate } from '@gexpro/shared';
+import { lookupGstin } from '../services/gstin-lookup';
 import type { Env } from '../types';
 import type { BusinessVariables } from '../middleware/tenant';
 
@@ -17,28 +19,53 @@ mastersRoutes.get('/parties', async (c) => {
   return c.json(result);
 });
 
+const numberTemplate = z
+  .string()
+  .max(24)
+  .refine((v) => validateNumberTemplate(v) === null, { message: 'Use letters, digits, "/", "-" and {FY} {YYYY} {MM} {DD} {BRANCH}' });
+
+/** Customer / vendor fields (POST validates all, PUT validates the ones sent). */
+const partySchema = z.object({
+  name: z.string().min(1, 'Party name is required'),
+  type: z.enum(['CUSTOMER', 'VENDOR', 'BOTH']).default('CUSTOMER'),
+  phone: z.string().min(10, 'Valid 10-digit phone number is required'),
+  company: z.string().max(200).optional(),
+  email: z.string().email().optional().or(z.literal('')),
+  gstin: z.string().max(15).optional(),
+  pan: z.string().max(10).optional(),
+  billingAddress: z.string().max(500).optional(),
+  shippingAddress: z.string().max(500).optional(),
+  stateCode: z.string().default('19'),
+  creditLimitPaise: z.number().int().min(0).default(0),
+  creditDays: z.number().int().min(0).default(0),
+  openingBalancePaise: z.number().int().default(0),
+  openingBalanceType: z.enum(['RECEIVE', 'PAY']).default('RECEIVE'),
+  tags: z.array(z.string().max(40)).max(30).default([]),
+  notes: z.string().max(2000).optional(),
+  /** Customer-wise bill numbering: replaces the series prefix / suffix for this customer's documents. */
+  docPrefix: numberTemplate.optional().or(z.literal('')),
+  docSuffix: numberTemplate.optional().or(z.literal('')),
+});
+
+// GET /api/masters/gstin/:gstin — validate a GSTIN and auto-fill party details (state, PAN; name/address/status
+// when a GST data provider is configured). Rate-limited per business to protect the paid provider.
+mastersRoutes.get('/gstin/:gstin', async (c) => {
+  const gstin = c.req.param('gstin');
+  if (!/^[0-9A-Za-z]{15}$/.test(gstin)) return c.json({ error: 'GSTIN must be 15 letters/digits', code: 'INVALID_GSTIN' }, 400);
+  const limiter = (c.env as Env).API_LIMITER;
+  if (limiter) {
+    const { success } = await limiter.limit({ key: `gstin:${c.req.header('X-Business-Id') ?? 'anon'}` });
+    if (!success) return c.json({ error: 'Too many GSTIN lookups. Try again in a minute.', code: 'RATE_LIMITED' }, 429);
+  }
+  const details = await lookupGstin(gstin, c.env as Env);
+  return c.json({ details });
+});
+
 mastersRoutes.post('/parties', async (c) => {
   const stub = c.get('businessStub');
   const body = await c.req.json().catch(() => ({}));
 
-  const schema = z.object({
-    name: z.string().min(1, 'Party name is required'),
-    type: z.enum(['CUSTOMER', 'VENDOR', 'BOTH']).default('CUSTOMER'),
-    phone: z.string().min(10, 'Valid 10-digit phone number is required'),
-    company: z.string().optional(),
-    email: z.string().email().optional().or(z.literal('')),
-    gstin: z.string().optional(),
-    pan: z.string().optional(),
-    billingAddress: z.string().optional(),
-    shippingAddress: z.string().optional(),
-    stateCode: z.string().default('19'),
-    creditLimitPaise: z.number().int().min(0).default(0),
-    creditDays: z.number().int().min(0).default(0),
-    openingBalancePaise: z.number().int().default(0),
-    openingBalanceType: z.enum(['RECEIVE', 'PAY']).default('RECEIVE'),
-    tags: z.array(z.string()).default([]),
-    notes: z.string().optional(),
-  });
+  const schema = partySchema;
 
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
@@ -65,9 +92,13 @@ mastersRoutes.put('/parties/:id', async (c) => {
   const stub = c.get('businessStub');
   const id = c.req.param('id');
   const body = await c.req.json().catch(() => ({}));
+  const parsed = partySchema.partial().safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: 'Validation failed', details: parsed.error.format() }, 400);
+  }
 
   try {
-    const updated = await stub.updateParty(id, body);
+    const updated = await stub.updateParty(id, parsed.data);
     return c.json({ success: true, party: updated });
   } catch (err: any) {
     return c.json({ error: err.message || 'Error updating party' }, 400);

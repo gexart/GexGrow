@@ -1,5 +1,8 @@
 import {
   DEFAULT_DOC_PREFIXES,
+  DOC_TYPE_LABELS,
+  MAX_DOC_NUMBER_LENGTH,
+  validateNumberTemplate,
   financialYearOf,
   formatDocNumber,
   newId,
@@ -180,4 +183,87 @@ export function sqlRunner(sql: any): SqlRunner {
       },
     }),
   };
+}
+
+export interface SeriesSetting {
+  docType: string;
+  label: string;
+  module: string;
+  branchId: string;
+  prefix: string;
+  suffix: string;
+  padding: number;
+  nextNumber: number;
+  financialYear: string;
+  /** What the next document will be numbered. */
+  preview: string;
+}
+
+function resolveBranch(sql: NumberingSql, branchId?: string | null): { id: string; code: string } {
+  const b = branchId
+    ? first<{ id: string; code: string }>(rowsOf(sql.exec('SELECT id, code FROM branches WHERE id = ?', branchId)))
+    : first<{ id: string; code: string }>(rowsOf(sql.exec('SELECT id, code FROM branches ORDER BY is_default DESC, created_at ASC LIMIT 1')));
+  if (!b) throw new Error('NO_BRANCH');
+  return b;
+}
+
+/** Current-FY numbering settings for every document type of one branch (missing series show their defaults). */
+export function listSeriesSettings(sql: NumberingSql, branchId?: string | null, date: Date = new Date()): SeriesSetting[] {
+  const fy = financialYearOf(date);
+  const branch = resolveBranch(sql, branchId);
+  const rows = rowsOf(
+    sql.exec(
+      'SELECT doc_type, prefix, suffix, padding, next_number FROM document_series WHERE branch_id = ? AND financial_year = ? ORDER BY is_default DESC',
+      branch.id, fy.label,
+    ),
+  ) as { doc_type: string; prefix: string; suffix: string | null; padding: number; next_number: number }[];
+  return Object.entries(DOC_TYPE_LABELS).map(([docType, meta]) => {
+    const r = rows.find((x) => x.doc_type === docType);
+    const prefix = r?.prefix ?? DEFAULT_DOC_PREFIXES[docType] ?? '';
+    const suffix = r?.suffix ?? '';
+    const padding = Number(r?.padding) || 4;
+    const nextNumber = Number(r?.next_number) || 1;
+    return {
+      docType, label: meta.label, module: meta.module, branchId: branch.id, prefix, suffix, padding, nextNumber,
+      financialYear: fy.label,
+      preview: formatDocNumber({ prefix, suffix, number: nextNumber, padding, date, branchCode: branch.code }),
+    };
+  });
+}
+
+/**
+ * Change the prefix / suffix / padding of the current-FY series of one document type. The running number
+ * is never reset here (that would create duplicate numbers); a missing series is created starting at 1.
+ */
+export function saveSeriesSetting(
+  sql: NumberingSql,
+  input: { docType: string; branchId?: string | null; prefix: string; suffix: string; padding: number },
+  date: Date = new Date(),
+): SeriesSetting {
+  if (!DOC_TYPE_LABELS[input.docType]) throw new Error('UNKNOWN_DOC_TYPE');
+  for (const t of [input.prefix, input.suffix]) {
+    const err = validateNumberTemplate(t);
+    if (err) throw new Error(`INVALID_TEMPLATE: ${err}`);
+  }
+  const padding = Math.min(Math.max(Math.trunc(input.padding), 1), 10);
+  const fy = financialYearOf(date);
+  const branch = resolveBranch(sql, input.branchId);
+  const sample = formatDocNumber({ prefix: input.prefix, suffix: input.suffix, number: 1, padding, date, branchCode: branch.code });
+  if (sample.length > MAX_DOC_NUMBER_LENGTH) throw new Error(`TOO_LONG: numbers must be ${MAX_DOC_NUMBER_LENGTH} characters or fewer for GST (e.g. ${sample})`);
+  const existing = first<{ id: string }>(
+    rowsOf(sql.exec('SELECT id FROM document_series WHERE doc_type = ? AND branch_id = ? AND financial_year = ? ORDER BY is_default DESC LIMIT 1', input.docType, branch.id, fy.label)),
+  );
+  const now = new Date().toISOString();
+  if (existing) {
+    sql.exec('UPDATE document_series SET prefix = ?, suffix = ?, padding = ?, updated_at = ? WHERE id = ?', input.prefix, input.suffix, padding, now, existing.id);
+  } else {
+    sql.exec(
+      `INSERT INTO document_series (id, branch_id, doc_type, prefix, suffix, next_number, fy_suffix_enabled, financial_year, padding, is_default, updated_at)
+       VALUES (?, ?, ?, ?, ?, 1, 1, ?, ?, 1, ?)`,
+      newId(), branch.id, input.docType, input.prefix, input.suffix, fy.label, padding, now,
+    );
+  }
+  const saved = listSeriesSettings(sql, branch.id, date).find((s) => s.docType === input.docType);
+  if (!saved) throw new Error('UNKNOWN_DOC_TYPE');
+  return saved;
 }

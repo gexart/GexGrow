@@ -32,9 +32,9 @@ export function SharedListPage() {
         </span>
       </p>
       {access.list === 'products' ? (
-        <ItemsPage />
+        <ItemsPage canAdd={access.level !== 'view'} />
       ) : (
-        <PartiesPage defaultType={access.list === 'vendors' ? 'VENDOR' : 'CUSTOMER'} />
+        <PartiesPage defaultType={access.list === 'vendors' ? 'VENDOR' : 'CUSTOMER'} canAdd={access.level !== 'view'} />
       )}
     </div>
   );

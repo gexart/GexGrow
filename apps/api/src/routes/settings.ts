@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { normalizeDataSharing, WORKSPACE_KEYS } from '@gexpro/shared';
+import { normalizeDataSharing, validateNumberTemplate, WORKSPACE_KEYS } from '@gexpro/shared';
 import type { Env } from '../types';
 import type { BusinessVariables } from '../middleware/tenant';
 
@@ -133,6 +133,37 @@ settingsRoutes.put('/data-sharing', async (c) => {
   const stub = getStub(c);
   await (stub as any).setSetting('data_sharing', sharing);
   return c.json({ sharing });
+});
+
+// GET /api/settings/numbering — bill-number format of every document type (current FY)
+settingsRoutes.get('/numbering', async (c) => {
+  const stub = getStub(c);
+  const series = await (stub as any).listNumbering(c.req.query('branchId') || undefined);
+  return c.json({ series });
+});
+
+// PUT /api/settings/numbering — change prefix / suffix / padding of one document type (Master Admin)
+const numberingSchema = z.object({
+  docType: z.string().min(2).max(40),
+  branchId: z.string().max(64).optional(),
+  prefix: z.string().max(24),
+  suffix: z.string().max(24).default(''),
+  padding: z.number().int().min(1).max(10).default(4),
+});
+settingsRoutes.put('/numbering', async (c) => {
+  if (!isMasterAdmin(c)) return c.json({ error: 'Only the Master Admin can change bill numbering', code: 'FORBIDDEN' }, 403);
+  const parsed = numberingSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Validation failed', details: parsed.error.flatten() }, 400);
+  const tplErr = validateNumberTemplate(parsed.data.prefix) ?? validateNumberTemplate(parsed.data.suffix);
+  if (tplErr) return c.json({ error: tplErr, code: 'INVALID_TEMPLATE' }, 400);
+  const stub = getStub(c);
+  try {
+    const series = await (stub as any).saveNumbering(parsed.data);
+    return c.json({ series });
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : '';
+    return c.json({ error: msg.replace(/^[A-Z_]+: /, '') || 'Could not save numbering', code: msg.split(':')[0] || 'ERROR' }, 400);
+  }
 });
 
 // PUT /api/settings/members/:id/module-role — set or remove (role '') a member's role in one workspace

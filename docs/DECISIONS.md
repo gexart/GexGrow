@@ -54,3 +54,15 @@ This document records all architectural choices, assumptions, and trade-offs mad
 - **Online Store (ecommerce) dropped** by owner decision. Its SQLite tables stay in the BusinessDO migrations so existing DOs are untouched.
 - **Per-module roles** are stored on the team member (`moduleRoles: { restaurant: 'captain', … }`); the company-level `roleKey` is the strongest base role among them. Owner/admin always have every module.
 - **Data sharing**: one master list of customers/vendors/products per business. `settings.data_sharing` holds per-workspace levels (none/view/add/edit); Billing is always `edit`. Only the Master Admin can change it.
+
+## 2026-11-13 — Document numbering, GSTIN auto-fetch, period filters
+- **One allocator** (`apps/api/src/services/numbering.ts` → `allocateDocNumber`) for every document type. Series are per
+  (doc type, branch, FY); a missing series is created (rolling the previous FY's format forward) — never a random number.
+- Prefix/suffix are templates with `{FY} {FYYYYY} {YYYY} {YY} {MM} {DD} {BRANCH}`; GST limit of 16 characters enforced.
+- **Customer-wise numbering = customer prefix/suffix on the main series** (owner said "don't ask"; chosen because it keeps
+  the series gapless). A customer's `doc_prefix`/`doc_suffix` replace the series prefix/suffix; the running number is shared.
+- Restaurant bills now get a `RESTAURANT_BILL` number (`restaurant_orders.bill_no`); KOT tokens stay daily.
+- **GSTIN auto-fetch** reads GST-portal taxpayer JSON from `GSTIN_API_URL/{gstin}` with `x-api-key: GSTIN_API_KEY`, cached 30 days
+  in KV. Without a provider only state + PAN (from the checksum) are filled — names are never invented.
+- Shared-list "view only" hides Add/Import in the UI. Server-side per-user enforcement needs team members linked to login
+  accounts (D1 memberships) — pending.

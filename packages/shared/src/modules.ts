@@ -75,7 +75,7 @@ export const MENUS: MenuDef[] = [
   { id: 'insights', label: 'Insights', icon: 'Sparkles', section: 'insight', order: 70 },
   { id: 'reports', label: 'Reports', icon: 'BarChart3', section: 'insight', order: 71 },
   { id: 'integrations', label: 'Integrations', icon: 'Plug', section: 'insight', order: 72 },
-  { id: 'users', label: 'Users & Roles', icon: 'UserCog', section: 'admin', order: 90 },
+  { id: 'users', label: 'Admin', icon: 'UserCog', section: 'admin', order: 90 },
 ];
 
 export const SECTION_LABELS: Record<MenuDef['section'], string> = {
@@ -197,6 +197,7 @@ export const MODULES: ModuleDef[] = [
       { id: 'insights', menu: 'insights', label: 'Insights', route: '/insights', permission: 'report.view' },
       { id: 'reports', menu: 'reports', label: 'Reports', route: '/reports', permission: 'report.view' },
       { id: 'integrations', menu: 'integrations', label: 'Integrations', route: '/integrations', permission: 'settings.manage' },
+      { id: 'numbering', menu: 'users', label: 'Bill Numbering', route: '/numbering', permission: 'settings.manage' },
     ],
     quickCreate: [
       { id: 'invoice', label: 'Invoice', route: '/sales/invoices/new', icon: 'FileText', permission: 'invoice.create', hint: 'Alt+I' },
@@ -280,6 +281,7 @@ export const MODULES: ModuleDef[] = [
     nav: [
       { id: 'pos', menu: 'pos', label: 'POS Billing', route: '/pos', permission: 'pos.use' },
       { id: 'pos-devices', menu: 'pos', label: 'Devices & Offline', route: '/settings/offline', permission: 'settings.manage' },
+      { id: 'pos-numbering', menu: 'users', label: 'Bill Numbering', route: '/pos/numbering', permission: 'settings.manage' },
     ],
     quickCreate: [{ id: 'pos-bill', label: 'POS Bill', route: '/pos', icon: 'Store', permission: 'pos.use', hint: 'F2' }],
     reports: [{ id: 'shift-report', label: 'Shift / Z report', category: 'POS', route: '/reports/pos-shifts' }],
@@ -302,6 +304,7 @@ export const MODULES: ModuleDef[] = [
       { id: 'tables', menu: 'restaurant', label: 'Tables & Orders', route: '/restaurant/tables', permission: 'restaurant.order' },
       { id: 'kds', menu: 'restaurant', label: 'Kitchen Display', route: '/restaurant/kds', permission: 'kds.view' },
       { id: 'menu', menu: 'restaurant', label: 'Menu', route: '/restaurant/menu', permission: 'restaurant.table_manage' },
+      { id: 'restaurant-numbering', menu: 'users', label: 'Bill Numbering', route: '/restaurant/numbering', permission: 'settings.manage' },
     ],
     quickCreate: [{ id: 'table-order', label: 'Table Order', route: '/restaurant/tables', icon: 'ChefHat', permission: 'restaurant.order' }],
     reports: [{ id: 'restaurant-sales', label: 'Item-wise restaurant sales', category: 'Restaurant', route: '/reports/sales?by=item&channel=restaurant' }],

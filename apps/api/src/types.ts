@@ -27,5 +27,8 @@ export interface Env {
   TURNSTILE_SECRET?: string;
   /** HMAC secret for Swiggy/Zomato (UrbanPiper) order webhooks */
   ONLINE_ORDERS_WEBHOOK_SECRET?: string;
+  /** GSTIN search provider (GSP / GST data API). Returns GST-portal taxpayer JSON for `${GSTIN_API_URL}/{gstin}`. */
+  GSTIN_API_URL?: string;
+  GSTIN_API_KEY?: string;
 }
 

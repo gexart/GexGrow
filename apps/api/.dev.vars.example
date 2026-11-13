@@ -22,3 +22,7 @@ RAZORPAY_WEBHOOK_SECRET=rzp_webhook_secret_placeholder
 # Cloudflare Turnstile
 TURNSTILE_SECRET=1x0000000000000000000000000000000AA # Dummy test secret
 
+
+# GSTIN auto-fetch (GST data provider / GSP). Leave empty to use state + PAN from the GSTIN only.
+GSTIN_API_URL=
+GSTIN_API_KEY=

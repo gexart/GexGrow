@@ -31,7 +31,7 @@ interface Item {
   showInPos: boolean;
 }
 
-export function ItemsPage() {
+export function ItemsPage({ canAdd = true }: { /** false = view-only (shared list granted as view) */ canAdd?: boolean } = {}) {
   const navigate = useNavigate();
   const [items, setItems] = useState<Item[]>([]);
   const [search, setSearch] = useState('');
@@ -196,6 +196,8 @@ export function ItemsPage() {
         </div>
 
         <div className="flex items-center space-x-2">
+          {canAdd && (
+            <>
           <Button
             variant="outline"
             onClick={() => navigate('/items/import')}
@@ -213,6 +215,8 @@ export function ItemsPage() {
             <Plus className="mr-1.5 h-4 w-4" />
             Add Item
           </Button>
+            </>
+          )}
         </div>
       </div>
 

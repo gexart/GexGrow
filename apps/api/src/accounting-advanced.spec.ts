@@ -140,7 +140,9 @@ class MockAdvancedAccountingSql {
           let val = bindings[1];
           try {
             if (typeof val === 'string') val = JSON.parse(val);
-          } catch {}
+          } catch {
+            // plain string setting — keep as is
+          }
           this.settings[key] = val;
         } else {
           if (key === 'books_locked_until') {

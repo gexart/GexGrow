@@ -17,3 +17,4 @@ export { default as Decimal } from 'decimal.js';
 export * from './constants/brand';
 export * from './modules';
 export * from './numbering';
+export * from './periods';

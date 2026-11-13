@@ -358,35 +358,63 @@ export class InvoiceService {
   listInvoices(params: ListInvoicesParams): {
     invoices: any[];
     totalCount: number;
+    counts: Record<'ALL' | 'PENDING' | 'OVERDUE' | 'PAID' | 'CANCELLED' | 'DRAFT', number>;
     totals: { totalSalesPaise: number; totalPaidPaise: number; totalPendingPaise: number };
   } {
-    let where = 'WHERE deleted_at IS NULL';
-    const args: unknown[] = [];
+    // Filters other than status (also used for the per-status counts on the tabs)
+    let base = 'WHERE deleted_at IS NULL';
+    const baseArgs: unknown[] = [];
+    if (params.partyId) {
+      base += ' AND party_id = ?';
+      baseArgs.push(String(params.partyId));
+    }
+    if (params.startDate) {
+      base += ' AND date >= ?';
+      baseArgs.push(String(params.startDate));
+    }
+    if (params.endDate) {
+      base += ' AND date <= ?';
+      baseArgs.push(String(params.endDate));
+    }
+    if (params.search) {
+      const q = `%${String(params.search).replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+      base += " AND (invoice_no LIKE ? ESCAPE '\\' OR party_name LIKE ? ESCAPE '\\')";
+      baseArgs.push(q, q);
+    }
+    const today = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+
+    let where = base;
+    const args: unknown[] = [...baseArgs];
     if (params.status && params.status !== 'ALL') {
       if (params.status === 'PENDING') {
         where += " AND status IN ('UNPAID', 'PARTIALLY_PAID')";
+      } else if (params.status === 'OVERDUE') {
+        where += " AND status IN ('UNPAID', 'PARTIALLY_PAID') AND due_date IS NOT NULL AND due_date < ?";
+        args.push(today);
       } else {
         where += ' AND status = ?';
         args.push(String(params.status));
       }
     }
-    if (params.partyId) {
-      where += ' AND party_id = ?';
-      args.push(String(params.partyId));
-    }
-    if (params.startDate) {
-      where += ' AND date >= ?';
-      args.push(String(params.startDate));
-    }
-    if (params.endDate) {
-      where += ' AND date <= ?';
-      args.push(String(params.endDate));
-    }
-    if (params.search) {
-      const q = `%${String(params.search).replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
-      where += " AND (invoice_no LIKE ? ESCAPE '\\' OR party_name LIKE ? ESCAPE '\\')";
-      args.push(q, q);
-    }
+
+    const cRow = this.sql.exec(
+      `SELECT COUNT(*) AS all_count,
+        SUM(CASE WHEN status IN ('UNPAID', 'PARTIALLY_PAID') THEN 1 ELSE 0 END) AS pending,
+        SUM(CASE WHEN status IN ('UNPAID', 'PARTIALLY_PAID') AND due_date IS NOT NULL AND due_date < ? THEN 1 ELSE 0 END) AS overdue,
+        SUM(CASE WHEN status = 'PAID' THEN 1 ELSE 0 END) AS paid,
+        SUM(CASE WHEN status = 'CANCELLED' THEN 1 ELSE 0 END) AS cancelled,
+        SUM(CASE WHEN status = 'DRAFT' THEN 1 ELSE 0 END) AS draft
+       FROM invoices ${base}`,
+      today, ...baseArgs,
+    ).toArray()[0] as Record<string, unknown> | undefined;
+    const counts = {
+      ALL: Number(cRow?.all_count || 0),
+      PENDING: Number(cRow?.pending || 0),
+      OVERDUE: Number(cRow?.overdue || 0),
+      PAID: Number(cRow?.paid || 0),
+      CANCELLED: Number(cRow?.cancelled || 0),
+      DRAFT: Number(cRow?.draft || 0),
+    };
 
     // Calculate totals across filtered set
     const totalsCursor = this.sql.exec(`
@@ -421,6 +449,7 @@ export class InvoiceService {
     return {
       invoices,
       totalCount,
+      counts,
       totals: {
         totalSalesPaise,
         totalPaidPaise,

@@ -44,6 +44,7 @@ import { HomePage } from './pages/home';
 import { AdminCenterPage } from './pages/admin/admin-center';
 import { ModuleUsersPage } from './pages/admin/module-users';
 import { SharedListPage } from './pages/admin/shared-list';
+import { NumberingSettingsPage } from './pages/admin/numbering';
 import { UpgradePage } from './pages/upgrade';
 
 function ModulePlaceholder({ title, description }: { title: string; description: string }) {
@@ -89,6 +90,9 @@ export function App() {
                   <Route path="/dashboard" element={<DashboardPage />} />
                   <Route path="/admin-center" element={<AdminCenterPage />} />
                   <Route path="/users" element={<ModuleUsersPage workspace="billing" />} />
+                  <Route path="/numbering" element={<NumberingSettingsPage module="billing" />} />
+                  <Route path="/pos/numbering" element={<NumberingSettingsPage module="pos_retail" />} />
+                  <Route path="/restaurant/numbering" element={<NumberingSettingsPage module="restaurant" />} />
                   <Route path="/pos/users" element={<ModuleUsersPage workspace="pos_retail" />} />
                   <Route path="/restaurant/users" element={<ModuleUsersPage workspace="restaurant" />} />
                   <Route path="/inventory/users" element={<ModuleUsersPage workspace="inventory" />} />

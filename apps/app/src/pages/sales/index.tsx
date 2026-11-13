@@ -6,7 +6,7 @@ import {
   Search,
   Eye,
 } from 'lucide-react';
-import { formatIndianCurrency } from '@gexpro/shared';
+import { formatIndianCurrency, periodOptions, periodRange } from '@gexpro/shared';
 import { reportLoadError } from '../../lib/api';
 
 interface InvoiceListItem {
@@ -23,10 +23,30 @@ interface InvoiceListItem {
   status: 'PAID' | 'PARTIALLY_PAID' | 'UNPAID' | 'CANCELLED' | 'DRAFT';
 }
 
+type StatusTab = 'ALL' | 'PENDING' | 'OVERDUE' | 'PAID' | 'CANCELLED' | 'DRAFT';
+
+const STATUS_TABS: { id: StatusTab; label: string; active: string }[] = [
+  { id: 'ALL', label: 'All', active: 'bg-primary' },
+  { id: 'PENDING', label: 'Pending', active: 'bg-amber-600' },
+  { id: 'OVERDUE', label: 'Overdue', active: 'bg-rose-600' },
+  { id: 'PAID', label: 'Paid', active: 'bg-emerald-600' },
+  { id: 'DRAFT', label: 'Draft', active: 'bg-slate-500' },
+  { id: 'CANCELLED', label: 'Cancelled', active: 'bg-slate-700' },
+];
+
 export function SalesInvoicesPage() {
   const navigate = useNavigate();
   const [invoices, setInvoices] = useState<InvoiceListItem[]>([]);
-  const [activeTab, setActiveTab] = useState<'ALL' | 'PENDING' | 'PAID' | 'CANCELLED'>('ALL');
+  const [activeTab, setActiveTab] = useState<StatusTab>('ALL');
+  const [period, setPeriod] = useState<string>(() => {
+    try {
+      return localStorage.getItem('gexgrow:sales-period') || 'this_month';
+    } catch {
+      return 'this_month';
+    }
+  });
+  const [customMonth, setCustomMonth] = useState('');
+  const [counts, setCounts] = useState<Record<StatusTab, number> | null>(null);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [totals, setTotals] = useState({
@@ -49,12 +69,16 @@ export function SalesInvoicesPage() {
       const url = new URL('/api/sales/invoices', window.location.origin);
       if (activeTab !== 'ALL') url.searchParams.set('status', activeTab);
       if (search) url.searchParams.set('search', search);
+      const range = periodRange(period === 'month' && customMonth ? `month:${customMonth}` : period);
+      if (range.from) url.searchParams.set('startDate', range.from);
+      if (range.to) url.searchParams.set('endDate', range.to);
 
       const res = await fetch(url.toString(), { headers });
       if (res.ok) {
         const data = await res.json();
         setInvoices(data.invoices || []);
         if (data.totals) setTotals(data.totals);
+        setCounts(data.counts ?? null);
       } else {
         setInvoices([]);
         if (!res.ok) reportLoadError(res.status);
@@ -68,7 +92,15 @@ export function SalesInvoicesPage() {
 
   useEffect(() => {
     fetchInvoices();
-  }, [activeTab, search]);
+  }, [activeTab, search, period, customMonth]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('gexgrow:sales-period', period);
+    } catch {
+      /* per-viewer convenience only */
+    }
+  }, [period]);
 
   const columns: ColumnDef<InvoiceListItem>[] = [
     {
@@ -150,11 +182,6 @@ export function SalesInvoicesPage() {
     },
   ];
 
-  const pendingCount = invoices.filter(
-    (i) => i.status === 'UNPAID' || i.status === 'PARTIALLY_PAID',
-  ).length;
-  const paidCount = invoices.filter((i) => i.status === 'PAID').length;
-  const cancelledCount = invoices.filter((i) => i.status === 'CANCELLED').length;
 
   return (
     <div className="space-y-6">
@@ -181,47 +208,50 @@ export function SalesInvoicesPage() {
 
       {/* Tabs & Search Filter */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card p-3 rounded-2xl border border-border shadow-xs">
-        <div className="flex items-center space-x-1 overflow-x-auto">
-          <button
-            onClick={() => setActiveTab('ALL')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
-              activeTab === 'ALL'
-                ? 'bg-primary text-white shadow-xs'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
+        <div className="flex items-center gap-1 overflow-x-auto" role="tablist" aria-label="Invoice status">
+          {STATUS_TABS.map((t) => (
+            <button
+              key={t.id}
+              role="tab"
+              aria-selected={activeTab === t.id}
+              onClick={() => setActiveTab(t.id)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
+                activeTab === t.id ? `${t.active} text-white shadow-xs` : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {t.label}
+              {counts ? ` (${counts[t.id]})` : ''}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <select
+            aria-label="Period"
+            value={period}
+            onChange={(e) => setPeriod(e.target.value)}
+            className="h-9 rounded-xl border border-border bg-input px-2.5 text-xs font-medium text-foreground"
           >
-            All Invoices ({invoices.length})
-          </button>
-          <button
-            onClick={() => setActiveTab('PENDING')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
-              activeTab === 'PENDING'
-                ? 'bg-rose-600 text-white shadow-xs'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Pending ({pendingCount})
-          </button>
-          <button
-            onClick={() => setActiveTab('PAID')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
-              activeTab === 'PAID'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Paid ({paidCount})
-          </button>
-          <button
-            onClick={() => setActiveTab('CANCELLED')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
-              activeTab === 'CANCELLED'
-                ? 'bg-slate-700 text-white shadow-xs'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Cancelled ({cancelledCount})
-          </button>
+            {(['Quick', 'Financial year', 'Calendar year'] as const).map((g) => (
+              <optgroup key={g} label={g}>
+                {periodOptions()
+                  .filter((o) => o.group === g)
+                  .map((o) => (
+                    <option key={o.id} value={o.id}>{o.label}</option>
+                  ))}
+              </optgroup>
+            ))}
+            <option value="month">Pick a month…</option>
+          </select>
+          {period === 'month' && (
+            <input
+              type="month"
+              aria-label="Month"
+              value={customMonth}
+              onChange={(e) => setCustomMonth(e.target.value)}
+              className="h-9 rounded-xl border border-border bg-input px-2 text-xs"
+            />
+          )}
         </div>
 
         <div className="relative w-full sm:w-72">

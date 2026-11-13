@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { applyColumnAdditions, BUSINESS_MIGRATION_SQL } from './db/business/migrations';
-import { allocateDocNumber, previewDocNumber } from './services/numbering';
+import { allocateDocNumber, listSeriesSettings, saveSeriesSetting } from './services/numbering';
 import { seedBusinessDatabase, SeedBusinessOptions } from './db/seeds/business';
 import { PartyService, PartyInput, PartyRecord } from './services/party';
 import { ItemService, ItemInput, ItemRecord } from './services/item';
@@ -160,6 +160,16 @@ export class BusinessDO extends DurableObject {
   /**
    * Generates next gapless document number inside an atomic transactionSync block.
    */
+  /** Bill-number formats (prefix / suffix / padding) for every document type, current FY. */
+  async listNumbering(branchId?: string): Promise<any[]> {
+    return listSeriesSettings((this.ctx.storage as any).sql, branchId);
+  }
+
+  async saveNumbering(input: { docType: string; branchId?: string; prefix: string; suffix: string; padding: number }): Promise<any> {
+    const sql = (this.ctx.storage as any).sql;
+    return (this.ctx.storage as any).transactionSync(() => saveSeriesSetting(sql, input));
+  }
+
   async nextDocNumber(docType: string, branchId?: string): Promise<{ docNumber: string; seriesId: string }> {
     const sql = (this.ctx.storage as any).sql;
     if (!sql) throw new Error('SQLite storage unavailable');

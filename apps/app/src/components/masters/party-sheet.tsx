@@ -9,7 +9,18 @@ import {
   SheetDescription,
   SheetFooter,
 } from '@gexpro/ui';
-import { INDIAN_STATES, validateGstin } from '@gexpro/shared';
+import { INDIAN_STATES, validateGstin, validateNumberTemplate } from '@gexpro/shared';
+import { api } from '../../lib/api';
+
+interface GstinDetailsDto {
+  source: 'checksum_only' | 'gst_network';
+  providerConfigured: boolean;
+  legalName?: string;
+  tradeName?: string;
+  status?: string;
+  address?: string;
+  pincode?: string;
+}
 import { CheckCircle2, AlertCircle } from 'lucide-react';
 
 export interface PartySheetProps {
@@ -42,6 +53,9 @@ export function PartySheet({
   const [billingAddress, setBillingAddress] = useState('');
   const [openingBalance, setOpeningBalance] = useState('0');
   const [openingType, setOpeningType] = useState<'RECEIVE' | 'PAY'>('RECEIVE');
+  const [docPrefix, setDocPrefix] = useState('');
+  const [docSuffix, setDocSuffix] = useState('');
+  const [gstLookup, setGstLookup] = useState<{ loading: boolean; status?: string; note?: string } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -59,6 +73,7 @@ export function PartySheet({
           pan: res.pan,
           message: `${res.stateName} (PAN: ${res.pan})`,
         });
+        void fetchGstDetails(val);
       } else {
         setGstinFeedback({
           valid: false,
@@ -72,6 +87,32 @@ export function PartySheet({
     }
   };
 
+  /** Auto-fill name, trade name and address from the GST network (when a provider is connected). */
+  const fetchGstDetails = async (value: string) => {
+    setGstLookup({ loading: true });
+    try {
+      const { details } = await api<{ details: GstinDetailsDto }>(`/api/masters/gstin/${encodeURIComponent(value)}`);
+      if (details.source === 'gst_network') {
+        if (details.legalName) setName((n) => n.trim() || details.legalName || '');
+        if (details.tradeName) setCompany((c) => c.trim() || details.tradeName || '');
+        if (details.address) {
+          const addr = details.pincode ? `${details.address} - ${details.pincode}` : details.address;
+          setBillingAddress((a) => a.trim() || addr);
+        }
+        setGstLookup({ loading: false, status: details.status, note: 'Details filled from the GST network' });
+      } else {
+        setGstLookup({
+          loading: false,
+          note: details.providerConfigured ? 'GST network did not return details — please type them' : 'State and PAN filled from the GSTIN',
+        });
+      }
+    } catch {
+      setGstLookup({ loading: false, note: 'Could not reach the GST network — please type the details' });
+    }
+  };
+
+  const numberingErr = validateNumberTemplate(docPrefix) ?? validateNumberTemplate(docSuffix);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
@@ -81,6 +122,11 @@ export function PartySheet({
     const cleanPhone = phone.replace(/[^0-9]/g, '');
     if (cleanPhone.length < 10) {
       setError('Please enter a valid 10-digit mobile number');
+      return;
+    }
+
+    if (numberingErr) {
+      setError(`Bill numbering: ${numberingErr}`);
       return;
     }
 
@@ -121,6 +167,8 @@ export function PartySheet({
           billingAddress: billingAddress.trim() || undefined,
           openingBalancePaise: Math.round(balNum * 100),
           openingBalanceType: openingType,
+          docPrefix: docPrefix.trim() || undefined,
+          docSuffix: docSuffix.trim() || undefined,
         }),
       });
 
@@ -139,6 +187,9 @@ export function PartySheet({
       setGstinFeedback(null);
       setBillingAddress('');
       setOpeningBalance('0');
+      setDocPrefix('');
+      setDocSuffix('');
+      setGstLookup(null);
     } catch (err: any) {
       setError(err.message || 'Error saving party');
     } finally {
@@ -269,6 +320,22 @@ export function PartySheet({
                     <span>{gstinFeedback.message}</span>
                   </div>
                 )}
+                {gstLookup && (
+                  <div className="text-[11px] text-muted-foreground" role="status">
+                    {gstLookup.loading ? (
+                      'Checking GST network…'
+                    ) : (
+                      <>
+                        {gstLookup.status && (
+                          <span className={`mr-1.5 font-semibold ${/active/i.test(gstLookup.status) ? 'text-emerald-600' : 'text-rose-600'}`}>
+                            GST status: {gstLookup.status}.
+                          </span>
+                        )}
+                        {gstLookup.note}
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -321,6 +388,24 @@ export function PartySheet({
               </select>
             </div>
           </div>
+
+          <details className="rounded-xl border border-border p-3">
+            <summary className="cursor-pointer text-xs font-bold text-foreground">Own bill numbering for this party (optional)</summary>
+            <p className="mt-2 text-[11px] text-muted-foreground">
+              Documents for this party use this prefix/suffix with your normal running number, e.g. ACME/{'{FY}'}/0042.
+            </p>
+            <div className="mt-2 grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold">Prefix</label>
+                <Input placeholder="ACME/{FY}/" value={docPrefix} onChange={(e) => setDocPrefix(e.target.value.toUpperCase())} className="font-mono" />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold">Suffix</label>
+                <Input placeholder="-A" value={docSuffix} onChange={(e) => setDocSuffix(e.target.value.toUpperCase())} className="font-mono" />
+              </div>
+            </div>
+            {numberingErr && <p className="mt-1.5 text-[11px] text-rose-600">{numberingErr}</p>}
+          </details>
 
           <SheetFooter>
             <Button

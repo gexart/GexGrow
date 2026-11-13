@@ -17,6 +17,9 @@ export interface PartyInput {
   openingBalanceType?: 'RECEIVE' | 'PAY';
   tags?: string[];
   notes?: string;
+  /** Customer-wise bill-number prefix / suffix (tokens allowed). */
+  docPrefix?: string;
+  docSuffix?: string;
 }
 
 export interface PartyRecord extends PartyInput {
@@ -60,8 +63,8 @@ export class PartyService {
       `INSERT INTO parties (
         id, type, name, company, phone, email, gstin, pan, billing_address, shipping_address,
         state_code, credit_limit_paise, credit_days, opening_balance_paise, opening_balance_type,
-        tags_json, notes, loyalty_points, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+        tags_json, notes, loyalty_points, doc_prefix, doc_suffix, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
       id,
       data.type === 'VENDOR' || data.type === 'BOTH' ? data.type : 'CUSTOMER',
       data.name.trim(),
@@ -79,6 +82,8 @@ export class PartyService {
       data.openingBalanceType === 'PAY' ? 'PAY' : 'RECEIVE',
       JSON.stringify(data.tags || []),
       data.notes?.trim() || null,
+      data.docPrefix?.trim().toUpperCase() || null,
+      data.docSuffix?.trim().toUpperCase() || null,
       now,
       now,
     );
@@ -115,6 +120,8 @@ export class PartyService {
     if (data.creditDays !== undefined) set('credit_days', Math.trunc(data.creditDays || 0));
     if (data.notes !== undefined) set('notes', data.notes?.trim() || null);
     if (data.tags !== undefined) set('tags_json', JSON.stringify(data.tags || []));
+    if (data.docPrefix !== undefined) set('doc_prefix', data.docPrefix?.trim().toUpperCase() || null);
+    if (data.docSuffix !== undefined) set('doc_suffix', data.docSuffix?.trim().toUpperCase() || null);
 
     this.sql.exec(`UPDATE parties SET ${sets.join(', ')} WHERE id = ?`, ...args, id);
     return this.getById(id)!;
@@ -244,6 +251,8 @@ export class PartyService {
       openingBalanceType: row.opening_balance_type,
       tags,
       notes: row.notes ? String(row.notes) : undefined,
+      docPrefix: row.doc_prefix ? String(row.doc_prefix) : undefined,
+      docSuffix: row.doc_suffix ? String(row.doc_suffix) : undefined,
       loyaltyPoints: Number(row.loyalty_points || 0),
       createdAt: String(row.created_at),
       updatedAt: String(row.updated_at),
