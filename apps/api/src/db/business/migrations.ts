@@ -1580,6 +1580,66 @@ CREATE TABLE IF NOT EXISTS ai_conversations (
 
 
 
+-- Trade documents (Part 1 billing): quotations, proforma, sales orders, delivery challans, packing lists, purchase orders
+CREATE TABLE IF NOT EXISTS trade_documents (
+  id TEXT PRIMARY KEY,
+  doc_type TEXT NOT NULL,
+  doc_no TEXT NOT NULL,
+  series_id TEXT,
+  branch_id TEXT NOT NULL,
+  party_id TEXT NOT NULL,
+  party_name TEXT NOT NULL,
+  party_gstin TEXT,
+  party_state_code TEXT NOT NULL,
+  date TEXT NOT NULL,
+  valid_until TEXT,
+  status TEXT NOT NULL DEFAULT 'OPEN',
+  subtotal_paise INTEGER NOT NULL DEFAULT 0,
+  discount_paise INTEGER NOT NULL DEFAULT 0,
+  cgst_paise INTEGER NOT NULL DEFAULT 0,
+  sgst_paise INTEGER NOT NULL DEFAULT 0,
+  igst_paise INTEGER NOT NULL DEFAULT 0,
+  cess_paise INTEGER NOT NULL DEFAULT 0,
+  tax_total_paise INTEGER NOT NULL DEFAULT 0,
+  round_off_paise INTEGER NOT NULL DEFAULT 0,
+  total_paise INTEGER NOT NULL DEFAULT 0,
+  shipping_address TEXT,
+  transport_json TEXT,
+  notes TEXT,
+  terms TEXT,
+  source_doc_type TEXT,
+  source_doc_id TEXT,
+  source_doc_no TEXT,
+  converted_json TEXT NOT NULL DEFAULT '[]',
+  created_by_id TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS trade_documents_type_no_idx ON trade_documents(doc_type, doc_no);
+CREATE INDEX IF NOT EXISTS trade_documents_type_date_idx ON trade_documents(doc_type, date);
+CREATE INDEX IF NOT EXISTS trade_documents_party_idx ON trade_documents(party_id);
+
+CREATE TABLE IF NOT EXISTS trade_document_lines (
+  id TEXT PRIMARY KEY,
+  document_id TEXT NOT NULL REFERENCES trade_documents(id) ON DELETE CASCADE,
+  line_no INTEGER NOT NULL,
+  item_id TEXT,
+  name TEXT NOT NULL,
+  hsn_sac TEXT,
+  unit_id TEXT,
+  quantity_thousandths INTEGER NOT NULL,
+  converted_thousandths INTEGER NOT NULL DEFAULT 0,
+  unit_price_paise INTEGER NOT NULL,
+  discount_paise INTEGER NOT NULL DEFAULT 0,
+  tax_rate_basis_points INTEGER NOT NULL DEFAULT 0,
+  is_tax_inclusive INTEGER NOT NULL DEFAULT 0,
+  taxable_paise INTEGER NOT NULL DEFAULT 0,
+  tax_paise INTEGER NOT NULL DEFAULT 0,
+  line_total_paise INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS trade_document_lines_doc_idx ON trade_document_lines(document_id);
+
 `;
 
 /**
@@ -1591,6 +1651,12 @@ export const BUSINESS_COLUMN_ADDITIONS: { table: string; column: string; ddl: st
   { table: 'parties', column: 'doc_prefix', ddl: 'ALTER TABLE parties ADD COLUMN doc_prefix TEXT' },
   { table: 'parties', column: 'doc_suffix', ddl: 'ALTER TABLE parties ADD COLUMN doc_suffix TEXT' },
   { table: 'restaurant_orders', column: 'bill_no', ddl: 'ALTER TABLE restaurant_orders ADD COLUMN bill_no TEXT' },
+  { table: 'invoices', column: 'source_doc_type', ddl: 'ALTER TABLE invoices ADD COLUMN source_doc_type TEXT' },
+  { table: 'invoices', column: 'source_doc_id', ddl: 'ALTER TABLE invoices ADD COLUMN source_doc_id TEXT' },
+  { table: 'invoices', column: 'source_doc_no', ddl: 'ALTER TABLE invoices ADD COLUMN source_doc_no TEXT' },
+  { table: 'purchase_bills', column: 'source_doc_no', ddl: 'ALTER TABLE purchase_bills ADD COLUMN source_doc_no TEXT' },
+  // Weighted-average cost maintained by purchase bills (was read/written but never created)
+  { table: 'items', column: 'average_cost_paise', ddl: 'ALTER TABLE items ADD COLUMN average_cost_paise INTEGER NOT NULL DEFAULT 0' },
 ];
 
 interface SqlLike {

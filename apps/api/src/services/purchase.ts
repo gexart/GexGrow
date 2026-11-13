@@ -365,7 +365,7 @@ export class PurchaseService {
   getPurchaseBill(id: string) {
     const bill = this.queryOne<any>(
       `SELECT pb.*, p.name AS party_name, p.gstin AS party_gstin, p.phone AS party_phone,
-              p.address AS party_address, p.state_code AS party_state_code,
+              p.billing_address AS party_address, p.state_code AS party_state_code,
               w.name AS warehouse_name
        FROM purchase_bills pb
        JOIN parties p ON p.id = pb.party_id

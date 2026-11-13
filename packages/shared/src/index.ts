@@ -18,3 +18,4 @@ export * from './constants/brand';
 export * from './modules';
 export * from './numbering';
 export * from './periods';
+export * from './documents';

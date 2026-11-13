@@ -45,6 +45,10 @@ import { AdminCenterPage } from './pages/admin/admin-center';
 import { ModuleUsersPage } from './pages/admin/module-users';
 import { SharedListPage } from './pages/admin/shared-list';
 import { NumberingSettingsPage } from './pages/admin/numbering';
+import { TRADE_DOCS } from '@gexpro/shared';
+import { TradeDocListPage } from './pages/documents/list';
+import { TradeDocCreatePage } from './pages/documents/create';
+import { TradeDocViewPage } from './pages/documents/view';
 import { UpgradePage } from './pages/upgrade';
 
 function ModulePlaceholder({ title, description }: { title: string; description: string }) {
@@ -121,6 +125,11 @@ export function App() {
                   <Route path="/items/import" element={<ItemsImportPage />} />
                   <Route path="/banking" element={<BankingPage />} />
                   <Route path="/accounting/banks" element={<BankingPage />} />
+                  {Object.values(TRADE_DOCS).flatMap((d) => [
+                    <Route key={d.type} path={d.route} element={<TradeDocListPage docType={d.type} />} />,
+                    <Route key={`${d.type}-new`} path={`${d.route}/new`} element={<TradeDocCreatePage docType={d.type} />} />,
+                    <Route key={`${d.type}-view`} path={`${d.route}/:id`} element={<TradeDocViewPage docType={d.type} />} />,
+                  ])}
                   <Route path="/sales" element={<SalesInvoicesPage />} />
                   <Route path="/sales/invoices" element={<SalesInvoicesPage />} />
                   <Route path="/sales/invoices/new" element={<CreateSalesInvoicePage />} />

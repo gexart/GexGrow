@@ -1,3 +1,4 @@
+import { documentRoutes } from './routes/documents';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
@@ -229,6 +230,7 @@ mountBusiness('/restaurant', restaurantRoutes);
 mountBusiness('/reports', reportRoutes);
 mountBusiness('/settings', settingsRoutes);
 mountBusiness('/notifications', notificationRoutes);
+mountBusiness('/documents', documentRoutes);
 mountBusiness('/einvoice', einvoiceRouter);
 mountBusiness('/crm', crmRouter);
 mountBusiness('/hr', hrRouter);

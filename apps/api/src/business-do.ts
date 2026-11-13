@@ -1,6 +1,9 @@
 import { DurableObject } from 'cloudflare:workers';
 import { applyColumnAdditions, BUSINESS_MIGRATION_SQL } from './db/business/migrations';
 import { allocateDocNumber, listSeriesSettings, saveSeriesSetting } from './services/numbering';
+import { TradeDocumentService, type CreateTradeDocInput, type ListTradeDocsParams } from './services/trade-documents';
+import { convertTradeDocument, type ConvertInput } from './services/trade-conversion';
+import type { TradeDocStatus } from '@gexpro/shared';
 import { seedBusinessDatabase, SeedBusinessOptions } from './db/seeds/business';
 import { PartyService, PartyInput, PartyRecord } from './services/party';
 import { ItemService, ItemInput, ItemRecord } from './services/item';
@@ -656,6 +659,35 @@ export class BusinessDO extends DurableObject {
       this.accountingService.setInventoryValuationMethod(method);
       return { success: true, method };
     });
+  }
+
+  // --- Trade documents: quotations, proforma, sales orders, challans, packing lists, purchase orders ---
+
+  private get tradeDocs(): TradeDocumentService {
+    return new TradeDocumentService((this.ctx.storage as any).sql);
+  }
+
+  async createTradeDocument(input: CreateTradeDocInput): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => this.tradeDocs.create(input));
+  }
+
+  async listTradeDocuments(params: ListTradeDocsParams): Promise<any> {
+    return this.tradeDocs.list(params);
+  }
+
+  async getTradeDocument(id: string): Promise<any> {
+    return this.tradeDocs.get(id);
+  }
+
+  async setTradeDocumentStatus(id: string, status: TradeDocStatus, userId: string): Promise<any> {
+    return (this.ctx.storage as any).transactionSync(() => this.tradeDocs.setStatus(id, status, userId));
+  }
+
+  async convertTradeDocument(input: ConvertInput): Promise<any> {
+    const sql = (this.ctx.storage as any).sql;
+    return (this.ctx.storage as any).transactionSync(() =>
+      convertTradeDocument(sql, { invoices: this.invoiceService, purchases: this.purchaseService }, input),
+    );
   }
 
   // --- Sales & Invoicing RPC Methods ---
