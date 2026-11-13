@@ -601,7 +601,8 @@ export class InventoryService {
   getRecipe(menuItemId: string): any | null {
     const recipe = this.queryOne(
       `SELECT id, menu_item_id as menuItemId, name, instructions, is_batch as isBatch, yield_quantity_thousandths as yieldQuantityThousandths
-       FROM recipes WHERE menu_item_id = ? LIMIT 1`,
+       FROM recipes WHERE menu_item_id = ? OR menu_item_id IN (SELECT id FROM menu_items WHERE item_id = ?) LIMIT 1`,
+      menuItemId,
       menuItemId,
     );
     if (!recipe) return null;

@@ -64,18 +64,49 @@ restaurantRoutes.get('/menu', async (c) => {
 
 // 5. POST /api/restaurant/categories
 restaurantRoutes.post('/categories', async (c) => {
+  const parsed = z
+    .object({ name: z.string().trim().min(1, 'Category name is required').max(60), sortOrder: z.number().int().min(0).max(999).optional() })
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Invalid category' }, 400);
   const stub = getStub(c);
-  const body = await c.req.json();
-  const cat = await (stub as any).createRestaurantMenuCategory(body);
+  const cat = await (stub as any).createRestaurantMenuCategory(parsed.data);
   return c.json(cat, 201);
 });
 
 // 6. POST /api/restaurant/menu-items
-restaurantRoutes.post('/menu-items', async (c) => {
+// PUT /api/restaurant/menu-items/:id/availability — mark a dish available / sold out (86)
+restaurantRoutes.put('/menu-items/:id/availability', async (c) => {
+  const parsed = z.object({ isAvailable: z.boolean() }).safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Send isAvailable true or false' }, 400);
   const stub = getStub(c);
-  const body = await c.req.json();
-  const item = await (stub as any).createRestaurantMenuItem(body);
-  return c.json(item, 201);
+  const ok = await (stub as any).setRestaurantMenuItemAvailability(c.req.param('id'), parsed.data.isAvailable);
+  if (!ok) return c.json({ error: 'Dish not found' }, 404);
+  return c.json({ success: true, isAvailable: parsed.data.isAvailable });
+});
+
+const menuItemSchema = z.object({
+  categoryId: z.string().min(1, 'Choose a category').max(64),
+  itemId: z.string().max(64).optional(),
+  name: z.string().trim().min(1, 'Dish name is required').max(120),
+  shortCode: z.string().trim().max(12).optional(),
+  isVeg: z.boolean().optional(),
+  spiceLevel: z.number().int().min(0).max(5).optional(),
+  prepTimeMinutes: z.number().int().min(1).max(240).optional(),
+  station: z.string().trim().min(1).max(40).optional(),
+  pricePaise: z.number().int().min(0),
+  taxRateBasisPoints: z.number().int().min(0).max(4000).optional(),
+  hsnSac: z.string().trim().max(8).optional(),
+});
+restaurantRoutes.post('/menu-items', async (c) => {
+  const parsed = menuItemSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Invalid dish' }, 400);
+  const stub = getStub(c);
+  try {
+    const item = await (stub as any).createRestaurantMenuItem(parsed.data);
+    return c.json(item, 201);
+  } catch (e) {
+    return c.json({ error: e instanceof Error ? e.message : 'Could not add the dish' }, 400);
+  }
 });
 
 // 7. POST /api/restaurant/orders/open
@@ -132,11 +163,15 @@ restaurantRoutes.post('/kot/send', async (c) => {
     return c.json({ error: 'Validation failed', details: parsed.error.flatten() }, 400);
   }
   const { branchId } = await locate(c, { branchId: parsed.data.branchId });
-  const kot = await (stub as any).sendRestaurantKot({
-    ...parsed.data,
-    branchId,
-  });
-  return c.json(kot, 201);
+  try {
+    const kot = await (stub as any).sendRestaurantKot({
+      ...parsed.data,
+      branchId,
+    });
+    return c.json(kot, 201);
+  } catch (e) {
+    return c.json({ error: e instanceof Error ? e.message : 'Could not send the KOT' }, 400);
+  }
 });
 
 // 9. GET /api/restaurant/kds
@@ -220,14 +255,18 @@ restaurantRoutes.post('/orders/:id/settle', async (c) => {
   }
   const { branchId, warehouseId } = await locate(c);
   const cashierId = c.get('userId') || 'system';
-  const res = await (stub as any).settleRestaurantOrder({
-    ...parsed.data,
-    orderId,
-    branchId,
-    warehouseId: warehouseId ?? undefined,
-    cashierId,
-  });
-  return c.json(res);
+  try {
+    const res = await (stub as any).settleRestaurantOrder({
+      ...parsed.data,
+      orderId,
+      branchId,
+      warehouseId: warehouseId ?? undefined,
+      cashierId,
+    });
+    return c.json(res);
+  } catch (e) {
+    return c.json({ error: e instanceof Error ? e.message : 'Could not settle the bill' }, 400);
+  }
 });
 
 // 16. GET /api/restaurant/reports/day-close

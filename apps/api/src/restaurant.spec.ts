@@ -747,6 +747,17 @@ class MockRestaurantSqlite {
     }
 
     // For Inventory / Posting integration
+    // Existence checks used when adding dishes and sending KOTs
+    if (trimmed.startsWith('SELECT id FROM items WHERE id = ?')) {
+      return this.createResult(this.items.filter((i) => i.id === bindings[0]).map((i) => ({ id: i.id })));
+    }
+    if (trimmed.startsWith('SELECT id FROM menu_categories WHERE id = ?')) {
+      return this.createResult(this.menuCategories.filter((c) => c.id === bindings[0]).map((c) => ({ id: c.id })));
+    }
+    if (trimmed.startsWith('SELECT item_id, station FROM menu_items WHERE id = ?')) {
+      return this.createResult(this.menuItems.filter((m) => m.id === bindings[0]).map((m) => ({ item_id: m.item_id, station: m.station })));
+    }
+
     // Branch / warehouse resolution (default branch 'br_main' with warehouse 'wh_main')
     if (trimmed.includes('FROM branches')) {
       return this.createResult([{ id: 'br_main', code: 'MAIN', state_code: '19', name: 'Main', address: 'Kolkata', phone: '', gstin: null }]);

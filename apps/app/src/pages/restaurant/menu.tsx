@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { Button, Input, PanelCard } from '@gexpro/ui';
 import { formatIndianCurrency, paiseToRupees } from '@gexpro/shared';
-import { api, reportLoadError } from '../../lib/api';
+import { api, ApiError, reportLoadError } from '../../lib/api';
 
 const formatPaise = (paise: number) => formatIndianCurrency(paiseToRupees(paise));
 
@@ -35,11 +35,57 @@ interface MenuCategory {
 
 export function RestaurantMenuPage() {
   const [categories, setCategories] = useState<MenuCategory[]>([]);
+  const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
     api<{ categories: MenuCategory[] }>('/api/restaurant/menu')
       .then((r) => setCategories(r.categories))
       .catch(() => reportLoadError());
-  }, []);
+  }, [reloadKey]);
+
+  // Add category / dish
+  const [form, setForm] = useState<null | 'category' | 'dish'>(null);
+  const [catName, setCatName] = useState('');
+  const [dish, setDish] = useState({ name: '', categoryId: '', price: '', isVeg: true, station: 'Kitchen', gstBp: 500, prep: '15', shortCode: '' });
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const saveCategory = async () => {
+    if (!catName.trim()) return setFormError('Enter a category name');
+    setSaving(true);
+    setFormError(null);
+    try {
+      await api('/api/restaurant/categories', { body: { name: catName.trim(), sortOrder: categories.length } });
+      setCatName('');
+      setForm(null);
+      setReloadKey((k) => k + 1);
+    } catch (e) {
+      setFormError(e instanceof ApiError ? e.message : 'Could not save');
+    } finally {
+      setSaving(false);
+    }
+  };
+  const saveDish = async () => {
+    const price = Math.round(Number(dish.price) * 100);
+    if (!dish.name.trim()) return setFormError('Enter the dish name');
+    if (!dish.categoryId) return setFormError('Choose a category');
+    if (!Number.isFinite(price) || price <= 0) return setFormError('Enter a price');
+    setSaving(true);
+    setFormError(null);
+    try {
+      await api('/api/restaurant/menu-items', {
+        body: {
+          name: dish.name.trim(), categoryId: dish.categoryId, pricePaise: price, isVeg: dish.isVeg, station: dish.station,
+          taxRateBasisPoints: dish.gstBp, prepTimeMinutes: Math.max(1, Math.trunc(Number(dish.prep) || 15)), shortCode: dish.shortCode.trim() || undefined,
+        },
+      });
+      setDish((d) => ({ ...d, name: '', price: '', shortCode: '' }));
+      setForm(null);
+      setReloadKey((k) => k + 1);
+    } catch (e) {
+      setFormError(e instanceof ApiError ? e.message : 'Could not save');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -56,15 +102,16 @@ export function RestaurantMenuPage() {
     return matchesCat && matchesSearch;
   });
 
+  // Saved on the server (sold-out dishes disappear from QR ordering)
   const toggleAvailability = (itemId: string) => {
-    setCategories((prev) =>
-      prev.map((c) => ({
-        ...c,
-        items: c.items.map((it) =>
-          it.id === itemId ? { ...it, isAvailable: !it.isAvailable } : it,
-        ),
-      })),
-    );
+    const current = allItems.find((i) => i.id === itemId);
+    if (!current) return;
+    const next = !current.isAvailable;
+    setCategories((prev) => prev.map((c) => ({ ...c, items: c.items.map((it) => (it.id === itemId ? { ...it, isAvailable: next } : it)) })));
+    api(`/api/restaurant/menu-items/${encodeURIComponent(itemId)}/availability`, { method: 'PUT', body: { isAvailable: next } }).catch(() => {
+      setCategories((prev) => prev.map((c) => ({ ...c, items: c.items.map((it) => (it.id === itemId ? { ...it, isAvailable: !next } : it)) })));
+      setFormError('Could not change availability. Check your connection.');
+    });
   };
 
   return (
@@ -100,6 +147,51 @@ export function RestaurantMenuPage() {
       </div>
 
       {/* Filter and Search Bar */}
+      {/* Add category / dish */}
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={() => { setForm('dish'); setFormError(null); if (!dish.categoryId && categories[0]) setDish((d) => ({ ...d, categoryId: categories[0]!.id })); }} disabled={categories.length === 0}>+ Dish</Button>
+        <Button variant="secondary" onClick={() => { setForm('category'); setFormError(null); }}>+ Category</Button>
+        {categories.length === 0 && <span className="self-center text-sm text-muted-foreground">Add a category first (e.g. Starters, Main Course, Beverages).</span>}
+      </div>
+      {formError && <p role="alert" className="rounded-lg border border-danger/30 bg-danger/5 px-4 py-2.5 text-sm text-danger">{formError}</p>}
+      {form === 'category' && (
+        <form className="flex flex-wrap items-end gap-2 rounded-xl border border-border bg-card p-3" onSubmit={(e) => { e.preventDefault(); void saveCategory(); }}>
+          <label className="text-xs font-medium text-foreground">Category name<Input autoFocus value={catName} maxLength={60} onChange={(e) => setCatName(e.target.value)} className="mt-1 w-64" /></label>
+          <Button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
+          <Button type="button" variant="secondary" onClick={() => setForm(null)}>Cancel</Button>
+        </form>
+      )}
+      {form === 'dish' && (
+        <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 rounded-xl border border-border bg-card p-4" onSubmit={(e) => { e.preventDefault(); void saveDish(); }}>
+          <label className="text-xs font-medium text-foreground lg:col-span-2">Dish name<Input autoFocus value={dish.name} maxLength={120} onChange={(e) => setDish({ ...dish, name: e.target.value })} className="mt-1" /></label>
+          <label className="text-xs font-medium text-foreground">Category
+            <select className="mt-1 h-10 w-full rounded-[10px] border border-input bg-background px-2 text-sm" value={dish.categoryId} onChange={(e) => setDish({ ...dish, categoryId: e.target.value })}>
+              {categories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
+            </select>
+          </label>
+          <label className="text-xs font-medium text-foreground">Price ₹ (incl. GST)<Input inputMode="decimal" value={dish.price} onChange={(e) => setDish({ ...dish, price: e.target.value.replace(/[^0-9.]/g, '') })} className="mt-1" /></label>
+          <label className="text-xs font-medium text-foreground">GST
+            <select className="mt-1 h-10 w-full rounded-[10px] border border-input bg-background px-2 text-sm" value={dish.gstBp} onChange={(e) => setDish({ ...dish, gstBp: Number(e.target.value) })}>
+              <option value={500}>5% (restaurant)</option>
+              <option value={1800}>18% (with AC / bar / hotel)</option>
+              <option value={0}>0%</option>
+            </select>
+          </label>
+          <label className="text-xs font-medium text-foreground">Kitchen station
+            <select className="mt-1 h-10 w-full rounded-[10px] border border-input bg-background px-2 text-sm" value={dish.station} onChange={(e) => setDish({ ...dish, station: e.target.value })}>
+              {['Kitchen', 'Tandoor', 'Chinese', 'Bar', 'Dessert', 'Beverages'].map((st) => (<option key={st} value={st}>{st}</option>))}
+            </select>
+          </label>
+          <label className="text-xs font-medium text-foreground">Prep time (min)<Input inputMode="numeric" value={dish.prep} onChange={(e) => setDish({ ...dish, prep: e.target.value.replace(/\D/g, '') })} className="mt-1" /></label>
+          <label className="text-xs font-medium text-foreground">Short code (optional)<Input value={dish.shortCode} maxLength={12} onChange={(e) => setDish({ ...dish, shortCode: e.target.value.toUpperCase() })} className="mt-1" /></label>
+          <label className="flex items-center gap-2 text-sm font-medium text-foreground"><input type="checkbox" checked={dish.isVeg} onChange={(e) => setDish({ ...dish, isVeg: e.target.checked })} /> Vegetarian</label>
+          <div className="flex gap-2 sm:col-span-2 lg:col-span-4 justify-end">
+            <Button type="button" variant="secondary" onClick={() => setForm(null)}>Cancel</Button>
+            <Button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save dish'}</Button>
+          </div>
+        </form>
+      )}
+
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="relative w-full sm:w-80">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />

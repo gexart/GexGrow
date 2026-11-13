@@ -945,6 +945,14 @@ export class BusinessDO extends DurableObject {
     });
   }
 
+  async setRestaurantMenuItemAvailability(id: string, isAvailable: boolean): Promise<boolean> {
+    const sql = (this.ctx.storage as any).sql;
+    const found = sql.exec('SELECT id FROM menu_items WHERE id = ?', id).toArray().length > 0;
+    if (!found) return false;
+    sql.exec('UPDATE menu_items SET is_available = ? WHERE id = ?', isAvailable ? 1 : 0, id);
+    return true;
+  }
+
   async createRestaurantMenuItem(input: any): Promise<any> {
     return (this.ctx.storage as any).transactionSync(() => {
       return this.restaurantService.createMenuItem(input);

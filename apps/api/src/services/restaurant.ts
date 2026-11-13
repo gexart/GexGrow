@@ -286,12 +286,34 @@ export class RestaurantService {
     prepTimeMinutes?: number;
     station?: string;
     pricePaise: number;
+    /** GST for the auto-created product (restaurants: usually 5%) */
+    taxRateBasisPoints?: number;
+    hsnSac?: string;
   }): Promise<any> {
     const rawSql = this.getSql();
     const id = newId();
     const now = new Date().toISOString();
 
     if (rawSql?.exec) {
+      // A dish is sold through a product (GST, reports, stock). Create it when the dish is added on its own.
+      if (!input.itemId) {
+        const bp = input.taxRateBasisPoints ?? 500;
+        const tax = [...rawSql.exec('SELECT id FROM tax_rates WHERE rate_basis_points = ? AND is_active = 1 ORDER BY is_default DESC LIMIT 1', bp)][0] as { id: string } | undefined;
+        if (!tax) throw new Error(`No active GST rate of ${bp / 100}% — add it under Taxes first`);
+        const unit = [...rawSql.exec("SELECT id FROM units ORDER BY CASE WHEN code IN ('PLT', 'PCS', 'NOS') THEN 0 ELSE 1 END, is_default DESC LIMIT 1")][0] as { id: string } | undefined;
+        if (!unit) throw new Error('No unit of measure set up');
+        input.itemId = newId();
+        rawSql.exec(
+          `INSERT INTO items (id, name, type, hsn_sac, unit_id, tax_rate_id, sale_price_paise, price_includes_tax, is_active, show_in_pos, created_at, updated_at)
+           VALUES (?, ?, 'GOODS', ?, ?, ?, ?, 1, 1, 1, ?, ?)`,
+          input.itemId, input.name, input.hsnSac || '996331', unit.id, tax.id, input.pricePaise, now, now,
+        );
+      } else {
+        const exists = [...rawSql.exec('SELECT id FROM items WHERE id = ?', input.itemId)].length > 0;
+        if (!exists) throw new Error('Product not found');
+      }
+      const category = [...rawSql.exec('SELECT id FROM menu_categories WHERE id = ?', input.categoryId)].length > 0;
+      if (!category) throw new Error('Menu category not found');
       rawSql.exec(
         `INSERT INTO menu_items (id, item_id, category_id, name, short_code, is_veg, spice_level, prep_time_minutes, station, price_paise, is_available, created_at) ` +
           `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -414,15 +436,21 @@ export class RestaurantService {
 
       for (const it of input.items) {
         const kotItemId = newId();
+        // kot_items.menu_item_id links to the product (items.id); screens send the menu dish id — resolve it.
+        const dish = [...rawSql.exec('SELECT item_id, station FROM menu_items WHERE id = ?', it.menuItemId)][0] as { item_id: string; station: string } | undefined;
+        const productId = dish?.item_id ?? it.menuItemId;
+        if (!dish && [...rawSql.exec('SELECT id FROM items WHERE id = ?', productId)].length === 0) {
+          throw new Error(`Dish not found on the menu: ${it.name}`);
+        }
         rawSql.exec(
           `INSERT INTO kot_items (id, kot_id, menu_item_id, name, quantity_thousandths, station, unit_price_paise, notes, status) ` +
             `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           kotItemId,
           kotId,
-          it.menuItemId,
+          productId,
           it.name,
           it.quantityThousandths,
-          it.station || 'Kitchen',
+          it.station || dish?.station || 'Kitchen',
           it.unitPricePaise,
           it.notes || null,
           'PREPARING',
