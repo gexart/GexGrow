@@ -21,6 +21,10 @@ export interface Env {
   MSG91_SENDER_ID?: string;
   MSG91_DLT_TE_ID?: string;
   RESEND_API_KEY?: string;
+  EMAILJS_SERVICE_ID?: string;
+  EMAILJS_TEMPLATE_ID?: string;
+  EMAILJS_PUBLIC_KEY?: string;
+  EMAILJS_PRIVATE_KEY?: string;
   RAZORPAY_KEY_ID?: string;
   RAZORPAY_KEY_SECRET?: string;
   RAZORPAY_WEBHOOK_SECRET?: string;

@@ -275,7 +275,7 @@ authRoutes.post('/password/forgot', async (c) => {
     .run();
   await getOtpSender('EMAIL', c.env).sendOtp(email, code, 'PASSWORD_RESET');
   // Local development only: return the code so the flow can be tested without an email key.
-  if (c.env.ENVIRONMENT === 'development' && !c.env.RESEND_API_KEY) return c.json({ ...generic, devCode: code });
+  if (c.env.ENVIRONMENT === 'development' && !c.env.RESEND_API_KEY && !c.env.EMAILJS_PRIVATE_KEY) return c.json({ ...generic, devCode: code });
   return c.json(generic);
 });
 

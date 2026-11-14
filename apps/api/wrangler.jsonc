@@ -7,7 +7,11 @@
   "vars": {
     "ENVIRONMENT": "production",
     "APP_BASE_DOMAIN": "gexgrow.com",
-    "PRODUCT_NAME": "GexGrow"
+    "PRODUCT_NAME": "GexGrow",
+    // EmailJS (gexgrow@gmail.com account) for password-reset codes; EMAILJS_PRIVATE_KEY is a wrangler secret
+    "EMAILJS_SERVICE_ID": "service_swcamys",
+    "EMAILJS_TEMPLATE_ID": "template_n4wmon2",
+    "EMAILJS_PUBLIC_KEY": "KPUJYFZA3DYg4ELQz"
   },
   "dev": {
     "port": 8788
