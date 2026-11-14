@@ -1,3 +1,4 @@
+import { useLanguage } from '../../lib/language';
 import {
   BarChart3, Bike, BookOpen, Boxes, Building2, Calculator, ChefHat, ChevronDown, ChevronsUpDown, ClipboardList, Clock,
   Contact, CreditCard, Factory, FileCheck2, FilePen, FileSpreadsheet, FileText, FolderKanban, Gift, IndianRupee,
@@ -33,6 +34,7 @@ const isActivePath = (pathname: string, route: string) =>
 /** Sidebar generated from the module manifest: only modules the company bought and the user may see. */
 export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed = false, onToggleCollapse, isMobile = false, onNavigate }) => {
   const location = useLocation();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const { company, companies, switchCompany } = useSession();
   const [switcherOpen, setSwitcherOpen] = React.useState(false);
@@ -176,7 +178,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed = false, onToggleC
                 <Icon className={cn('h-[18px] w-[18px] shrink-0', active ? 'text-flux-orange' : 'text-slate-400')} strokeWidth={1.75} />
                 {!isCollapsed && (
                   <>
-                    <span className="ml-3 flex-1 truncate text-left">{single ? menu.items[0]!.label : menu.label}</span>
+                    <span className="ml-3 flex-1 truncate text-left">{t(single ? menu.items[0]!.label : menu.label)}</span>
                     {!single && <ChevronDown className={cn('h-4 w-4 text-slate-500 transition-transform', isOpen(menu.id) && 'rotate-180')} />}
                   </>
                 )}
@@ -196,7 +198,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed = false, onToggleC
                         )}
                         aria-current={sub ? 'page' : undefined}
                       >
-                        {item.label}
+                        {t(item.label)}
                       </button>
                     );
                   })}

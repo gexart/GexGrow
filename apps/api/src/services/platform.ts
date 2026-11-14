@@ -111,6 +111,23 @@ export class ApprovalsService {
     return { requestId, status, actionedAt: now };
   }
 
+  /**
+   * Gate for saving a document: allowed when under the limit, or when an APPROVED request for the same key exists
+   * (it is then marked USED so one approval saves one document). Otherwise creates/keeps a PENDING request.
+   */
+  gateCheck(kind: 'PURCHASE' | 'INVOICE', key: string, value: number, userId: string): { allowed: boolean; requestId?: string; reason?: string } {
+    const ruleType = RULE_FOR_ENTITY[kind];
+    const rule = one(this.sql, `SELECT * FROM approval_rules WHERE rule_type = ? AND is_active = 1 LIMIT 1`, ruleType);
+    if (!rule || value <= Number(rule.threshold_value)) return { allowed: true };
+    const approved = one(this.sql, `SELECT id FROM approval_requests WHERE entity_type = ? AND entity_id = ? AND status = 'APPROVED' LIMIT 1`, kind, key);
+    if (approved) {
+      this.sql.exec(`UPDATE approval_requests SET status = 'USED' WHERE id = ?`, approved.id);
+      return { allowed: true, requestId: String(approved.id) };
+    }
+    const r = this.checkAndRequestApproval({ entityType: kind, entityId: key, value, userId });
+    return { allowed: false, requestId: r.requestId, reason: r.reason };
+  }
+
   listRequests(status = 'PENDING') {
     return all(
       this.sql,

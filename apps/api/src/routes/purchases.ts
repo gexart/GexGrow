@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { approvalGate, grossPaise, type GateLine } from '../services/approval-gate';
 import { z } from 'zod';
 import type { Env } from '../types';
 import { locate } from './location';
@@ -114,6 +115,11 @@ purchaseRoutes.post('/bills', async (c) => {
     c.env.BUSINESS_DO.get(
       c.env.BUSINESS_DO.idFromName(c.req.header('X-Business-Id') || 'biz_default'),
     );
+
+  // Purchases above the Master Admin's limit wait for approval
+  const gross = grossPaise(data.lines as GateLine[]) - data.lines.reduce((a: number, l: any) => a + (l.discountPaise ?? 0), 0);
+  const held = await approvalGate(c, 'PURCHASE', data.partyId, gross);
+  if (held) return held;
 
   const loc = await locate(c, { branchId: data.branchId, warehouseId: data.warehouseId });
   const branchId = loc.branchId;

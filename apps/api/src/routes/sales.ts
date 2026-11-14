@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { approvalGate, discountBp, type GateLine } from '../services/approval-gate';
 import { locate } from './location';
 import { z } from 'zod';
 import type { Env } from '../types';
@@ -134,6 +135,10 @@ salesRoutes.post('/invoices', async (c) => {
   }
 
   const userId = String(c.get('userId') ?? 'system');
+
+  // Discounts above the Master Admin's limit wait for approval
+  const held = await approvalGate(c, 'INVOICE', parsed.data.partyId, discountBp(parsed.data.items as GateLine[], parsed.data.extraDiscountPaise));
+  if (held) return held;
 
   try {
     const loc = await locate(c, { branchId: parsed.data.branchId, warehouseId: parsed.data.warehouseId });

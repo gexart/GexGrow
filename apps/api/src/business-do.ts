@@ -1335,6 +1335,9 @@ export class BusinessDO extends DurableObject {
   async actionApproval(requestId: string, action: 'APPROVE' | 'REJECT', userId: string, reason?: string): Promise<any> {
     return this.tx(() => new ApprovalsService(this.platformSql).actionRequest(requestId, action, userId, reason));
   }
+  async approvalGateCheck(kind: 'PURCHASE' | 'INVOICE', key: string, value: number, userId: string): Promise<any> {
+    return this.tx(() => new ApprovalsService(this.platformSql).gateCheck(kind, key, value, userId));
+  }
   async listApprovalRequests(status: string): Promise<any[]> {
     return new ApprovalsService(this.platformSql).listRequests(status);
   }

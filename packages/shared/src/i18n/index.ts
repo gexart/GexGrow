@@ -101,3 +101,4 @@ export function getTranslation(lang: SupportedLanguage = 'en'): TranslationDicti
   return translations[lang] || translations.en;
 }
 
+export * from './nav';

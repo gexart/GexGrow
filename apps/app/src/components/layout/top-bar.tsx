@@ -1,3 +1,5 @@
+import { useLanguage } from '../../lib/language';
+import { LANGUAGE_OPTIONS, type SupportedLanguage } from '@gexpro/shared';
 import {
   Building2,
   Check,
@@ -53,6 +55,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   const vis = company ? { modules: company.modules, permissions: company.permissions } : null;
   const quickCreate = vis ? (workspace ? buildWorkspaceQuickCreate(workspace, vis) : buildQuickCreate(vis)) : [];
   const { theme, toggleTheme } = useTheme();
+  const { lang, setLanguage } = useLanguage();
   const navigate = useNavigate();
 
   const [activeBranch, setActiveBranch] = React.useState('Main Branch');
@@ -212,6 +215,20 @@ export const TopBar: React.FC<TopBarProps> = ({
             </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
+
+        {/* Language */}
+        <select
+          aria-label="Language"
+          value={lang}
+          onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
+          className="h-10 rounded-xl border border-border bg-background px-2 text-sm text-foreground"
+        >
+          {LANGUAGE_OPTIONS.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.label}
+            </option>
+          ))}
+        </select>
 
         {/* Theme Toggle Button */}
         <button

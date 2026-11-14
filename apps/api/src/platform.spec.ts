@@ -91,4 +91,15 @@ describe('Platform layer on the real business database', () => {
     expect(getTranslation('hi').dashboard).toBe('डैशबोर्ड');
     expect(getTranslation('bn').total).toBe('মোট টাকা');
   });
+  it('approval gate: over-limit purchase is held, approved once, then saves exactly once', () => {
+    const db = createSeededBusinessSql();
+    const svc = new ApprovalsService(db);
+    svc.createRule({ ruleType: 'PURCHASE_ABOVE', thresholdValue: 5000000 });
+    expect(svc.gateCheck('PURCHASE', 'PURCHASE:v1:4000000', 4000000, 'u_staff').allowed).toBe(true);
+    const held = svc.gateCheck('PURCHASE', 'PURCHASE:v1:6000000', 6000000, 'u_staff');
+    expect(held.allowed).toBe(false);
+    svc.actionRequest(held.requestId!, 'APPROVE', 'u_owner');
+    expect(svc.gateCheck('PURCHASE', 'PURCHASE:v1:6000000', 6000000, 'u_staff').allowed).toBe(true);
+    expect(svc.gateCheck('PURCHASE', 'PURCHASE:v1:6000000', 6000000, 'u_staff').allowed).toBe(false);
+  });
 });

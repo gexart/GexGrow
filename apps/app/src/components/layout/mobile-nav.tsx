@@ -1,3 +1,4 @@
+import { useLanguage } from '../../lib/language';
 import { Home, MoreHorizontal, X } from 'lucide-react';
 import * as React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -19,6 +20,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({
   onOpenDrawer,
 }) => {
   const location = useLocation();
+  const { t } = useLanguage();
   const navigate = useNavigate();
 
   const { company } = useSession();
@@ -31,7 +33,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({
           .slice(0, 3)
           .map(({ item, icon }) => {
             const Icon = ICONS[icon];
-            return { id: item.id, label: item.label.split(' ')[0] ?? item.label, icon: <Icon className="h-5 w-5" />, path: item.route };
+            return { id: item.id, label: t(item.label).split(' ')[0] ?? item.label, icon: <Icon className="h-5 w-5" />, path: item.route };
           })
       : [];
   const tabs: { id: string; label: string; icon: React.ReactNode; path?: string; action?: () => void }[] = [
