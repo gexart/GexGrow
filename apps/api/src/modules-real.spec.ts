@@ -18,7 +18,9 @@ describe('module read paths on the real business database', () => {
     expect(Array.isArray((inv as any).getLowStockAlerts ? (inv as any).getLowStockAlerts() : inv.getStockSummary())).toBe(true);
   });
   it('GSTR-1 and GSTR-3B for a month', () => {
-    const { acc } = setup();
+    const { acc, db } = setup();
+    expect(() => acc.generateGstr1('2026-11')).toThrow(/Add your GSTIN/);
+    db.raw.exec("UPDATE branches SET gstin = '19AABCF1234Q1ZE'");
     expect(acc.generateGstr1('2026-11')).toBeTruthy();
     expect(acc.generateGstr3b('2026-11')).toBeTruthy();
   });

@@ -58,6 +58,7 @@ export class EInvoiceService {
     const branchCursor = this.sql.exec(`SELECT * FROM branches WHERE id = ? LIMIT 1`, inv.branch_id);
     const branchRow = branchCursor.next();
     const branch = (!branchRow.done && branchRow.value) ? branchRow.value : {};
+    if (!(branch as any).gstin) throw new Error('Add your GSTIN (Settings → Company details) before generating e-invoices / e-way bills');
 
     const partyCursor = this.sql.exec(`SELECT * FROM parties WHERE id = ? LIMIT 1`, inv.party_id);
     const partyRow = partyCursor.next();
@@ -120,12 +121,12 @@ export class EInvoiceService {
         dt: this.formatDateToGstn(String(inv.date)),
       },
       sellerDtls: {
-        gstin: String(branch.gstin || '19AAACG1234A1Z5'),
+        gstin: String(branch.gstin),
         lglNm: String(branch.name || 'GexGrow Merchant'),
         addr1: String(branch.address || 'Kolkata Central'),
         loc: String(branch.city || 'Kolkata'),
         pin: branch.pincode ? Number(branch.pincode) : 700001,
-        stcd: String(branch.gstin || '19AAACG1234A1Z5').substring(0, 2),
+        stcd: String(branch.gstin).substring(0, 2),
       },
       buyerDtls: {
         gstin: String(party.gstin),
@@ -260,12 +261,13 @@ export class EInvoiceService {
     const branchCursor = this.sql.exec(`SELECT * FROM branches WHERE id = ? LIMIT 1`, inv.branch_id);
     const branchRow = branchCursor.next();
     const branch = (!branchRow.done && branchRow.value) ? branchRow.value : {};
+    if (!(branch as any).gstin) throw new Error('Add your GSTIN (Settings → Company details) before generating e-invoices / e-way bills');
 
     const partyCursor = this.sql.exec(`SELECT * FROM parties WHERE id = ? LIMIT 1`, inv.party_id);
     const partyRow = partyCursor.next();
     const party = (!partyRow.done && partyRow.value) ? partyRow.value : {};
 
-    const fromGstin = String(branch.gstin || '19AAACG1234A1Z5');
+    const fromGstin = String(branch.gstin);
     const toGstin = String(party.gstin || 'URP');
     const fromStateCode = Number(fromGstin.substring(0, 2));
     const toStateCode = Number((party.state_code || party.stateCode || toGstin).substring(0, 2)) || fromStateCode;

@@ -138,7 +138,7 @@ export interface CartCalculationResult {
 export const GEXART_ENTITY = {
   legalName: 'Gexart Technologies (a unit of Gexart Ventures)',
   brandName: DEFAULT_PRODUCT_NAME,
-  gstin: '19AAACG1234F1Z5',
+  gstin: '19AQNPC2378J1ZG', // Gexart Technologies (a unit of Gexart Ventures), West Bengal
   stateCode: '19',
   stateName: 'West Bengal',
   address: 'Rajarhat, New Town, Kolkata - 700135, West Bengal, India',

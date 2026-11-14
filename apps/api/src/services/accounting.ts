@@ -971,7 +971,8 @@ export class AccountingService {
   generateGstr1(periodMonth: string): Gstr1JsonPayload {
     // Read business details
     const branchRes = this.sql.exec(`SELECT gstin, state_code FROM branches WHERE is_default = 1`).next();
-    const gstin = branchRes.value?.gstin || '19AAACG1234F1Z5';
+    const gstin = branchRes.value?.gstin as string | undefined;
+    if (!gstin) throw new Error('Add your GSTIN (Settings → Company details) before preparing GST returns');
 
     // Format period: YYYY-MM -> MMYYYY e.g. "2026-04" -> "042026"
     const [y, m] = periodMonth.split('-');
@@ -1119,7 +1120,8 @@ export class AccountingService {
 
   generateGstr3b(periodMonth: string): Gstr3bSummary {
     const branchRes = this.sql.exec(`SELECT gstin FROM branches WHERE is_default = 1`).next();
-    const gstin = branchRes.value?.gstin || '19AAACG1234F1Z5';
+    const gstin = branchRes.value?.gstin as string | undefined;
+    if (!gstin) throw new Error('Add your GSTIN (Settings → Company details) before preparing GST returns');
 
     // 1. Outward taxable supplies
     const salesRes = this.sql.exec(

@@ -1,3 +1,4 @@
+import { UpiQr } from './upi-qr';
 import type { BillingSettings } from '@gexpro/shared';
 import { InvoiceDocument } from './invoice-document';
 
@@ -130,6 +131,7 @@ export function InvoicePrintView({ invoice, businessDetails, bankDetails, printM
         {bank?.upiId && upiLink && (
           <div className="py-2 text-center border-b border-dashed border-black">
             <div className="text-[9px] font-bold uppercase mb-1">Pay via UPI</div>
+            <div className="flex justify-center mb-1"><UpiQr link={upiLink} size={96} /></div>
             <a href={upiLink} className="text-[10px] font-mono font-bold underline">{bank.upiId}</a>
           </div>
         )}

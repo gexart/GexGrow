@@ -1,3 +1,4 @@
+import { UpiQr } from './upi-qr';
 import * as React from 'react';
 import { getStateByCode, templateById, type BillingSettings, type InvoiceTemplate } from '@gexpro/shared';
 
@@ -356,6 +357,7 @@ export function InvoiceDocument({
         {upiLink && bank?.upiId && (
           <div style={{ minWidth: 150 }}>
             <div style={{ fontWeight: 700, fontSize: base + 1.5 }}>Pay using UPI:</div>
+            <div style={{ marginTop: 6 }}><UpiQr link={upiLink} size={110} /></div>
             <a href={upiLink} style={{ display: 'inline-block', marginTop: 6, fontFamily: 'monospace', fontWeight: 700, color: A.hex }}>{bank.upiId}</a>
             <div style={{ fontSize: base - 2, color: '#555' }}>Tap on a phone to pay</div>
           </div>
