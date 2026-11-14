@@ -37,7 +37,7 @@ export function AdminCenterPage() {
       <div>
         <h1 className="text-2xl font-semibold text-foreground">Master Admin</h1>
         <p className="mt-1 text-sm text-muted-foreground">Users and roles across all modules, and what data each module may use.</p>
-        <a href="/admin-center/approvals" className="mt-2 inline-block text-sm font-medium text-primary underline">Approvals &amp; custom fields →</a>
+        <span className="mt-2 flex flex-wrap gap-4 text-sm font-medium"><a href="/admin-center/approvals" className="text-primary underline">Approvals &amp; custom fields →</a><a href="/admin-center/automations" className="text-primary underline">Automations →</a><a href="/reports/builder" className="text-primary underline">Report builder →</a></span>
       </div>
       <div role="tablist" className="flex gap-1 border-b border-border overflow-x-auto">
         {([

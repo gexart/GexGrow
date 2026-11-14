@@ -41,6 +41,8 @@ import { WorkspaceProvider } from './lib/workspace';
 import { HomePage } from './pages/home';
 import { AdminCenterPage } from './pages/admin/admin-center';
 import { ApprovalsPage } from './pages/admin/approvals';
+import { AutomationsPage } from './pages/admin/automations';
+import { ReportBuilderPage } from './pages/reports/builder';
 import { ModuleUsersPage } from './pages/admin/module-users';
 import { SharedListPage } from './pages/admin/shared-list';
 import { NumberingSettingsPage } from './pages/admin/numbering';
@@ -100,6 +102,8 @@ export function App() {
                   <Route path="/dashboard" element={<DashboardPage />} />
                   <Route path="/admin-center" element={<AdminCenterPage />} />
                   <Route path="/admin-center/approvals" element={<ApprovalsPage />} />
+                  <Route path="/admin-center/automations" element={<AutomationsPage />} />
+                  <Route path="/reports/builder" element={<ReportBuilderPage />} />
                   <Route path="/users" element={<ModuleUsersPage workspace="billing" />} />
                   <Route path="/numbering" element={<NumberingSettingsPage module="billing" />} />
                   <Route path="/pos/numbering" element={<NumberingSettingsPage module="pos_retail" />} />

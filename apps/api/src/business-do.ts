@@ -83,6 +83,8 @@ import { OnlineOrderService, IncomingOrderInput } from './services/online-orderi
 import { OfflineSyncService, RegisterDeviceInput, SyncBatchInput } from './services/offline-sync';
 import type { Gstr2bRecord } from '@gexpro/shared';
 import type { Env } from './types';
+import { WorkflowService, type WorkflowInput } from './services/workflows';
+import { ReportBuilderService, type ReportSpec } from './services/report-builder';
 import { ApprovalsService, CustomFieldsService, PublicApiService, AskGexGrowAiService, type ApprovalRuleInput, type CheckApprovalInput, type CustomFieldEntity } from './services/platform';
 
 export class BusinessDO extends DurableObject {
@@ -738,7 +740,9 @@ export class BusinessDO extends DurableObject {
 
   async createSalesInvoice(input: CreateInvoiceInput): Promise<any> {
     return (this.ctx.storage as any).transactionSync(() => {
-      return this.invoiceService.createInvoice(input);
+      const res = this.invoiceService.createInvoice(input);
+      if (res?.invoice?.id) new WorkflowService(this.platformSql).run('INVOICE_CREATED', res.invoice.id);
+      return res;
     });
   }
 
@@ -777,7 +781,9 @@ export class BusinessDO extends DurableObject {
   // Purchases & Expenses RPC Methods
   async createPurchaseBill(input: CreatePurchaseBillInput): Promise<any> {
     return (this.ctx.storage as any).transactionSync(() => {
-      return this.purchaseService.createPurchaseBill(input);
+      const res: any = this.purchaseService.createPurchaseBill(input);
+      if (res?.id) new WorkflowService(this.platformSql).run('PURCHASE_CREATED', res.id);
+      return res;
     });
   }
 
@@ -1142,7 +1148,9 @@ export class BusinessDO extends DurableObject {
   // --- CRM, Loyalty & Campaigns RPC Methods ---
   async createLead(input: CreateLeadInput): Promise<any> {
     return (this.ctx.storage as any).transactionSync(() => {
-      return this.crmService.createLead(input);
+      const res: any = this.crmService.createLead(input);
+      if (res?.id) new WorkflowService(this.platformSql).run('LEAD_CREATED', res.id);
+      return res;
     });
   }
 
@@ -1181,7 +1189,39 @@ export class BusinessDO extends DurableObject {
   }
 
   async createCrmTicket(input: any): Promise<any> {
-    return (this.ctx.storage as any).transactionSync(() => this.crmService.createTicket(input));
+    return (this.ctx.storage as any).transactionSync(() => {
+      const res = this.crmService.createTicket(input);
+      new WorkflowService(this.platformSql).run('TICKET_CREATED', res.id);
+      return res;
+    });
+  }
+
+  async runCustomReport(spec: ReportSpec): Promise<any> {
+    return new ReportBuilderService(this.platformSql).run(spec);
+  }
+  async saveCustomReport(name: string, spec: ReportSpec, userId: string | null): Promise<any> {
+    return this.tx(() => new ReportBuilderService(this.platformSql).save(name, spec, userId));
+  }
+  async listCustomReports(): Promise<any[]> {
+    return new ReportBuilderService(this.platformSql).listSaved();
+  }
+  async deleteCustomReport(id: string): Promise<any> {
+    return this.tx(() => new ReportBuilderService(this.platformSql).deleteSaved(id));
+  }
+  async listWorkflows(): Promise<any[]> {
+    return new WorkflowService(this.platformSql).list();
+  }
+  async createWorkflow(input: WorkflowInput): Promise<any> {
+    return this.tx(() => new WorkflowService(this.platformSql).create(input));
+  }
+  async setWorkflowActive(id: string, active: boolean): Promise<any> {
+    return this.tx(() => new WorkflowService(this.platformSql).setActive(id, active));
+  }
+  async deleteWorkflow(id: string): Promise<any> {
+    return this.tx(() => new WorkflowService(this.platformSql).remove(id));
+  }
+  async listWorkflowRuns(): Promise<any[]> {
+    return new WorkflowService(this.platformSql).runs();
   }
 
   async listCrmTickets(filter: any): Promise<any[]> {

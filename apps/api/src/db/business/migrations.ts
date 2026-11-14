@@ -1672,6 +1672,31 @@ CREATE TABLE IF NOT EXISTS crm_ticket_notes (
 );
 CREATE INDEX IF NOT EXISTS crm_ticket_notes_ticket_idx ON crm_ticket_notes(ticket_id);
 
+-- No-code automations (Part 2 platform): when <event> then <action>
+CREATE TABLE IF NOT EXISTS workflows (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  event TEXT NOT NULL,
+  min_amount_paise INTEGER,
+  action TEXT NOT NULL,
+  template TEXT NOT NULL,
+  due_in_days INTEGER NOT NULL DEFAULT 1,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS workflows_event_idx ON workflows(event, is_active);
+CREATE TABLE IF NOT EXISTS workflow_runs (
+  id TEXT PRIMARY KEY,
+  workflow_id TEXT NOT NULL,
+  event TEXT NOT NULL,
+  entity_id TEXT NOT NULL,
+  status TEXT NOT NULL,
+  detail TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS workflow_runs_wf_idx ON workflow_runs(workflow_id, created_at);
+
 `;
 
 /**

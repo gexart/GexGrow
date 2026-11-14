@@ -2,6 +2,8 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { Env } from '../types';
 import type { BusinessVariables } from '../middleware/tenant';
+import { WORKFLOW_ACTIONS, WORKFLOW_EVENTS } from '../services/workflows';
+import { ReportBuilderService } from '../services/report-builder';
 import { APPROVAL_RULE_TYPES, API_SCOPES, CUSTOM_FIELD_ENTITIES, MigrationService, PublicApiService } from '../services/platform';
 
 export const platformRouter = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
@@ -129,6 +131,75 @@ platformRouter.post('/ai/ask', async (c) => {
   if (!parsed.success) return bad(c, parsed.error);
   return c.json({ ok: true, data: await stubOf(c).askGexGrow(parsed.data.question, userOf(c)) });
 });
+
+// 4b. Automations (workflow builder)
+platformRouter.get('/workflows', async (c) => c.json({ ok: true, data: await stubOf(c).listWorkflows(), events: WORKFLOW_EVENTS, actions: WORKFLOW_ACTIONS }));
+platformRouter.get('/workflows/runs', async (c) => c.json({ ok: true, data: await stubOf(c).listWorkflowRuns() }));
+platformRouter.post('/workflows', async (c) => {
+  if (!isMasterAdmin(c)) return forbidden(c, 'create automations');
+  const parsed = z
+    .object({
+      name: z.string().trim().min(2, 'Name the automation').max(80),
+      event: z.enum(Object.keys(WORKFLOW_EVENTS) as [keyof typeof WORKFLOW_EVENTS]),
+      minAmountPaise: z.number().int().min(0).max(1e12).nullable().optional(),
+      action: z.enum(Object.keys(WORKFLOW_ACTIONS) as [keyof typeof WORKFLOW_ACTIONS]),
+      template: z.string().trim().min(1, 'Write the message or task').max(300),
+      dueInDays: z.number().int().min(0).max(365).optional(),
+    })
+    .safeParse(await body(c));
+  if (!parsed.success) return bad(c, parsed.error);
+  try {
+    return c.json({ ok: true, data: await stubOf(c).createWorkflow(parsed.data) }, 201);
+  } catch (e) {
+    return fail(c, e, 'Could not save the automation');
+  }
+});
+platformRouter.post('/workflows/:id/active', async (c) => {
+  if (!isMasterAdmin(c)) return forbidden(c, 'change automations');
+  const parsed = z.object({ active: z.boolean() }).safeParse(await body(c));
+  if (!parsed.success) return bad(c, parsed.error);
+  try {
+    return c.json({ ok: true, data: await stubOf(c).setWorkflowActive(c.req.param('id'), parsed.data.active) });
+  } catch (e) {
+    return fail(c, e, 'Could not update');
+  }
+});
+platformRouter.delete('/workflows/:id', async (c) => {
+  if (!isMasterAdmin(c)) return forbidden(c, 'delete automations');
+  return c.json({ ok: true, data: await stubOf(c).deleteWorkflow(c.req.param('id')) });
+});
+
+// 4c. Report builder (whitelisted datasets / groups / numbers; no SQL from the user)
+const reportSpec = z.object({
+  dataset: z.string().max(30),
+  groupBy: z.string().max(30),
+  metrics: z.array(z.string().max(30)).min(1, 'Choose at least one number').max(6),
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  sort: z.enum(['GROUP', 'FIRST_METRIC_DESC']).optional(),
+  limit: z.number().int().min(1).max(1000).optional(),
+});
+platformRouter.get('/reports/catalog', (c) => c.json({ ok: true, data: ReportBuilderService.catalog() }));
+platformRouter.post('/reports/run', async (c) => {
+  const parsed = reportSpec.safeParse(await body(c));
+  if (!parsed.success) return bad(c, parsed.error);
+  try {
+    return c.json({ ok: true, data: await stubOf(c).runCustomReport(parsed.data) });
+  } catch (e) {
+    return fail(c, e, 'Could not run the report');
+  }
+});
+platformRouter.get('/reports/saved', async (c) => c.json({ ok: true, data: await stubOf(c).listCustomReports() }));
+platformRouter.post('/reports/saved', async (c) => {
+  const parsed = z.object({ name: z.string().trim().min(2, 'Name the report').max(80), spec: reportSpec }).safeParse(await body(c));
+  if (!parsed.success) return bad(c, parsed.error);
+  try {
+    return c.json({ ok: true, data: await stubOf(c).saveCustomReport(parsed.data.name, parsed.data.spec, userOf(c)) }, 201);
+  } catch (e) {
+    return fail(c, e, 'Could not save the report');
+  }
+});
+platformRouter.delete('/reports/saved/:id', async (c) => c.json({ ok: true, data: await stubOf(c).deleteCustomReport(c.req.param('id')) }));
 
 // 5. Import preview — counts what is really in the file (nothing is imported here)
 platformRouter.post('/migrate/preview', async (c) => {
