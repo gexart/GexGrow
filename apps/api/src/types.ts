@@ -8,8 +8,8 @@ export interface Env {
   PRODUCT_NAME?: string;
   DB: D1Database;
   BUSINESS_DO: DurableObjectNamespace<BusinessDO>;
-  FILES: R2Bucket;
-  PUBLIC_FILES: R2Bucket;
+  FILES?: R2Bucket;
+  PUBLIC_FILES?: R2Bucket;
   CACHE: KVNamespace;
   JOBS: Queue<any>;
   AUTH_LIMITER: { limit: (options: { key: string }) => Promise<{ success: boolean }> };

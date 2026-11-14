@@ -5,6 +5,7 @@
   "compatibility_date": "2024-11-01",
   "compatibility_flags": ["nodejs_compat"],
   "vars": {
+    "ENVIRONMENT": "production",
     "APP_BASE_DOMAIN": "gexgrow.com",
     "PRODUCT_NAME": "GexGrow"
   },
@@ -15,7 +16,7 @@
     {
       "binding": "DB",
       "database_name": "gexpro_control",
-      "database_id": "local-control-db",
+      "database_id": "2cbf8fc9-ce5a-460b-99c2-7586359b95b2",
       "migrations_dir": "migrations"
     }
   ],
@@ -33,20 +34,12 @@
       "new_sqlite_classes": ["BusinessDO"]
     }
   ],
-  "r2_buckets": [
-    {
-      "binding": "FILES",
-      "bucket_name": "gexpro-files"
-    },
-    {
-      "binding": "PUBLIC_FILES",
-      "bucket_name": "gexpro-public"
-    }
-  ],
+  // R2 (file uploads) is added back once R2 is enabled on the Cloudflare account:
+  // "r2_buckets": [{ "binding": "FILES", "bucket_name": "gexpro-files" }, { "binding": "PUBLIC_FILES", "bucket_name": "gexpro-public" }],
   "kv_namespaces": [
     {
       "binding": "CACHE",
-      "id": "local-gexpro-cache"
+      "id": "a12075803cad488494d061e6a28d2994"
     }
   ],
   "queues": {
@@ -55,14 +48,8 @@
         "binding": "JOBS",
         "queue": "gexpro-jobs"
       }
-    ],
-    "consumers": [
-      {
-        "queue": "gexpro-jobs",
-        "max_batch_size": 10,
-        "max_batch_timeout": 5
-      }
     ]
+    // A consumer is added when the Worker gets a queue() handler (nothing sends jobs yet).
   },
   "triggers": {
     "crons": ["*/5 * * * *", "30 20 * * *"]

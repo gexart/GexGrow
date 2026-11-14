@@ -42,7 +42,7 @@ describe('Auth: email + password signup, login, reset and sessions', () => {
     expect(body.user.email).toBe('owner@shop.in');
     expect(res.headers.get('Set-Cookie')).toContain('HttpOnly');
     const row = env.DB.raw.prepare('SELECT password_hash FROM users').get() as { password_hash: string };
-    expect(row.password_hash).toMatch(/^pbkdf2_sha256\$210000\$/);
+    expect(row.password_hash).toMatch(/^pbkdf2_sha256\$100000\$/);
   });
 
   it('rejects weak passwords, bad emails and duplicates', async () => {

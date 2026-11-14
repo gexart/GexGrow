@@ -21,7 +21,7 @@ import type { Env } from '../types';
 /**
  * Authentication: email + password (owner decision 2026-11-13 — no SMS OTP, it is costly), rotating refresh tokens.
  * Security notes:
- *  - Passwords: PBKDF2-SHA256 210k iterations; same error + same timing for unknown email and wrong password.
+ *  - Passwords: PBKDF2-SHA256 100k iterations (Workers maximum); same error + same timing for unknown email and wrong password.
  *  - Password reset: 6-digit code by EMAIL only, SHA-256 + pepper, 5-min expiry, 5 attempts, 30-s cooldown,
  *    rate limited, no account enumeration; a reset revokes every session.
  *  - No test fallbacks: without a D1 binding every endpoint fails closed.
@@ -36,7 +36,7 @@ const OTP_TTL_MS = 5 * 60 * 1000;
 const OTP_MAX_ATTEMPTS = 5;
 const OTP_COOLDOWN_S = 30;
 /** Valid-format PBKDF2 hash that matches nothing; unknown users cost the same PBKDF2 time as real ones. */
-const DUMMY_HASH = ['pbkdf2_sha256', '210000', '0'.repeat(32), '0'.repeat(64)].join('$');
+const DUMMY_HASH = ['pbkdf2_sha256', '100000', '0'.repeat(32), '0'.repeat(64)].join('$');
 
 // ---------------------------------------------------------------------------- helpers
 function pepperFor(env: Env): string {

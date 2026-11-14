@@ -2,7 +2,7 @@
 // End-to-end Billing smoke test against the LOCAL dev server (real D1 + Durable Object SQLite).
 // Creates its own fresh account so it never touches the owner's demo account.
 import crypto from 'node:crypto';
-const base = 'http://127.0.0.1:8788';
+const base = process.env.API_BASE ?? 'http://127.0.0.1:8788';
 const H = { 'Content-Type': 'application/json', 'X-Requested-With': 'gexpro' };
 let token = '';
 let biz = '';

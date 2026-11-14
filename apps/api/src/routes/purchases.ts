@@ -178,11 +178,11 @@ purchaseRoutes.post('/upload-receipt', async (c) => {
   const fileKey = `receipts/${c.get('businessId') || 'biz_default'}/${newId()}-${(file as File).name}`;
   const fileBuffer = await (file as File).arrayBuffer();
 
-  if (c.env?.FILES) {
-    await c.env.FILES.put(fileKey, fileBuffer, {
-      httpMetadata: { contentType: (file as File).type },
-    });
-  }
+  // Never report a file as saved when there is no storage to save it in
+  if (!c.env?.FILES) return c.json({ error: 'File storage is not set up yet. Please try again later.', code: 'STORAGE_UNAVAILABLE' }, 503);
+  await c.env.FILES.put(fileKey, fileBuffer, {
+    httpMetadata: { contentType: (file as File).type },
+  });
 
   return c.json({
     fileKey,

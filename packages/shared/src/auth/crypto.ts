@@ -1,13 +1,14 @@
 /**
  * WebCrypto Cryptographic Helpers for GexGrow
  * Conforming strictly to AGENTS.md §4:
- * - PBKDF2-SHA256, 210,000 iterations, random 16-byte salt (Workers-compatible WebCrypto).
+ * - PBKDF2-SHA256, 100,000 iterations (the Workers maximum), random 16-byte salt (Workers-compatible WebCrypto).
  * - SHA-256 + server pepper for OTPs.
  * - HMAC-SHA256 JWT sign/verify for 15-minute access tokens.
  * - Secure random 6-digit OTP and 32-byte refresh token generation.
  */
 
-const PBKDF2_ITERATIONS = 210000;
+// Cloudflare Workers' WebCrypto rejects PBKDF2 above 100,000 iterations (live signup failed at 210k).
+const PBKDF2_ITERATIONS = 100000;
 const SALT_BYTES = 16;
 const KEY_BYTES = 32;
 

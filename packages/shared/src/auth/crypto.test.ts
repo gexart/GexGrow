@@ -18,7 +18,7 @@ describe('Auth & Crypto Helpers (AGENTS.md §4)', () => {
     const password = 'SuperSecretPassword@2026';
     const hash = await hashPassword(password);
 
-    expect(hash).toMatch(/^pbkdf2_sha256\$210000\$[0-9a-f]{32}\$[0-9a-f]{64}$/);
+    expect(hash).toMatch(/^pbkdf2_sha256\$100000\$[0-9a-f]{32}\$[0-9a-f]{64}$/);
 
     const isValid = await verifyPassword(password, hash);
     expect(isValid).toBe(true);
