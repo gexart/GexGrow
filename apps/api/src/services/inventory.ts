@@ -122,12 +122,12 @@ export class InventoryService {
         i.id as itemId,
         i.sku as itemCode,
         i.name as itemName,
-        i.category as category,
+        i.category_id as category,
         COALESCE(u.code, 'PCS') as unit,
         w.id as warehouseId,
         w.name as warehouseName,
         COALESCE(sb.current_qty_thousandths, 0) as currentQtyThousandths,
-        COALESCE(i.min_stock_level, 0) * 1000 as minStockAlertThousandths,
+        COALESCE(i.low_stock_level_thousandths, 0) as minStockAlertThousandths,
         COALESCE(i.purchase_price_paise, 0) as purchasePricePaise,
         COALESCE(i.sale_price_paise, 0) as sellingPricePaise
       FROM items i

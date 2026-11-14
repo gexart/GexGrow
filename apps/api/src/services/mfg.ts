@@ -642,7 +642,7 @@ export class MfgService {
    */
   getMenuEngineeringMatrix() {
     const itemsCursor = this.sql.exec(
-      `SELECT id, name, selling_price_paise, purchase_price_paise FROM items LIMIT 20`,
+      `SELECT id, name, sale_price_paise AS selling_price_paise, purchase_price_paise FROM items LIMIT 20`,
     );
     const menuItems: any[] = [];
     let r = itemsCursor.next();

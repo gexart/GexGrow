@@ -979,10 +979,14 @@ export class AccountingService {
 
     // 1. Fetch Invoices for this month
     const invCursor = this.sql.exec(
-      `SELECT i.*, p.gstin as customer_gstin, p.state_code as customer_state_code
+      `SELECT i.*, COALESCE(NULLIF(i.party_gstin, ''), p.gstin) as customer_gstin, COALESCE(i.party_state_code, p.state_code) as customer_state_code,
+              CASE WHEN COALESCE(i.party_state_code, p.state_code) != br.state_code THEN 1 ELSE 0 END as is_inter_state,
+              (SELECT COALESCE(SUM(l.line_total_paise - l.cgst_amount_paise - l.sgst_amount_paise - l.igst_amount_paise - l.cess_amount_paise), 0) FROM invoice_lines l WHERE l.invoice_id = i.id) as taxable_amount_paise,
+              (SELECT COALESCE(MAX(l.tax_rate_basis_points), 0) FROM invoice_lines l WHERE l.invoice_id = i.id) as tax_rate_basis_points
        FROM invoices i
        LEFT JOIN parties p ON i.party_id = p.id
-       WHERE substr(i.invoice_date, 1, 7) = ? AND i.status != 'CANCELLED'`,
+       LEFT JOIN branches br ON br.id = i.branch_id
+       WHERE substr(i.date, 1, 7) = ? AND i.status NOT IN ('CANCELLED', 'DRAFT') AND i.deleted_at IS NULL`,
       periodMonth,
     );
 
@@ -997,7 +1001,9 @@ export class AccountingService {
 
       // Lines for this invoice
       const linesCursor = this.sql.exec(
-        `SELECT il.*, it.hsn_sac, it.name as item_name
+        `SELECT il.*, COALESCE(NULLIF(il.hsn_sac, ''), it.hsn_sac) as hsn_sac, it.name as item_name,
+                (il.line_total_paise - il.cgst_amount_paise - il.sgst_amount_paise - il.igst_amount_paise - il.cess_amount_paise) as taxable_amount_paise,
+                (il.cgst_amount_paise + il.sgst_amount_paise + il.igst_amount_paise) as tax_amount_paise
          FROM invoice_lines il
          JOIN items it ON il.item_id = it.id
          WHERE il.invoice_id = ?`,
@@ -1061,7 +1067,7 @@ export class AccountingService {
         }
         b2bMap[ctin]!.inv.push({
           inum: row.invoice_no,
-          idt: row.invoice_date.split('-').reverse().join('-'), // DD-MM-YYYY
+          idt: String(row.date).split('-').reverse().join('-'), // DD-MM-YYYY
           val: Number(paiseToRupees(row.total_paise)),
           pos: row.customer_state_code || '19',
           rchrg: 'N',
@@ -1118,12 +1124,12 @@ export class AccountingService {
     // 1. Outward taxable supplies
     const salesRes = this.sql.exec(
       `SELECT
-         coalesce(sum(taxable_amount_paise), 0) as tot_txval,
-         coalesce(sum(cgst_paise), 0) as tot_cgst,
-         coalesce(sum(sgst_paise), 0) as tot_sgst,
-         coalesce(sum(igst_paise), 0) as tot_igst
-       FROM invoices
-       WHERE substr(invoice_date, 1, 7) = ? AND status != 'CANCELLED'`,
+         coalesce(sum(l.line_total_paise - l.cgst_amount_paise - l.sgst_amount_paise - l.igst_amount_paise - l.cess_amount_paise), 0) as tot_txval,
+         coalesce(sum(l.cgst_amount_paise), 0) as tot_cgst,
+         coalesce(sum(l.sgst_amount_paise), 0) as tot_sgst,
+         coalesce(sum(l.igst_amount_paise), 0) as tot_igst
+       FROM invoice_lines l JOIN invoices i ON i.id = l.invoice_id
+       WHERE substr(i.date, 1, 7) = ? AND i.status NOT IN ('CANCELLED', 'DRAFT') AND i.deleted_at IS NULL`,
       periodMonth,
     ).next();
 
@@ -1138,12 +1144,12 @@ export class AccountingService {
     // 2. Eligible ITC from Purchase Bills
     const itcRes = this.sql.exec(
       `SELECT
-         coalesce(sum(taxable_amount_paise), 0) as tot_txval,
+         coalesce(sum(subtotal_paise), 0) as tot_txval,
          coalesce(sum(cgst_paise), 0) as tot_cgst,
          coalesce(sum(sgst_paise), 0) as tot_sgst,
          coalesce(sum(igst_paise), 0) as tot_igst
        FROM purchase_bills
-       WHERE substr(bill_date, 1, 7) = ?
+       WHERE substr(date, 1, 7) = ?
          AND itc_eligibility = 'ELIGIBLE'
          AND status != 'CANCELLED'`,
       periodMonth,
@@ -1163,7 +1169,7 @@ export class AccountingService {
          coalesce(sum(sgst_paise), 0) as tot_sgst,
          coalesce(sum(igst_paise), 0) as tot_igst
        FROM purchase_bills
-       WHERE substr(bill_date, 1, 7) = ?
+       WHERE substr(date, 1, 7) = ?
          AND itc_eligibility = 'BLOCKED_17_5'`,
       periodMonth,
     ).next();
@@ -1222,7 +1228,7 @@ export class AccountingService {
       `SELECT pb.*, p.gstin as supplier_gstin, p.name as supplier_name
        FROM purchase_bills pb
        JOIN parties p ON pb.party_id = p.id
-       WHERE substr(pb.bill_date, 1, 7) = ? AND pb.status != 'CANCELLED'`,
+       WHERE substr(pb.date, 1, 7) = ? AND pb.status != 'CANCELLED'`,
       periodMonth,
     );
 
