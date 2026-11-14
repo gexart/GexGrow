@@ -156,5 +156,13 @@ await step('INVENTORY: rack / bin location', async () => {
   if (!l.some((x) => x.rack_bin === 'A-03-B')) throw new Error('not saved');
 });
 
+await step('POS OFFLINE: same offline bill uploaded twice → one bill', async () => {
+  const item = d(ok(await call('POST', '/api/masters/items', { name: 'Offline Snack', type: 'GOODS', salePricePaise: 10000, unitId: 'unit_pcs', taxRateId: 'tax_1800' }), 'item')).item;
+  const body = { offlineId: `off_e2e_${Date.now()}`, lines: [{ itemId: item?.id, name: 'Offline Snack', quantityThousandths: 1000, unitPricePaise: 10000, taxRateBasisPoints: 1800 }], payments: [{ mode: 'CASH', amountPaise: 11800 }] };
+  const a = ok(await call('POST', '/api/pos/checkout', body), 'first');
+  const b = ok(await call('POST', '/api/pos/checkout', body), 'retry');
+  if (a.invoiceNo !== b.invoiceNo || a.invoiceId !== b.invoiceId) throw new Error(`two bills: ${a.invoiceNo} / ${b.invoiceNo}`);
+});
+
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.ok ? '' : `\n      ${r.error}`}`);
 console.log(`\n${results.filter((r) => r.ok).length}/${results.length} passed`);

@@ -9,6 +9,7 @@ export const posRoutes = new Hono<{ Bindings: Env; Variables: BusinessVariables 
 
 const checkoutSchema = z.object({
   shiftId: z.string().optional(),
+  offlineId: z.string().max(64).optional(),
   branchId: z.string().optional(),
   warehouseId: z.string().optional(),
   customerPhone: z.string().optional(),

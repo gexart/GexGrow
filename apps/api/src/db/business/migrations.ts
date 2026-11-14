@@ -1776,6 +1776,8 @@ export const BUSINESS_COLUMN_ADDITIONS: { table: string; column: string; ddl: st
   { table: 'purchase_bills', column: 'source_doc_no', ddl: 'ALTER TABLE purchase_bills ADD COLUMN source_doc_no TEXT' },
   // Weighted-average cost maintained by purchase bills (was read/written but never created)
   { table: 'items', column: 'average_cost_paise', ddl: 'ALTER TABLE items ADD COLUMN average_cost_paise INTEGER NOT NULL DEFAULT 0' },
+  // Offline POS bills: device-side id so re-uploads never create a second bill
+  { table: 'invoices', column: 'offline_id', ddl: 'ALTER TABLE invoices ADD COLUMN offline_id TEXT' },
   // CRM depth
   { table: 'crm_deals', column: 'lost_reason', ddl: 'ALTER TABLE crm_deals ADD COLUMN lost_reason TEXT' },
   { table: 'crm_deals', column: 'notes', ddl: 'ALTER TABLE crm_deals ADD COLUMN notes TEXT' },

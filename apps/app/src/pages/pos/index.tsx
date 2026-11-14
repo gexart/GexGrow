@@ -99,6 +99,59 @@ export function PosRegisterPage() {
       .finally(() => setShiftLoaded(true));
   }, []);
   useEffect(loadShift, [loadShift]);
+
+  // Offline bills: kept on this device until the server confirms them
+  const QKEY = 'gexgrow_pos_offline_bills';
+  const readQ = (): any[] => {
+    try {
+      return JSON.parse(localStorage.getItem(QKEY) || '[]');
+    } catch {
+      return [];
+    }
+  };
+  const [pendingOffline, setPendingOffline] = useState<number>(() => readQ().length);
+  const queueOffline = (body: any) => {
+    const q = [...readQ(), body];
+    try {
+      localStorage.setItem(QKEY, JSON.stringify(q));
+    } catch {
+      /* storage full or blocked */
+    }
+    setPendingOffline(q.length);
+  };
+  const uploading = useRef(false);
+  const flushOffline = React.useCallback(async () => {
+    if (uploading.current || !navigator.onLine) return;
+    uploading.current = true;
+    try {
+      let q = readQ();
+      for (const body of [...q]) {
+        try {
+          await api('/api/pos/checkout', { body });
+          q = q.filter((b) => b.offlineId !== body.offlineId);
+          localStorage.setItem(QKEY, JSON.stringify(q));
+        } catch (e) {
+          if (!(e instanceof ApiError)) break; // still offline: try later
+          // the server refused this bill (e.g. item removed): keep it so it is not lost, stop for now
+          break;
+        }
+      }
+      setPendingOffline(readQ().length);
+      if (q.length === 0) loadShift();
+    } finally {
+      uploading.current = false;
+    }
+  }, [loadShift]);
+  useEffect(() => {
+    void flushOffline();
+    const on = () => void flushOffline();
+    window.addEventListener('online', on);
+    const t = setInterval(on, 60_000);
+    return () => {
+      window.removeEventListener('online', on);
+      clearInterval(t);
+    };
+  }, [flushOffline]);
   const openShift = async () => {
     setShiftError(null);
     try {
@@ -362,9 +415,12 @@ export function PosRegisterPage() {
       return;
     }
     setSaving(true);
+    const offlineId = `off_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    let sentBody: any = null;
     try {
       const res = await api<{ invoiceNo: string; totalPaise: number; receipt80mm: string }>('/api/pos/checkout', {
-        body: {
+        body: (sentBody = {
+          offlineId,
           shiftId: shift?.id,
           customerPhone: customerPhone.trim() || undefined,
           customerName: customerName.trim() || undefined,
@@ -380,7 +436,7 @@ export function PosRegisterPage() {
           couponCode: couponCode.trim() || undefined,
           redeemPoints: pointsWanted || undefined,
           payments: payments.length > 0 ? payments : [{ mode: 'CASH', amountPaise: 0 }],
-        },
+        }),
       });
       const cashPaid = payments.filter((x) => x.mode === 'CASH').reduce((t, x) => t + x.amountPaise, 0);
       if (cashPaid > 0) setCashInDrawerPaise((prev) => prev + cashPaid);
@@ -398,7 +454,19 @@ export function PosRegisterPage() {
       setRedeemPoints('');
       setQuote(null);
     } catch (e) {
-      setCheckoutError(e instanceof ApiError ? e.message : 'Could not complete the sale. Check your connection and try again.');
+      if (!(e instanceof ApiError) && sentBody) {
+        // No connection: keep the bill on this device; it uploads by itself when the internet is back (never twice)
+        queueOffline(sentBody);
+        setLastReceipt({ invoiceNo: 'Saved offline', text: 'No internet. This bill is saved on this device and will upload automatically.', totalPaise: payablePaise });
+        setShowPaymentModal(false);
+        setShowReceiptModal(true);
+        setCart([]);
+        setCustomerPhone('');
+        setCustomerName('');
+        setCashTendered('');
+      } else {
+        setCheckoutError(e instanceof ApiError ? e.message : 'Could not complete the sale. Check your connection and try again.');
+      }
     } finally {
       setSaving(false);
     }
@@ -984,6 +1052,13 @@ export function PosRegisterPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {pendingOffline > 0 && (
+        <div role="status" className="fixed bottom-4 left-1/2 z-40 -translate-x-1/2 rounded-full border border-amber-500/40 bg-amber-500/15 px-4 py-2 text-sm text-amber-900 dark:text-amber-200 shadow">
+          {pendingOffline} bill{pendingOffline === 1 ? '' : 's'} saved offline · uploading when online{' '}
+          <button className="underline" onClick={() => void flushOffline()}>Upload now</button>
+        </div>
+      )}
 
       {/* Open the shift (saved on the server) */}
       <Dialog open={shiftLoaded && !shift && !zReport}>

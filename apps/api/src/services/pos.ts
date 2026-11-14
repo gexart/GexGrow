@@ -43,6 +43,8 @@ export interface PosCheckoutInput {
   loyaltyEnabled?: boolean;
   /** printed at the top of the receipt (company trade name, from the company record) */
   shopName?: string;
+  /** Set when the bill was made offline on the device; makes upload idempotent */
+  offlineId?: string;
 }
 
 export interface OpenShiftInput {
@@ -302,6 +304,11 @@ export class PosService {
   } {
     if (!input.lines || input.lines.length === 0) {
       throw new Error('Cannot complete POS checkout with an empty cart');
+    }
+    // A bill saved offline and uploaded again (retry / two tabs) must not be billed twice
+    if (input.offlineId) {
+      const dup = this.queryOne(`SELECT id, invoice_no, total_paise FROM invoices WHERE offline_id = ?`, input.offlineId) as { id: string; invoice_no: string; total_paise: number } | null;
+      if (dup) return { invoiceId: dup.id, invoiceNo: dup.invoice_no, totalPaise: Number(dup.total_paise), changePaise: 0, receipt80mm: '', offer: null, loyalty: null };
     }
 
     // Counter sale: place of supply = the shop's state (branch). Warehouse = given, else the branch default.
@@ -696,6 +703,7 @@ export class PosService {
       .filter(Boolean)
       .join('\n');
 
+    if (input.offlineId) this.run(`UPDATE invoices SET offline_id = ? WHERE id = ?`, input.offlineId, invoiceId);
     return {
       invoiceId,
       invoiceNo,
