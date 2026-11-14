@@ -4,6 +4,7 @@ import type { Env } from '../types';
 import type { BusinessVariables } from '../middleware/tenant';
 import { WORKFLOW_ACTIONS, WORKFLOW_EVENTS } from '../services/workflows';
 import { ReportBuilderService } from '../services/report-builder';
+import { WEBHOOK_EVENTS } from '../services/webhooks';
 import { APPROVAL_RULE_TYPES, API_SCOPES, CUSTOM_FIELD_ENTITIES, MigrationService, PublicApiService } from '../services/platform';
 
 export const platformRouter = new Hono<{ Bindings: Env; Variables: BusinessVariables }>();
@@ -200,6 +201,26 @@ platformRouter.post('/reports/saved', async (c) => {
   }
 });
 platformRouter.delete('/reports/saved/:id', async (c) => c.json({ ok: true, data: await stubOf(c).deleteCustomReport(c.req.param('id')) }));
+
+// 4d. Outgoing webhooks (Master Admin). The signing secret is shown once.
+platformRouter.get('/webhooks', async (c) => {
+  if (!isMasterAdmin(c)) return forbidden(c, 'see webhooks');
+  return c.json({ ok: true, data: await stubOf(c).listWebhooks(), events: WEBHOOK_EVENTS });
+});
+platformRouter.post('/webhooks', async (c) => {
+  if (!isMasterAdmin(c)) return forbidden(c, 'add webhooks');
+  const parsed = z.object({ url: z.string().trim().url('Enter the full https:// URL').max(500), events: z.array(z.enum(WEBHOOK_EVENTS)).min(1, 'Pick at least one event') }).safeParse(await body(c));
+  if (!parsed.success) return bad(c, parsed.error);
+  try {
+    return c.json({ ok: true, data: await stubOf(c).createWebhook(parsed.data.url, parsed.data.events) }, 201);
+  } catch (e) {
+    return fail(c, e, 'Could not add the webhook');
+  }
+});
+platformRouter.delete('/webhooks/:id', async (c) => {
+  if (!isMasterAdmin(c)) return forbidden(c, 'remove webhooks');
+  return c.json({ ok: true, data: await stubOf(c).deleteWebhook(c.req.param('id')) });
+});
 
 // 5. Import preview — counts what is really in the file (nothing is imported here)
 platformRouter.post('/migrate/preview', async (c) => {

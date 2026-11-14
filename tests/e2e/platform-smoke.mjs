@@ -65,5 +65,15 @@ await step('import preview of an empty file says so', async () => {
   if (p.summary.itemsCount !== 0) throw new Error(JSON.stringify(p.summary));
 });
 
+await step('webhooks: add (secret shown once), list hides secret, http and local URLs refused, delete', async () => {
+  const w = ok(await call('POST', '/api/platform/webhooks', { url: 'https://example.com/gexgrow-hook', events: ['invoice.created', 'lead.created'] }), 'add');
+  if (!w.secret?.startsWith('whsec_')) throw new Error('no secret');
+  const list = ok(await call('GET', '/api/platform/webhooks'), 'list');
+  if (JSON.stringify(list).includes(w.secret)) throw new Error('secret listed');
+  const bad = await call('POST', '/api/platform/webhooks', { url: 'http://localhost/x', events: ['invoice.created'] });
+  if (bad.status !== 400) throw new Error(`local url gave ${bad.status}`);
+  ok(await call('DELETE', `/api/platform/webhooks/${w.id}`), 'delete');
+});
+
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.ok ? '' : `\n      ${r.error}`}`);
 console.log(`\n${results.filter((r) => r.ok).length}/${results.length} passed`);

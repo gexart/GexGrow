@@ -86,6 +86,7 @@ import type { Env } from './types';
 import { WorkflowService, type WorkflowInput } from './services/workflows';
 import { ProjectService } from './services/projects';
 import { ReorderService } from './services/reorder';
+import { WebhookService, signBody, type WebhookEvent } from './services/webhooks';
 import { ReportBuilderService, type ReportSpec } from './services/report-builder';
 import { ApprovalsService, CustomFieldsService, PublicApiService, AskGexGrowAiService, type ApprovalRuleInput, type CheckApprovalInput, type CustomFieldEntity } from './services/platform';
 
@@ -762,11 +763,13 @@ export class BusinessDO extends DurableObject {
   // --- Sales & Invoicing RPC Methods ---
 
   async createSalesInvoice(input: CreateInvoiceInput): Promise<any> {
-    return (this.ctx.storage as any).transactionSync(() => {
+    const res: any = (this.ctx.storage as any).transactionSync(() => {
       const res = this.invoiceService.createInvoice(input);
       if (res?.invoice?.id) new WorkflowService(this.platformSql).run('INVOICE_CREATED', res.invoice.id);
       return res;
     });
+    if (res?.invoice) this.emit('invoice.created', { id: res.invoice.id, invoiceNo: res.invoice.invoiceNo ?? res.invoice.invoice_no, totalPaise: res.invoice.totalPaise ?? res.invoice.total_paise, partyId: res.invoice.partyId ?? res.invoice.party_id });
+    return res;
   }
 
   async getSalesInvoice(id: string): Promise<any> {
@@ -803,11 +806,13 @@ export class BusinessDO extends DurableObject {
 
   // Purchases & Expenses RPC Methods
   async createPurchaseBill(input: CreatePurchaseBillInput): Promise<any> {
-    return (this.ctx.storage as any).transactionSync(() => {
+    const res: any = (this.ctx.storage as any).transactionSync(() => {
       const res: any = this.purchaseService.createPurchaseBill(input);
       if (res?.id) new WorkflowService(this.platformSql).run('PURCHASE_CREATED', res.id);
       return res;
     });
+    if (res?.id) this.emit('purchase_bill.created', { id: res.id, billNo: res.billNo ?? res.bill_no, totalPaise: res.totalPaise ?? res.total_paise });
+    return res;
   }
 
   async getPurchaseBill(id: string): Promise<any> {
@@ -1170,11 +1175,13 @@ export class BusinessDO extends DurableObject {
 
   // --- CRM, Loyalty & Campaigns RPC Methods ---
   async createLead(input: CreateLeadInput): Promise<any> {
-    return (this.ctx.storage as any).transactionSync(() => {
+    const res: any = (this.ctx.storage as any).transactionSync(() => {
       const res: any = this.crmService.createLead(input);
       if (res?.id) new WorkflowService(this.platformSql).run('LEAD_CREATED', res.id);
       return res;
     });
+    if (res?.id) this.emit('lead.created', { id: res.id, name: res.name, phone: res.phone, source: res.source });
+    return res;
   }
 
   async listLeads(filter?: any): Promise<any[]> {
@@ -1217,6 +1224,49 @@ export class BusinessDO extends DurableObject {
       new WorkflowService(this.platformSql).run('TICKET_CREATED', res.id);
       return res;
     });
+  }
+
+  // --- Outgoing webhooks ---
+  async listWebhooks(): Promise<any[]> {
+    return new WebhookService(this.platformSql).list();
+  }
+  async createWebhook(url: string, events: WebhookEvent[]): Promise<any> {
+    return this.tx(() => new WebhookService(this.platformSql).create(url, events));
+  }
+  async deleteWebhook(id: string): Promise<any> {
+    return this.tx(() => new WebhookService(this.platformSql).remove(id));
+  }
+  /** Deliver after the save (does not block or undo it). */
+  private emit(event: WebhookEvent, data: unknown) {
+    let targets: any[] = [];
+    try {
+      targets = new WebhookService(this.platformSql).targets(event);
+    } catch {
+      return;
+    }
+    if (targets.length === 0) return;
+    const body = JSON.stringify({ event, createdAt: new Date().toISOString(), data });
+    const work = Promise.all(
+      targets.map(async (t) => {
+        let ok = false;
+        try {
+          const res = await fetch(t.url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-GexGrow-Event': event, 'X-GexGrow-Signature': await signBody(t.secret, body) }, body });
+          ok = res.ok;
+        } catch {
+          ok = false;
+        }
+        try {
+          new WebhookService(this.platformSql).recordResult(t.id, ok);
+        } catch {
+          /* ignore */
+        }
+      }),
+    );
+    try {
+      (this.ctx as any).waitUntil?.(work);
+    } catch {
+      /* not available in tests */
+    }
   }
 
   // --- Reorder planning & rack/bin ---
