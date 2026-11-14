@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { locate } from './location';
 import { z } from 'zod';
 import type { Env } from '../types';
 import { requirePublicBusinessId } from '../middleware/entitlement';
@@ -58,7 +59,7 @@ offlineRouter.get('/devices', async (c) => {
 
 offlineRouter.get('/cache', async (c) => {
   const stub = getStub(c);
-  const branchId = c.req.query('branchId') || 'branch_default';
+  const branchId = (await locate(c, { branchId: c.req.query('branchId') || null })).branchId;
   const deviceCode = c.req.query('deviceCode');
   const cache = await stub.getOfflineMastersCache(branchId, deviceCode);
   return c.json({ success: true, data: cache });

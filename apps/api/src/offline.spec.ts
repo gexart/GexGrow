@@ -115,6 +115,11 @@ class MockOfflineSql {
 
   exec(query: string, ...bindings: any[]) {
     const q = query.trim();
+    // Real branch lookups (offline sync no longer uses made-up branch ids)
+    if (/FROM branches/.test(query)) {
+      const rows = [{ id: 'br_test' }];
+      return { [Symbol.iterator]: () => rows[Symbol.iterator](), next: () => ({ done: true, value: undefined }), toArray: () => rows } as any;
+    }
 
     // 1. pos_devices
     if (q.startsWith('INSERT INTO pos_devices')) {

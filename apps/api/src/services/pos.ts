@@ -315,7 +315,8 @@ export class PosService {
         ) as { id: string } | null);
 
     // Auto-create or resolve party if mobile number is provided
-    let partyId = 'party_walk_in';
+    let partyId = '';
+    let isWalkIn = true;
     let partyName = input.customerName || 'Walk-in Customer';
     // Same customer whether the number was saved as 98…, 9198… or +9198… (no duplicates)
     const phoneDigits = (input.customerPhone || '').replace(/\D/g, '').slice(-10);
@@ -328,6 +329,7 @@ export class PosService {
         phoneDigits,
         `91${phoneDigits}`,
       );
+      isWalkIn = false;
       if (existingParty) {
         partyId = existingParty.id;
         partyName = existingParty.name;
@@ -346,6 +348,8 @@ export class PosService {
         );
       }
     }
+    // Walk-in sale: the shared "Walk-in Customer" record (created once), never a made-up id
+    if (isWalkIn) partyId = walkInPartyId(sqlRunner(this.sql).asExec(), shopState);
 
     // Calculate line totals & GST
     let subtotalPaise = 0;
@@ -414,7 +418,7 @@ export class PosService {
       : null;
     if (redeemPoints > 0) {
       if (!program) throw new Error('Loyalty points need the CRM & Loyalty module');
-      if (partyId === 'party_walk_in') throw new Error('Enter the customer’s mobile number to use loyalty points');
+      if (isWalkIn) throw new Error('Enter the customer’s mobile number to use loyalty points');
       const bal = Number((this.queryOne(`SELECT loyalty_points FROM parties WHERE id = ?`, partyId) as { loyalty_points: number } | null)?.loyalty_points ?? 0);
       if (redeemPoints > bal) throw new Error(`Customer has only ${bal} points`);
       if (redeemPoints < Number(program.min_redeem_points)) throw new Error(`Minimum redemption is ${program.min_redeem_points} points`);
@@ -432,7 +436,7 @@ export class PosService {
     const { docNumber: invoiceNo, seriesId: posSeriesId } = allocateDocNumber(sqlRunner(this.sql).asExec(), {
       docType: 'POS_BILL',
       branchId: input.branchId,
-      partyId: partyId === 'party_walk_in' ? null : partyId,
+      partyId: isWalkIn ? null : partyId,
     });
 
     const invoiceId = newId();
@@ -546,7 +550,7 @@ export class PosService {
     }
 
     // Payments need a real party row: named customer, or the shared Walk-in Customer
-    const payPartyId = partyId === 'party_walk_in' ? walkInPartyId(sqlRunner(this.sql).asExec()) : partyId;
+    const payPartyId = partyId;
 
     // Process payments
     let cashPaidPaise = 0;
@@ -626,7 +630,7 @@ export class PosService {
     // Loyalty: redeem first, then earn on what the customer actually paid
     let pointsEarned = 0;
     let pointsBalance: number | null = null;
-    if (program && partyId !== 'party_walk_in') {
+    if (program && !isWalkIn) {
       let bal = Number((this.queryOne(`SELECT loyalty_points FROM parties WHERE id = ?`, partyId) as { loyalty_points: number } | null)?.loyalty_points ?? 0);
       if (redeemPoints > 0) {
         bal -= redeemPoints;

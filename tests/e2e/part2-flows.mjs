@@ -29,7 +29,7 @@ await step('signup + company + all modules', async () => {
   const s = ok(await call('POST', '/api/auth/signup', { name: 'Flows', email: `flows.${crypto.randomBytes(3).toString('hex')}@gexgrow.test`, phone: `90${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`, password: `Gx${crypto.randomBytes(5).toString('hex')}9` }), 'signup');
   token = s.accessToken;
   biz = ok(await call('POST', '/api/account/companies', { tradeName: 'Flows Pvt Ltd', businessType: 'MANUFACTURING', stateCode: '19', address: 'Kolkata', pincode: '700091' }, true), 'company').company.id;
-  ok(await call('POST', `/api/account/companies/${biz}/trial`, { modules: ['billing', 'inventory', 'accounting_pro', 'compliance', 'hr_payroll', 'manufacturing', 'integrations', 'projects'] }, true), 'trial');
+  ok(await call('POST', `/api/account/companies/${biz}/trial`, { modules: ['billing', 'inventory', 'accounting_pro', 'compliance', 'hr_payroll', 'manufacturing', 'integrations', 'projects', 'pos_retail', 'crm'] }, true), 'trial');
 });
 const loc = await step('locations', async () => ok(await call('GET', '/api/settings/locations'), 'locations'));
 const branchId = loc?.branches?.[0]?.id;
@@ -109,6 +109,12 @@ await step('PLACEHOLDERS: expense with acc_5101 / acc_1001 (expenses screen)', a
   ok(await call('POST', '/api/expenses', { categoryAccountId: 'acc_5101', paymentAccountId: 'acc_1001', amountPaise: 1500000, date: '2026-11-13', paymentMode: 'CASH', payee: 'Landlord', branchId: 'br_main' }), 'expense');
 });
 await step('PLACEHOLDERS: stock summary for wh_main (inventory screen)', async () => ok(await call('GET', '/api/inventory/summary?warehouseId=wh_main'), 'inventory'));
+
+await step('POS: walk-in cash sale of a service, no customer phone (CRM on)', async () => {
+  const svc = d(ok(await call('POST', '/api/masters/items', { name: 'Consulting hour', type: 'SERVICE', salePricePaise: 66600, unitId: 'unit_pcs', taxRateId: 'tax_1800' }), 'service item')).item;
+  const r = ok(await call('POST', '/api/pos/checkout', { lines: [{ itemId: svc?.id, name: 'Consulting hour', quantityThousandths: 1000, unitPricePaise: 66600, taxRateBasisPoints: 1800 }], discountPaise: 0, payments: [{ mode: 'CASH', amountPaise: 78588 }] }), 'checkout');
+  if (!r.invoiceNo) throw new Error(JSON.stringify(r).slice(0, 200));
+});
 
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.ok ? '' : `\n      ${r.error}`}`);
 console.log(`\n${results.filter((r) => r.ok).length}/${results.length} passed`);

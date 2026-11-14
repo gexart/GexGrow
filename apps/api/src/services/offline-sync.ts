@@ -165,6 +165,16 @@ export class OfflineSyncService {
   // 3. BATCH SYNC ENGINE WITH IDEMPOTENCY (8.3)
   // ==========================================
 
+  private branchExists(id: string): boolean {
+    return [...this.sql.exec('SELECT id FROM branches WHERE id = ?', id)].length > 0;
+  }
+  /** The business's real default branch (never a made-up id). */
+  private defaultBranch(): string {
+    const b = [...this.sql.exec('SELECT id FROM branches WHERE deleted_at IS NULL ORDER BY is_default DESC, created_at ASC LIMIT 1')][0] as { id: string } | undefined;
+    if (!b) throw new Error('No branch set up for this business');
+    return b.id;
+  }
+
   syncMutations(batch: SyncBatchInput) {
     const now = new Date().toISOString();
     let syncedCount = 0;
@@ -210,7 +220,7 @@ export class OfflineSyncService {
             VALUES (?, ?, ?, ?, ?, 'PAID', ?, ?, ?, ?, 0, ?, ?)`,
             invId,
             invNo,
-            payload.branchId || 'branch_default',
+            (payload.branchId && this.branchExists(payload.branchId) ? payload.branchId : this.defaultBranch()),
             payload.customerPartyId || 'party_walk_in',
             payload.date || now.substring(0, 10),
             subtotal,
@@ -255,7 +265,7 @@ export class OfflineSyncService {
                 VALUES (?, ?, ?, 'wh_default', ?, 'OFFLINE_SALE', ?, ?, 0, ?, ?, 0, ?)`,
                 ledgerId,
                 now.substring(0, 10),
-                payload.branchId || 'branch_default',
+                (payload.branchId && this.branchExists(payload.branchId) ? payload.branchId : this.defaultBranch()),
                 itm.itemId,
                 invId,
                 invNo,
@@ -273,7 +283,7 @@ export class OfflineSyncService {
             kotId,
             payload.kotNo,
             payload.orderId || kotId,
-            payload.branchId || 'branch_default',
+            (payload.branchId && this.branchExists(payload.branchId) ? payload.branchId : this.defaultBranch()),
             payload.tableId || 'OFFLINE',
             payload.tokenNo || 1,
             payload.notes || 'Offline KOT',
