@@ -188,6 +188,9 @@ authRoutes.post('/signup', async (c) => {
   const phone = normalizeContact(parsed.data.phone, 'SMS');
   if (!email) return c.json({ error: 'Enter a valid email', code: 'INVALID_INPUT' }, 400);
   if (!phone) return c.json({ error: 'Enter a valid 10-digit mobile number', code: 'INVALID_INPUT' }, 400);
+  // The platform admin can pause new sign-ups (admin → Platform)
+  const signups = await c.env.DB.prepare("SELECT value FROM platform_settings WHERE key = 'signups_open'").first<{ value: string }>().catch(() => null);
+  if (signups?.value === 'false') return c.json({ error: 'New sign-ups are paused for a short while. Please try again later.', code: 'SIGNUPS_PAUSED' }, 503);
   if (c.env.AUTH_LIMITER) {
     const r = await c.env.AUTH_LIMITER.limit({ key: `signup:ip:${clientIp(c)}` });
     if (!r.success) return c.json({ error: 'Too many attempts. Please wait a minute.', code: 'RATE_LIMIT_EXCEEDED' }, 429);

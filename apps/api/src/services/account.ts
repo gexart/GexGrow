@@ -157,6 +157,16 @@ export async function getModulePrices(env: Env): Promise<ModulePrice[]> {
   });
 }
 
+/** Public platform switches the admin controls (admin → Platform). */
+export async function getPublicPlatformSettings(env: Env): Promise<{ announcement: string; signupsOpen: boolean; hiddenModules: string[] }> {
+  const [settings, hidden] = await Promise.all([
+    env.DB.prepare("SELECT key, value FROM platform_settings WHERE key IN ('announcement', 'signups_open')").all<{ key: string; value: string }>(),
+    env.DB.prepare('SELECT code FROM modules WHERE is_active = 0').all<{ code: string }>(),
+  ]);
+  const map = Object.fromEntries((settings.results ?? []).map((r) => [r.key, r.value]));
+  return { announcement: map.announcement ?? '', signupsOpen: map.signups_open !== 'false', hiddenModules: (hidden.results ?? []).map((r) => r.code) };
+}
+
 export async function getTrialDays(env: Env): Promise<number> {
   const row = await env.DB.prepare("SELECT value FROM platform_settings WHERE key = 'trial_days'").first<{ value: string }>();
   const n = Number(row?.value);

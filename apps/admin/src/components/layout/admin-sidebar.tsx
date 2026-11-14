@@ -1,15 +1,4 @@
-import {
-  Building,
-  DollarSign,
-  LayoutDashboard,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Receipt,
-  Settings,
-  Shield,
-  Tag,
-  TrendingUp,
-} from 'lucide-react';
+import { Building, IndianRupee, LayoutDashboard, LifeBuoy, LogIn, SlidersHorizontal, PanelLeftClose, PanelLeftOpen, Shield, Tag } from 'lucide-react';
 import * as React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Logo } from '@gexpro/ui';
@@ -37,54 +26,14 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   };
 
   const navItems = [
-    {
-      id: 'dashboard',
-      label: 'Admin Overview',
-      icon: <LayoutDashboard className="h-[18px] w-[18px]" />,
-      path: '/',
-    },
-    {
-      id: 'businesses',
-      label: 'Businesses',
-      icon: <Building className="h-[18px] w-[18px]" />,
-      path: '/businesses',
-    },
-    {
-      id: 'subscriptions',
-      label: 'MRR & Subscriptions',
-      icon: <DollarSign className="h-[18px] w-[18px]" />,
-      path: '/subscriptions',
-    },
-    {
-      id: 'pricing',
-      label: 'Modules & Pricing',
-      icon: <Receipt className="h-[18px] w-[18px]" />,
-      path: '/pricing',
-    },
-    {
-      id: 'growth',
-      label: 'Growth & Partners',
-      icon: <TrendingUp className="h-[18px] w-[18px]" />,
-      path: '/growth',
-    },
-    {
-      id: 'coupons',
-      label: 'Coupons & Promos',
-      icon: <Tag className="h-[18px] w-[18px]" />,
-      path: '/coupons',
-    },
-    {
-      id: 'audit-logs',
-      label: 'System Audit Logs',
-      icon: <Shield className="h-[18px] w-[18px]" />,
-      path: '/audit-logs',
-    },
-    {
-      id: 'settings',
-      label: 'Admin Settings',
-      icon: <Settings className="h-[18px] w-[18px]" />,
-      path: '/settings',
-    },
+    { id: 'dashboard', label: 'Overview', icon: <LayoutDashboard className="h-[18px] w-[18px]" />, path: '/' },
+    { id: 'businesses', label: 'Businesses', icon: <Building className="h-[18px] w-[18px]" />, path: '/businesses' },
+    { id: 'payments', label: 'Purchases', icon: <IndianRupee className="h-[18px] w-[18px]" />, path: '/payments' },
+    { id: 'logins', label: 'Logins', icon: <LogIn className="h-[18px] w-[18px]" />, path: '/logins' },
+    { id: 'support', label: 'Support Tickets', icon: <LifeBuoy className="h-[18px] w-[18px]" />, path: '/support' },
+    { id: 'coupons', label: 'Coupons', icon: <Tag className="h-[18px] w-[18px]" />, path: '/coupons' },
+    { id: 'platform', label: 'Platform (prices, banner)', icon: <SlidersHorizontal className="h-[18px] w-[18px]" />, path: '/platform' },
+    { id: 'audit-logs', label: 'Audit Log', icon: <Shield className="h-[18px] w-[18px]" />, path: '/audit-logs' },
   ];
 
   return (

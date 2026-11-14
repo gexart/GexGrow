@@ -82,6 +82,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
         />
 
+        <PlatformAnnouncement />
         <main className="flex-1 p-4 sm:p-6 lg:p-8 w-full mx-auto">
           {loadError !== null && (
             <div role="alert" className="mb-4 flex items-center gap-3 rounded-xl border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger">
@@ -107,3 +108,44 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   );
 };
 
+
+/** Banner set by the GexGrow platform admin (admin → Platform). Dismissed per message for this tab. */
+function PlatformAnnouncement() {
+  const [text, setText] = React.useState('');
+  const [hidden, setHidden] = React.useState(false);
+  React.useEffect(() => {
+    fetch('/api/catalog')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { announcement?: string } | null) => {
+        const t = j?.announcement?.trim() ?? '';
+        setText(t);
+        try {
+          setHidden(Boolean(t) && sessionStorage.getItem('gexgrow_announcement_hidden') === t);
+        } catch {
+          /* storage blocked: show it */
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+  if (!text || hidden) return null;
+  return (
+    <div role="status" className="flex items-start gap-3 border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm text-amber-900 dark:text-amber-200">
+      <span className="flex-1">{text}</span>
+      <button
+        type="button"
+        aria-label="Dismiss announcement"
+        className="text-xs underline"
+        onClick={() => {
+          setHidden(true);
+          try {
+            sessionStorage.setItem('gexgrow_announcement_hidden', text);
+          } catch {
+            /* ignore */
+          }
+        }}
+      >
+        Dismiss
+      </button>
+    </div>
+  );
+}

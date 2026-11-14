@@ -1,3 +1,4 @@
+import { useSession } from '../../lib/session';
 import {
   LogOut,
   Menu,
@@ -7,7 +8,6 @@ import {
   Sun,
 } from 'lucide-react';
 import * as React from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,8 +22,8 @@ export interface AdminTopBarProps {
 }
 
 export const AdminTopBar: React.FC<AdminTopBarProps> = ({ onToggleSidebar }) => {
+  const { user, signOut } = useSession();
   const { theme, toggleTheme } = useTheme();
-  const navigate = useNavigate();
 
   return (
     <header className="sticky top-0 z-30 flex h-[72px] w-full items-center justify-between border-b border-border bg-card px-4 sm:px-6 transition-colors dark:bg-slate-900">
@@ -66,21 +66,21 @@ export const AdminTopBar: React.FC<AdminTopBarProps> = ({ onToggleSidebar }) => 
               className="flex items-center gap-2 pl-1 pr-1.5 py-1 rounded-xl hover:bg-muted transition-colors group cursor-pointer focus:outline-hidden"
             >
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0D1524] text-xs font-semibold text-flux-orange ring-2 ring-slate-200 dark:ring-slate-700">
-                GA
+                {(user?.name ?? 'A').slice(0, 2).toUpperCase()}
               </div>
               <span className="hidden xl:inline text-xs font-medium text-foreground">
-                Gexart Super Admin
+                {user?.name}
               </span>
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52 p-1.5">
             <div className="px-2 py-1.5">
-              <span className="text-xs font-semibold block">Gexart Admin</span>
-              <span className="text-[11px] text-muted-foreground block">admin@gexart.com</span>
+              <span className="text-xs font-semibold block">{user?.name}</span>
+              <span className="text-[11px] text-muted-foreground block">{user?.email}</span>
             </div>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              onClick={() => navigate('/auth/login')}
+              onClick={signOut}
               className="cursor-pointer gap-2 text-xs py-2 text-rose-600 focus:text-rose-600 focus:bg-rose-50 dark:focus:bg-rose-950/30"
             >
               <LogOut className="h-3.5 w-3.5" />

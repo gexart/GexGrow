@@ -18,6 +18,7 @@ import {
   getCompanyForUser,
   getModulePrices,
   getTrialDays,
+  getPublicPlatformSettings,
   nextSaasInvoiceNo,
   prorate,
   quoteForBusiness,
@@ -34,13 +35,20 @@ type Ctx = Context<{ Bindings: Env; Variables: AuthVariables }>;
 export const catalogRoutes = new Hono<{ Bindings: Env }>();
 
 catalogRoutes.get('/', async (c) => {
-  const [prices, trialDays] = await Promise.all([getModulePrices(c.env), c.env?.DB ? getTrialDays(c.env) : Promise.resolve(14)]);
+  const [prices, trialDays, platform] = await Promise.all([
+    getModulePrices(c.env),
+    c.env?.DB ? getTrialDays(c.env) : Promise.resolve(14),
+    c.env?.DB ? getPublicPlatformSettings(c.env) : Promise.resolve({ announcement: '', signupsOpen: true, hiddenModules: [] as string[] }),
+  ]);
   const priceMap = new Map(prices.map((p) => [p.key, p]));
-  c.header('Cache-Control', 'public, max-age=300');
+  c.header('Cache-Control', 'public, max-age=60');
   return c.json({
     trialDays,
     gstRateBp: 1800,
-    modules: MODULES.map((m) => ({
+    /** Set by the platform admin; shown as a banner in the app */
+    announcement: platform.announcement,
+    signupsOpen: platform.signupsOpen,
+    modules: MODULES.filter((m) => m.isCore || !platform.hiddenModules.includes(m.key)).map((m) => ({
       key: m.key,
       name: m.name,
       icon: m.icon,
