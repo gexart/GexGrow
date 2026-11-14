@@ -255,6 +255,7 @@ export const MODULES: ModuleDef[] = [
       { id: 'adjustments', menu: 'inventory', label: 'Adjustments', route: '/inventory/adjustments', permission: 'stock.adjust' },
       { id: 'batches', menu: 'inventory', label: 'Batches & Expiry', route: '/inventory/batches', permission: 'stock.view' },
       { id: 'low-stock', menu: 'inventory', label: 'Low Stock', route: '/inventory/low-stock', permission: 'stock.view' },
+      { id: 'inventory-reorder', menu: 'inventory', label: 'Reorder', route: '/inventory/reorder', permission: 'stock.view' },
       { id: 'barcodes', menu: 'inventory', label: 'Barcode Labels', route: '/inventory/barcodes', permission: 'item.view' },
     ],
     quickCreate: [{ id: 'stock-adjust', label: 'Stock Adjustment', route: '/inventory/adjustments?new=1', icon: 'Package', permission: 'stock.adjust' }],

@@ -140,5 +140,21 @@ await step('POS SHIFT: open with ₹2,000, cash sale, close counted ₹2,700 →
   if (rep.expectedCashPaise !== 259000 || rep.discrepancyPaise !== 11000) throw new Error(JSON.stringify(rep).slice(0, 200));
 });
 
+// Reorder → purchase order, rack / bin
+await step('INVENTORY: low stock item suggested with last vendor → draft purchase order', async () => {
+  const upd = await call('PUT', `/api/masters/items/${raw?.id}`, { lowStockLevelThousandths: 100000 });
+  if (upd.status >= 300) ok(await call('PATCH', `/api/masters/items/${raw?.id}`, { lowStockLevelThousandths: 100000 }), 'set level');
+  const sug = d(ok(await call('GET', '/api/inventory/reorder'), 'reorder'));
+  const row = sug.find((x) => x.itemId === raw?.id);
+  if (!row || !row.vendorId) throw new Error(JSON.stringify(sug).slice(0, 200));
+  const pos = d(ok(await call('POST', '/api/inventory/reorder/purchase-orders', { lines: [{ itemId: row.itemId, vendorId: row.vendorId, quantityThousandths: row.suggestedThousandths }] }), 'po'));
+  if (!Array.isArray(pos) || pos.length !== 1) throw new Error(JSON.stringify(pos).slice(0, 200));
+});
+await step('INVENTORY: rack / bin location', async () => {
+  ok(await call('PUT', '/api/inventory/locations', { itemId: raw?.id, rackBin: 'A-03-B' }), 'set');
+  const l = d(ok(await call('GET', '/api/inventory/locations'), 'list'));
+  if (!l.some((x) => x.rack_bin === 'A-03-B')) throw new Error('not saved');
+});
+
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.ok ? '' : `\n      ${r.error}`}`);
 console.log(`\n${results.filter((r) => r.ok).length}/${results.length} passed`);

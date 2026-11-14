@@ -85,6 +85,7 @@ import type { Gstr2bRecord } from '@gexpro/shared';
 import type { Env } from './types';
 import { WorkflowService, type WorkflowInput } from './services/workflows';
 import { ProjectService } from './services/projects';
+import { ReorderService } from './services/reorder';
 import { ReportBuilderService, type ReportSpec } from './services/report-builder';
 import { ApprovalsService, CustomFieldsService, PublicApiService, AskGexGrowAiService, type ApprovalRuleInput, type CheckApprovalInput, type CustomFieldEntity } from './services/platform';
 
@@ -1216,6 +1217,29 @@ export class BusinessDO extends DurableObject {
       new WorkflowService(this.platformSql).run('TICKET_CREATED', res.id);
       return res;
     });
+  }
+
+  // --- Reorder planning & rack/bin ---
+  async reorderSuggestions(): Promise<any[]> {
+    return new ReorderService(this.platformSql).suggestions();
+  }
+  async createReorderPurchaseOrders(lines: any[], userId: string): Promise<any[]> {
+    return this.tx(() => {
+      const drafts = new ReorderService(this.platformSql).purchaseOrderDrafts(lines);
+      const loc = resolveLocation(this.platformSql, {});
+      const today = new Date().toISOString().slice(0, 10);
+      return drafts.map((d) => this.tradeDocs.create({ docType: 'PURCHASE_ORDER', branchId: loc.branchId, partyId: d.partyId, date: today, lines: d.lines, status: 'DRAFT', notes: 'Created from reorder suggestions', createdById: userId } as any));
+    });
+  }
+  async setItemLocation(itemId: string, warehouseId: string | undefined, rackBin: string): Promise<any> {
+    return this.tx(() => {
+      const wh = warehouseId || resolveLocation(this.platformSql, {}).warehouseId;
+      if (!wh) throw new Error('Create a warehouse first');
+      return new ReorderService(this.platformSql).setLocation(itemId, wh, rackBin);
+    });
+  }
+  async listItemLocations(warehouseId?: string): Promise<any[]> {
+    return new ReorderService(this.platformSql).locations(warehouseId);
   }
 
   // --- Projects & timesheets ---

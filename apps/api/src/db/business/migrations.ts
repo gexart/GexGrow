@@ -1697,6 +1697,16 @@ CREATE TABLE IF NOT EXISTS workflow_runs (
 );
 CREATE INDEX IF NOT EXISTS workflow_runs_wf_idx ON workflow_runs(workflow_id, created_at);
 
+-- Rack / bin location of an item in a warehouse
+CREATE TABLE IF NOT EXISTS item_locations (
+  id TEXT PRIMARY KEY,
+  item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  warehouse_id TEXT NOT NULL REFERENCES warehouses(id) ON DELETE CASCADE,
+  rack_bin TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS item_locations_item_wh_idx ON item_locations(item_id, warehouse_id);
+
 -- Projects & timesheets
 CREATE TABLE IF NOT EXISTS projects (
   id TEXT PRIMARY KEY,

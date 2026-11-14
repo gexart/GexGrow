@@ -44,6 +44,7 @@ import { ApprovalsPage } from './pages/admin/approvals';
 import { AutomationsPage } from './pages/admin/automations';
 import { ReportBuilderPage } from './pages/reports/builder';
 import { ProjectsPage, TimesheetsPage } from './pages/projects';
+import { ReorderPage } from './pages/inventory/reorder';
 import { ModuleUsersPage } from './pages/admin/module-users';
 import { SharedListPage } from './pages/admin/shared-list';
 import { NumberingSettingsPage } from './pages/admin/numbering';
@@ -118,6 +119,7 @@ export function App() {
                   <Route path="/projects/users" element={<ModuleUsersPage workspace="projects" />} />
                   <Route path="/projects/timesheets" element={<TimesheetsPage />} />
                   <Route path="/projects" element={<ProjectsPage />} />
+                  <Route path="/inventory/reorder" element={<ReorderPage />} />
                   <Route path="/pos/bills" element={<PosBillHistoryPage />} />
                   <Route path="/pos/offers" element={<PosOffersPage />} />
                   <Route path="/pos/reports" element={<PosReportsPage />} />
