@@ -190,6 +190,10 @@ export class OfflineSyncService {
 
       try {
         if (mutation.entityType === 'INVOICE') {
+          // Offline invoice replay is not supported yet: the old code wrote columns that do not exist.
+          throw new Error('Offline bills cannot be uploaded yet. Please re-enter this bill at the POS while online.');
+        }
+        if (false as boolean) {
           // Sync offline invoice
           const invId = payload.id || `inv_off_${newId()}`;
           const invNo = payload.invoiceNumber;

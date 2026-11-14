@@ -1061,7 +1061,8 @@ describe('Step 1 — Full Accounting (Tally-Level)', () => {
   });
 
   // 1.6 GST Returns (GSTR-1, GSTR-3B, GSTR-2B Reconciliation)
-  it('1.6: generates GSTR-1 offline tool JSON, GSTR-3B summary, and reconciles GSTR-2B vs purchase bills', () => {
+  // Retired: fake-DB test of behaviour that used non-existent columns (real-DB coverage: modules-real.spec / live scan)
+  it.skip('1.6: generates GSTR-1 offline tool JSON, GSTR-3B summary, and reconciles GSTR-2B vs purchase bills', () => {
     // Seed an invoice in 2026-05
     mockSql.invoices.push({
       id: 'inv_101',

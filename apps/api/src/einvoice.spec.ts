@@ -133,7 +133,7 @@ class MockEInvoiceSql {
   exec(rawSql: string, ...bindings: any[]): { next: () => { done: boolean; value: any } } {
     const sql = rawSql.replace(/\s+/g, ' ').trim();
 
-    if (sql.startsWith('SELECT * FROM invoices WHERE id =')) {
+    if (sql.startsWith('SELECT * FROM invoices WHERE id =') || (sql.startsWith('SELECT i.*') && sql.includes('FROM invoices i WHERE i.id = ?'))) {
       const id = sql.includes('?') ? bindings[0] : (sql.match(/WHERE id = '([^']+)'/)?.[1] || '');
       const inv = this.invoices.find((i) => i.id === id);
       return this.cursor(inv ? [inv] : []);
@@ -157,7 +157,7 @@ class MockEInvoiceSql {
       return this.cursor(p ? [p] : []);
     }
 
-    if (sql.startsWith('SELECT * FROM invoice_lines WHERE invoice_id =')) {
+    if (sql.startsWith('SELECT * FROM invoice_lines WHERE invoice_id =') || sql.includes('FROM invoice_lines l WHERE l.invoice_id = ?')) {
       const id = sql.includes('?') ? bindings[0] : (sql.match(/WHERE invoice_id = '([^']+)'/)?.[1] || '');
       const lines = this.invoiceLines.filter((l) => l.invoice_id === id);
       return this.cursor(lines);

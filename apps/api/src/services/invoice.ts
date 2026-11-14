@@ -217,6 +217,10 @@ export class InvoiceService {
     input = { ...input, partyId };
 
     // Allocate gapless sequential number
+    // B2B: the customer's GSTIN comes from the customer record when the form does not send it (needed for GSTR-1 / e-invoice)
+    const partyGstin =
+      (input.partyGstin && input.partyGstin.trim()) ||
+      (input.partyId ? ([...this.sql.exec('SELECT gstin FROM parties WHERE id = ?', input.partyId)][0] as { gstin: string | null } | undefined)?.gstin || null : null);
     const { docNumber: invoiceNo, seriesId } = this.nextDocNumber('INVOICE', input.branchId, { date: input.date, partyId: input.partyId });
 
     const invoiceId = newId();
@@ -232,7 +236,7 @@ export class InvoiceService {
         notes, terms, created_by_id, created_at, updated_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       invoiceId, seriesId, invoiceNo, input.branchId, input.warehouseId, input.partyId ?? null,
-      input.partyName, input.partyGstin ?? null, buyerStateCode, input.invoiceType || 'REGULAR', input.date, input.dueDate,
+      input.partyName, partyGstin, buyerStateCode, input.invoiceType || 'REGULAR', input.date, input.dueDate,
       subtotalPaise, discountPaise, taxTotalPaise, roundOffPaise, totalPaise, paidPaise, balancePaise, status,
       input.notes ?? null, input.terms ?? null, input.createdById, now, now,
     );

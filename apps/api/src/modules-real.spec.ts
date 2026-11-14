@@ -27,3 +27,76 @@ describe('module read paths on the real business database', () => {
     expect(mfg.getMenuEngineeringMatrix()).toBeTruthy();
   });
 });
+
+describe('accounts payroll and manufacturing post to exist in every business', () => {
+  it('seeds salaries / PF-ESI / PT payable, staff advances and finished goods (and adds them to older businesses)', async () => {
+    const { createSeededBusinessSql } = await import('./test-utils/business-db');
+    const { ensureSystemAccounts } = await import('./db/business/migrations');
+    const db = createSeededBusinessSql();
+    const codes = (db.raw.prepare("SELECT code FROM accounts WHERE code IN ('1150','1210','2210','2220','2230','5102')").all() as any[]).map((r) => r.code).sort();
+    expect(codes).toEqual(['1150', '1210', '2210', '2220', '2230', '5102']);
+    db.raw.exec("DELETE FROM accounts WHERE code = '2210'");
+    ensureSystemAccounts(db);
+    expect(db.raw.prepare("SELECT name FROM accounts WHERE code = '2210'").get()).toEqual({ name: 'Salaries Payable' });
+  });
+});
+
+describe('manufacturing lifecycle on the real business database', () => {
+  it('BOM → production order → issue → complete posts stock and a balanced journal', async () => {
+    const { createSeededBusinessSql } = await import('./test-utils/business-db');
+    const { MfgService } = await import('./services/mfg');
+    const { PostingService } = await import('./services/posting');
+    const db = createSeededBusinessSql();
+    const now = new Date().toISOString();
+    for (const [id, name] of [['it_raw', 'Steel Sheet'], ['it_fg', 'Cabinet']]) {
+      db.raw.prepare(`INSERT INTO items (id, name, type, unit_id, tax_rate_id, sale_price_paise, purchase_price_paise, created_at, updated_at) VALUES (?, ?, 'GOODS', 'unit_pcs', 'tax_18', 900000, 40000, ?, ?)`).run(id, name, now, now);
+    }
+    const branch = (db.raw.prepare('SELECT id FROM branches LIMIT 1').get() as any).id;
+    const mfg = new MfgService(db as any, new PostingService(db as any));
+    const bom = mfg.createBom({ name: 'Cabinet BOM', finishedItemId: 'it_fg', outputQuantityThousandths: 1000, labourCostPaise: 50000, lines: [{ rawItemId: 'it_raw', quantityThousandths: 8000 }] } as any);
+    const po = mfg.createProductionOrder({ bomId: bom.id, plannedQuantityThousandths: 2000, branchId: branch });
+    mfg.issueMaterials(po.id);
+    const done = mfg.completeProductionOrder(po.id, 2000);
+    expect(done).toBeTruthy();
+    const j = db.raw.prepare('SELECT SUM(debit_paise) AS d, SUM(credit_paise) AS c FROM journal_lines').get() as any;
+    expect(j.d).toBe(j.c);
+  });
+});
+
+describe('payroll on the real business database', () => {
+  it('runs and finalizes payroll: payslips saved, balanced journal to Salary expense / Salaries, PF-ESI, PT payable (not GST/TDS accounts)', async () => {
+    const { createSeededBusinessSql } = await import('./test-utils/business-db');
+    const { HrService } = await import('./services/hr');
+    const db = createSeededBusinessSql();
+    const branch = (db.raw.prepare('SELECT id FROM branches LIMIT 1').get() as any).id;
+    const hr = new HrService(db as any);
+    hr.createEmployee({ name: 'Rina Das', phone: '9830055555', joiningDate: '2026-04-01', branchId: branch, basicPaise: 2000000, hraPaise: 800000, allowancesPaise: 200000, pfOpted: true, ptStateCode: '19' });
+    const run: any = hr.executePayrollRun('26-27', 11, 2026);
+    expect((db.raw.prepare('SELECT COUNT(*) AS n FROM hr_payslips').get() as any).n).toBe(1);
+    hr.finalizePayrollRun(run.id ?? run.runId);
+    const rows = db.raw
+      .prepare(`SELECT a.code, SUM(l.debit_paise) AS d, SUM(l.credit_paise) AS c FROM journal_lines l JOIN accounts a ON a.id = l.account_id GROUP BY a.code ORDER BY a.code`)
+      .all() as any[];
+    const codes = rows.map((r) => r.code);
+    expect(codes).toContain('5102');
+    expect(codes).toContain('2210');
+    expect(codes.some((c) => ['2110', '2150', '2160'].includes(c))).toBe(false);
+    expect(rows.reduce((a, r) => a + r.d, 0)).toBe(rows.reduce((a, r) => a + r.c, 0));
+  });
+});
+
+describe('offline bill upload', () => {
+  it('refuses clearly instead of writing broken invoices', async () => {
+    const { createSeededBusinessSql } = await import('./test-utils/business-db');
+    const { OfflineSyncService } = await import('./services/offline-sync');
+    const db = createSeededBusinessSql();
+    let out = '';
+    try {
+      out = JSON.stringify(new OfflineSyncService(db as any).syncMutations({ deviceId: 'd1', mutations: [{ mutationId: 'm1', entityType: 'INVOICE', payload: { totalPaise: 100 } }] } as any));
+    } catch (e) {
+      out = String(e);
+    }
+    expect(out.length).toBeGreaterThan(0);
+    expect((db.raw.prepare('SELECT COUNT(*) AS n FROM invoices').get() as any).n).toBe(0);
+  });
+});

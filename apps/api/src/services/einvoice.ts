@@ -37,7 +37,12 @@ export class EInvoiceService {
    * Generates IRN for a sales invoice
    */
   async generateEInvoice(invoiceId: string) {
-    const invCursor = this.sql.exec(`SELECT * FROM invoices WHERE id = ? LIMIT 1`, invoiceId);
+    const invCursor = this.sql.exec(`SELECT i.*,
+         (SELECT COALESCE(SUM(l.line_total_paise - l.cgst_amount_paise - l.sgst_amount_paise - l.igst_amount_paise - l.cess_amount_paise), 0) FROM invoice_lines l WHERE l.invoice_id = i.id) AS taxable_amount_paise,
+         (SELECT COALESCE(SUM(l.cgst_amount_paise), 0) FROM invoice_lines l WHERE l.invoice_id = i.id) AS cgst_paise,
+         (SELECT COALESCE(SUM(l.sgst_amount_paise), 0) FROM invoice_lines l WHERE l.invoice_id = i.id) AS sgst_paise,
+         (SELECT COALESCE(SUM(l.igst_amount_paise), 0) FROM invoice_lines l WHERE l.invoice_id = i.id) AS igst_paise
+       FROM invoices i WHERE i.id = ? LIMIT 1`, invoiceId);
     const invRow = invCursor.next();
     if (invRow.done || !invRow.value) throw new Error('Invoice not found');
     const inv = invRow.value;
@@ -56,13 +61,17 @@ export class EInvoiceService {
 
     const partyCursor = this.sql.exec(`SELECT * FROM parties WHERE id = ? LIMIT 1`, inv.party_id);
     const partyRow = partyCursor.next();
-    const party = (!partyRow.done && partyRow.value) ? partyRow.value : {};
+    const party: any = { ...((!partyRow.done && partyRow.value) ? partyRow.value : {}) };
+    // The GSTIN saved on the invoice counts too (e.g. typed on the invoice for a walk-in B2B buyer)
+    if (!party.gstin && inv.party_gstin) party.gstin = inv.party_gstin;
 
     if (!party.gstin) {
       throw new Error('E-Invoice can only be generated for GST-registered parties (B2B/SEZ)');
     }
 
-    const linesCursor = this.sql.exec(`SELECT * FROM invoice_lines WHERE invoice_id = ?`, invoiceId);
+    const linesCursor = this.sql.exec(`SELECT l.*, l.cgst_amount_paise AS cgst_paise, l.sgst_amount_paise AS sgst_paise, l.igst_amount_paise AS igst_paise,
+         (l.line_total_paise - l.cgst_amount_paise - l.sgst_amount_paise - l.igst_amount_paise - l.cess_amount_paise) AS taxable_amount_paise
+       FROM invoice_lines l WHERE l.invoice_id = ?`, invoiceId);
     const lines: any[] = [];
     let l = linesCursor.next();
     while (!l.done && l.value) {
@@ -73,7 +82,7 @@ export class EInvoiceService {
     const itemList = lines.map((line, idx) => {
       let hsn = '9983';
       if (line.item_id) {
-        const itemCursor = this.sql.exec(`SELECT hsn_code FROM items WHERE id = ? LIMIT 1`, line.item_id);
+        const itemCursor = this.sql.exec(`SELECT hsn_sac AS hsn_code FROM items WHERE id = ? LIMIT 1`, line.item_id);
         const itemRow = itemCursor.next();
         if (!itemRow.done && itemRow.value && itemRow.value.hsn_code) {
           hsn = String(itemRow.value.hsn_code);
@@ -238,7 +247,12 @@ export class EInvoiceService {
    * Generates E-Way Bill (Part A + Part B) for an invoice
    */
   async generateEWayBill(invoiceId: string, transport: TransportDetails) {
-    const invCursor = this.sql.exec(`SELECT * FROM invoices WHERE id = ? LIMIT 1`, invoiceId);
+    const invCursor = this.sql.exec(`SELECT i.*,
+         (SELECT COALESCE(SUM(l.line_total_paise - l.cgst_amount_paise - l.sgst_amount_paise - l.igst_amount_paise - l.cess_amount_paise), 0) FROM invoice_lines l WHERE l.invoice_id = i.id) AS taxable_amount_paise,
+         (SELECT COALESCE(SUM(l.cgst_amount_paise), 0) FROM invoice_lines l WHERE l.invoice_id = i.id) AS cgst_paise,
+         (SELECT COALESCE(SUM(l.sgst_amount_paise), 0) FROM invoice_lines l WHERE l.invoice_id = i.id) AS sgst_paise,
+         (SELECT COALESCE(SUM(l.igst_amount_paise), 0) FROM invoice_lines l WHERE l.invoice_id = i.id) AS igst_paise
+       FROM invoices i WHERE i.id = ? LIMIT 1`, invoiceId);
     const invRow = invCursor.next();
     if (invRow.done || !invRow.value) throw new Error('Invoice not found');
     const inv = invRow.value;

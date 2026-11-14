@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { applyColumnAdditions, BUSINESS_MIGRATION_SQL } from './db/business/migrations';
+import { applyColumnAdditions, ensureSystemAccounts, BUSINESS_MIGRATION_SQL } from './db/business/migrations';
 import { allocateDocNumber, listSeriesSettings, saveSeriesSetting } from './services/numbering';
 import { TradeDocumentService, type CreateTradeDocInput, type ListTradeDocsParams } from './services/trade-documents';
 import { convertTradeDocument, type ConvertInput } from './services/trade-conversion';
@@ -118,6 +118,7 @@ export class BusinessDO extends DurableObject {
       }
     }
     applyColumnAdditions(sql);
+    ensureSystemAccounts(sql);
   }
 
   /**

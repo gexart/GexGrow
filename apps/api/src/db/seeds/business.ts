@@ -69,6 +69,8 @@ export const SEED_CHART_OF_ACCOUNTS: ChartOfAccountItem[] = [
   { code: '1010', name: 'Bank Accounts', type: 'ASSET', subtype: 'BANK', isSystem: true },
   { code: '1100', name: 'Sundry Debtors (Receivables)', type: 'ASSET', subtype: 'RECEIVABLE', isSystem: true },
   { code: '1200', name: 'Stock in Hand (Inventory)', type: 'ASSET', subtype: 'INVENTORY', isSystem: true },
+  { code: '1210', name: 'Finished Goods Stock', type: 'ASSET', subtype: 'INVENTORY', isSystem: true },
+  { code: '1150', name: 'Staff Advances', type: 'ASSET', subtype: 'CURRENT_ASSET', isSystem: true },
   { code: '1310', name: 'Input CGST', type: 'ASSET', subtype: 'TAX_INPUT', isSystem: true },
   { code: '1320', name: 'Input SGST', type: 'ASSET', subtype: 'TAX_INPUT', isSystem: true },
   { code: '1330', name: 'Input IGST', type: 'ASSET', subtype: 'TAX_INPUT', isSystem: true },
@@ -84,6 +86,9 @@ export const SEED_CHART_OF_ACCOUNTS: ChartOfAccountItem[] = [
   { code: '2140', name: 'Output Cess', type: 'LIABILITY', subtype: 'TAX_OUTPUT', isSystem: true },
   { code: '2150', name: 'TDS Payable', type: 'LIABILITY', subtype: 'TAX_OUTPUT', isSystem: true },
   { code: '2160', name: 'TCS Payable', type: 'LIABILITY', subtype: 'TAX_OUTPUT', isSystem: true },
+  { code: '2210', name: 'Salaries Payable', type: 'LIABILITY', subtype: 'CURRENT_LIABILITY', isSystem: true },
+  { code: '2220', name: 'PF & ESI Payable', type: 'LIABILITY', subtype: 'CURRENT_LIABILITY', isSystem: true },
+  { code: '2230', name: 'Professional Tax Payable', type: 'LIABILITY', subtype: 'CURRENT_LIABILITY', isSystem: true },
 
   // EQUITY (3000 - 3999)
   { code: '3001', name: "Owner's Capital", type: 'EQUITY', subtype: 'EQUITY', isSystem: true },

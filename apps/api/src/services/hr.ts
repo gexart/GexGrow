@@ -1,4 +1,5 @@
 import { newId } from '@gexpro/shared';
+import { PostingService } from './posting';
 
 export interface CreateEmployeeInput {
   name: string;
@@ -402,6 +403,21 @@ export class HrService {
       throw new Error('No active employees found to execute payroll');
     }
 
+    // The run row must exist before its payslips (payslips reference it); totals are filled in below.
+    this.sql.exec(
+      `INSERT INTO hr_payroll_runs (
+        id, financial_year, month, year, status,
+        total_gross_paise, total_deductions_paise, total_net_paise,
+        total_pf_paise, total_esi_paise, total_pt_paise, created_at
+      )
+      VALUES (?, ?, ?, ?, 'DRAFT', 0, 0, 0, 0, 0, 0, ?)`,
+      runId,
+      financialYear,
+      month,
+      year,
+      now,
+    );
+
     let totalGross = 0;
     let totalDeductions = 0;
     let totalNet = 0;
@@ -480,23 +496,14 @@ export class HrService {
     }
 
     this.sql.exec(
-      `INSERT INTO hr_payroll_runs (
-        id, financial_year, month, year, status,
-        total_gross_paise, total_deductions_paise, total_net_paise,
-        total_pf_paise, total_esi_paise, total_pt_paise, created_at
-      )
-      VALUES (?, ?, ?, ?, 'DRAFT', ?, ?, ?, ?, ?, ?, ?)`,
-      runId,
-      financialYear,
-      month,
-      year,
+      `UPDATE hr_payroll_runs SET total_gross_paise = ?, total_deductions_paise = ?, total_net_paise = ?, total_pf_paise = ?, total_esi_paise = ?, total_pt_paise = ? WHERE id = ?`,
       totalGross,
       totalDeductions,
       totalNet,
       totalPf,
       totalEsi,
       totalPt,
-      now,
+      runId,
     );
 
     return {
@@ -537,9 +544,9 @@ export class HrService {
     const advanceDeduction = totalDeductions - (totalPf + totalEsi + totalPt);
 
     const creditLines = [
-      { accountCode: '2150', amountPaise: totalPf + totalEsi }, // PF & ESI Payable
-      { accountCode: '2160', amountPaise: totalPt }, // PT Payable
-      { accountCode: '2110', amountPaise: totalNet }, // Net Salaries Payable
+      { accountCode: '2220', amountPaise: totalPf + totalEsi }, // PF & ESI Payable
+      { accountCode: '2230', amountPaise: totalPt }, // PT Payable
+      { accountCode: '2210', amountPaise: totalNet }, // Net Salaries Payable
     ];
     if (advanceDeduction > 0) {
       creditLines.push({ accountCode: '1150', amountPaise: advanceDeduction }); // Staff Advance Asset reduction
@@ -547,7 +554,7 @@ export class HrService {
 
     const journalLines: any[] = [
       {
-        accountCode: '5100', // Salaries & Wages Expense
+        accountCode: '5102', // Salary & Wages expense
         debitPaise: totalGross,
         creditPaise: 0,
         narration: `Monthly salary expense for ${run.month}/${run.year}`,
@@ -560,37 +567,27 @@ export class HrService {
       })),
     ];
 
-    // Post to accounting ledger inside DO SQLite
-    const jrnId = `jrn_${newId()}`;
+    // Post to the books through the shared posting service (checks debits = credits)
     const now = new Date().toISOString();
-    this.sql.exec(
-      `INSERT INTO journal_entries (id, entry_no, date, narration, created_at)
-      VALUES (?, ?, ?, ?, ?)`,
-      jrnId,
-      `JRN/PAY/${run.year}-${run.month}`,
-      now.substring(0, 10),
-      `Payroll provision for ${run.month}/${run.year}`,
-      now,
-    );
+    const branch = [...this.sql.exec(`SELECT id FROM branches WHERE deleted_at IS NULL ORDER BY is_default DESC, created_at ASC LIMIT 1`)][0] as { id: string } | undefined;
+    if (!branch) throw new Error('No branch set up for this business');
+    const lines = journalLines
+      .filter((l: any) => (l.debitPaise || 0) > 0 || (l.creditPaise || 0) > 0)
+      .map((l: any) => {
+        const acc = [...this.sql.exec(`SELECT id FROM accounts WHERE code = ? LIMIT 1`, l.accountCode)][0] as { id: string } | undefined;
+        if (!acc) throw new Error(`Account ${l.accountCode} is missing from the chart of accounts`);
+        return { accountId: acc.id, debitPaise: l.debitPaise || 0, creditPaise: l.creditPaise || 0, narration: l.narration };
+      });
 
-    for (const l of journalLines) {
-      const lineId = `jln_${newId()}`;
-      // Find account id from code
-      const accCursor = this.sql.exec(`SELECT id FROM accounts WHERE code = ? LIMIT 1`, l.accountCode);
-      const accRow = accCursor.next();
-      const accId = accRow.value ? accRow.value.id : `acc_${l.accountCode}`;
-
-      this.sql.exec(
-        `INSERT INTO journal_lines (id, journal_entry_id, account_id, debit_paise, credit_paise, narration)
-        VALUES (?, ?, ?, ?, ?, ?)`,
-        lineId,
-        jrnId,
-        accId,
-        l.debitPaise,
-        l.creditPaise,
-        l.narration,
-      );
-    }
+    const jrnId = new PostingService(this.sql).createJournalEntry({
+      entryNo: `JRN/PAY/${run.year}-${String(run.month).padStart(2, '0')}/${runId.slice(-6)}`,
+      date: now.substring(0, 10),
+      docType: 'PAYROLL',
+      docId: runId,
+      narration: `Payroll provision for ${run.month}/${run.year}`,
+      branchId: branch.id,
+      lines,
+    }).entryId;
 
     this.sql.exec(
       `UPDATE hr_payroll_runs

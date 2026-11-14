@@ -1728,6 +1728,36 @@ interface SqlLike {
   exec(query: string, ...bindings: unknown[]): { toArray(): unknown[] };
 }
 
+/** Accounts added to the chart after businesses were created; inserted once per business if missing. */
+const LATER_SYSTEM_ACCOUNTS: [string, string, string, string][] = [
+  ['1210', 'Finished Goods Stock', 'ASSET', 'INVENTORY'],
+  ['1150', 'Staff Advances', 'ASSET', 'CURRENT_ASSET'],
+  ['2210', 'Salaries Payable', 'LIABILITY', 'CURRENT_LIABILITY'],
+  ['2220', 'PF & ESI Payable', 'LIABILITY', 'CURRENT_LIABILITY'],
+  ['2230', 'Professional Tax Payable', 'LIABILITY', 'CURRENT_LIABILITY'],
+];
+
+export function ensureSystemAccounts(sql: SqlLike): void {
+  const has = sql.exec(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'accounts'`).toArray().length > 0;
+  if (!has) return;
+  const now = new Date().toISOString();
+  for (const [code, name, type, subtype] of LATER_SYSTEM_ACCOUNTS) {
+    const exists = sql.exec(`SELECT id FROM accounts WHERE code = ?`, code).toArray().length > 0;
+    if (!exists) {
+      sql.exec(
+        `INSERT INTO accounts (id, code, name, type, subtype, parent_id, is_system, party_id, balance_paise, created_at, updated_at) VALUES (?, ?, ?, ?, ?, NULL, 1, NULL, 0, ?, ?)`,
+        `acc_sys_${code}`,
+        code,
+        name,
+        type,
+        subtype,
+        now,
+        now,
+      );
+    }
+  }
+}
+
 export function applyColumnAdditions(sql: SqlLike): void {
   for (const add of BUSINESS_COLUMN_ADDITIONS) {
     const cols = sql.exec(`PRAGMA table_info(${add.table})`).toArray() as { name: string }[];

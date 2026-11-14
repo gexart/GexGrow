@@ -1,4 +1,5 @@
 import { newId } from '@gexpro/shared';
+import { PostingService } from './posting';
 
 export interface BomLineInput {
   rawItemId: string;
@@ -26,6 +27,20 @@ export interface IssueMaterialInput {
 }
 
 export class MfgService {
+  /** The business's real default branch / warehouse (never a made-up id). */
+  private defaultBranch(): string {
+    const b = [...this.sql.exec(`SELECT id FROM branches WHERE deleted_at IS NULL ORDER BY is_default DESC, created_at ASC LIMIT 1`)][0] as { id: string } | undefined;
+    if (!b) throw new Error('No branch set up for this business');
+    return b.id;
+  }
+  private defaultWarehouse(branchId?: string): string {
+    const w = [
+      ...this.sql.exec(`SELECT id FROM warehouses WHERE deleted_at IS NULL AND (? IS NULL OR branch_id = ?) ORDER BY is_default DESC, created_at ASC LIMIT 1`, branchId ?? null, branchId ?? null),
+    ][0] as { id: string } | undefined;
+    if (!w) throw new Error('Create a warehouse first');
+    return w.id;
+  }
+
   constructor(
     private sql: any,
     private postingService?: any,
@@ -155,7 +170,7 @@ export class MfgService {
     const res = this.planProductionOrder(
       params.bomId,
       params.plannedQuantityThousandths,
-      params.warehouseId || 'wh_default',
+      params.warehouseId || this.defaultWarehouse(params.branchId),
       params.branchId,
     );
     return { ...res, status: 'DRAFT' };
@@ -225,7 +240,7 @@ export class MfgService {
     const id = `jw_${newId()}`;
     const orderNo = params.orderNumber || `JW-${Math.floor(1000 + Math.random() * 9000)}`;
     const now = new Date().toISOString();
-    const branch = params.branchId || 'branch_default';
+    const branch = params.branchId || this.defaultBranch();
     const charge = params.serviceChargePaise || 0;
 
     this.sql.exec(
@@ -473,36 +488,28 @@ export class MfgService {
     // Debit 1200 Finished Goods Inventory (finalActualCost)
     // Credit 1210 Work in Progress / Raw Materials (finalActualCost)
     // Strictly enforcing Debits === Credits
-    const jrnId = `jrn_${newId()}`;
-    this.sql.exec(
-      `INSERT INTO journal_entries (id, entry_no, date, narration, created_at)
-      VALUES (?, ?, ?, ?, ?)`,
-      jrnId,
-      `JRN/MFG/${order.order_no}`,
-      now.substring(0, 10),
-      `Finished goods manufactured from PO ${order.order_no}`,
-      now,
-    );
+    // Making goods moves value from raw-material stock (1200) into finished-goods stock (1210)
+    const acc1200 = [...this.sql.exec(`SELECT id FROM accounts WHERE code = '1200' LIMIT 1`)][0] as { id: string } | undefined;
+    const acc1210 = [...this.sql.exec(`SELECT id FROM accounts WHERE code = '1210' LIMIT 1`)][0] as { id: string } | undefined;
+    if (!acc1200 || !acc1210) throw new Error('Stock accounts (1200 / 1210) are missing from the chart of accounts');
+    let jrnId: string | null = null;
+    if (finalActualCost > 0) {
 
-    const acc1200Cursor = this.sql.exec(`SELECT id FROM accounts WHERE code = '1200' LIMIT 1`);
-    const acc1200Id = acc1200Cursor.next().value?.id || 'acc_1200';
-    const acc1210Cursor = this.sql.exec(`SELECT id FROM accounts WHERE code = '1210' LIMIT 1`);
-    const acc1210Id = acc1210Cursor.next().value?.id || 'acc_1210';
-
-    const line1Id = `jln_${newId()}`;
-    const line2Id = `jln_${newId()}`;
-    this.sql.exec(
-      `INSERT INTO journal_lines (id, journal_entry_id, account_id, debit_paise, credit_paise, narration)
-      VALUES (?, ?, ?, ?, 0, 'Finished goods manufactured'), (?, ?, ?, 0, ?, 'Raw materials capitalized into finished inventory')`,
-      line1Id,
-      jrnId,
-      acc1200Id,
-      finalActualCost,
-      line2Id,
-      jrnId,
-      acc1210Id,
-      finalActualCost,
-    );
+      const posting = this.postingService ?? new PostingService(this.sql);
+      jrnId = posting.createJournalEntry({
+        entryNo: `JRN/MFG/${order.order_no}`,
+        date: now.substring(0, 10),
+        docType: 'PRODUCTION_ORDER',
+        docId: orderId,
+        narration: `Finished goods manufactured from PO ${order.order_no}`,
+        branchId: order.branch_id,
+        lines: [
+          { accountId: acc1210.id, debitPaise: finalActualCost, creditPaise: 0, narration: 'Finished goods manufactured' },
+          { accountId: acc1200.id, debitPaise: 0, creditPaise: finalActualCost, narration: 'Raw materials consumed' },
+        ],
+      }).entryId;
+    }
+    void jrnId;
 
     this.sql.exec(
       `UPDATE mfg_production_orders

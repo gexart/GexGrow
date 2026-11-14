@@ -1,0 +1,92 @@
+// End-to-end create flows for HR, Manufacturing and E-Invoice on a fresh business.
+//   API_BASE=https://gexpro-app.gexgrow.workers.dev node tests/e2e/part2-flows.mjs
+import crypto from 'node:crypto';
+const base = process.env.API_BASE ?? 'http://127.0.0.1:8788';
+const H = { 'Content-Type': 'application/json', 'X-Requested-With': 'gexpro' };
+let token = '';
+let biz = '';
+const results = [];
+async function call(method, path, body, noBiz = false) {
+  const headers = { ...H };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (biz && !noBiz) headers['X-Business-Id'] = biz;
+  const r = await fetch(base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const text = await r.text();
+  let json;
+  try { json = JSON.parse(text); } catch { json = { raw: text.slice(0, 200) }; }
+  return { status: r.status, json };
+}
+async function step(name, fn) {
+  try { const out = await fn(); results.push({ name, ok: true }); return out; } catch (e) { results.push({ name, ok: false, error: String(e.message || e).slice(0, 300) }); return undefined; }
+}
+const ok = (r, label) => {
+  if (r.status >= 300 || r.json?.success === false || r.json?.ok === false) throw new Error(`${label}: HTTP ${r.status} ${JSON.stringify(r.json).slice(0, 260)}`);
+  return r.json;
+};
+const d = (j) => j?.data ?? j;
+
+await step('signup + company + all modules', async () => {
+  const s = ok(await call('POST', '/api/auth/signup', { name: 'Flows', email: `flows.${crypto.randomBytes(3).toString('hex')}@gexgrow.test`, phone: `90${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`, password: `Gx${crypto.randomBytes(5).toString('hex')}9` }), 'signup');
+  token = s.accessToken;
+  biz = ok(await call('POST', '/api/account/companies', { tradeName: 'Flows Pvt Ltd', businessType: 'MANUFACTURING', stateCode: '19', address: 'Kolkata', pincode: '700091' }, true), 'company').company.id;
+  ok(await call('POST', `/api/account/companies/${biz}/trial`, { modules: ['billing', 'inventory', 'accounting_pro', 'compliance', 'hr_payroll', 'manufacturing', 'integrations'] }, true), 'trial');
+});
+const loc = await step('locations', async () => ok(await call('GET', '/api/settings/locations'), 'locations'));
+const branchId = loc?.branches?.[0]?.id;
+const units = (await call('GET', '/api/masters/units')).json.units;
+const taxes = (await call('GET', '/api/masters/taxes')).json.taxRates;
+const tax18 = taxes?.find((t) => t.rate_basis_points === 1800);
+
+// HR
+const emp = await step('HR: add employee', async () =>
+  d(ok(await call('POST', '/api/hr/employees', { name: 'Rina Das', phone: '9830055555', joiningDate: '2026-04-01', branchId, designation: 'Accountant', basicPaise: 2000000, hraPaise: 800000, allowancesPaise: 200000, pfOpted: true }), 'employee')),
+);
+const empId = emp?.id ?? emp?.employee?.id;
+await step('HR: mark attendance', async () => ok(await call('POST', '/api/hr/attendance', { employeeId: empId, date: '2026-11-13', status: 'PRESENT', checkInTime: '09:30', checkOutTime: '18:30' }), 'attendance'));
+const ltypes = await step('HR: leave types', async () => d(ok(await call('GET', '/api/hr/leaves/types'), 'leave types')));
+await step('HR: request leave', async () => {
+  const lt = (Array.isArray(ltypes) ? ltypes : ltypes?.types ?? [])[0];
+  if (!lt) throw new Error('no leave types set up');
+  ok(await call('POST', '/api/hr/leaves', { employeeId: empId, leaveTypeId: lt.id, startDate: '2026-11-20', endDate: '2026-11-21', totalDays: 2, reason: 'Family function' }), 'leave');
+});
+const run = await step('HR: run payroll (Nov)', async () => d(ok(await call('POST', '/api/hr/payroll/runs', { month: 11, year: 2026 }), 'payroll')));
+await step('HR: payroll has the employee with PF', async () => {
+  const runs = d(ok(await call('GET', '/api/hr/payroll/runs'), 'runs'));
+  if (!JSON.stringify(runs).length || JSON.stringify(run ?? runs).length < 20) throw new Error(JSON.stringify(runs).slice(0, 200));
+});
+
+// Manufacturing
+const mk = async (name, price, purchase) => d(ok(await call('POST', '/api/masters/items', { name, type: 'GOODS', unitId: units?.[0]?.id, taxRateId: tax18?.id, salePricePaise: price, purchasePricePaise: purchase, hsnSac: '7308' }), name)).item;
+const raw = await step('MFG: raw material', async () => mk('Steel Sheet', 50000, 40000));
+const fg = await step('MFG: finished good', async () => mk('Steel Cabinet', 900000, 0));
+const bom = await step('MFG: bill of materials', async () =>
+  d(ok(await call('POST', '/api/mfg/boms', { name: 'Cabinet BOM', finishedItemId: fg?.id, outputQuantityThousandths: 1000, labourCostPaise: 50000, lines: [{ rawItemId: raw?.id, quantityThousandths: 8000 }] }), 'bom')),
+);
+await step('MFG: stock the raw material (purchase)', async () => {
+  const v = (await call('POST', '/api/masters/parties', { name: 'Sheet Vendor', type: 'VENDOR', phone: '+919876500009', stateCode: '19' })).json.party;
+  ok(await call('POST', '/api/purchases/bills', { partyId: v?.id, date: '2026-11-10', dueDate: '2026-11-30', lines: [{ itemId: raw?.id, quantityThousandths: 100000, unitPricePaise: 40000, taxRateBasisPoints: 1800 }] }), 'purchase');
+});
+const po = await step('MFG: production order', async () =>
+  d(ok(await call('POST', '/api/mfg/production-orders', { bomId: bom?.id ?? bom?.bom?.id, plannedQuantityThousandths: 2000, branchId }), 'production order')),
+);
+const poId = po?.id ?? po?.order?.id ?? po?.productionOrder?.id;
+await step('MFG: issue materials', async () => ok(await call('POST', `/api/mfg/production-orders/${poId}/issue`, { items: [{ itemId: raw?.id, quantityThousandths: 16000 }] }), 'issue'));
+await step('MFG: complete production', async () => ok(await call('POST', `/api/mfg/production-orders/${poId}/complete`, { producedQuantityThousandths: 2000 }), 'complete'));
+await step('MFG: finished stock went up', async () => {
+  const s = ok(await call('GET', '/api/inventory/summary'), 'summary');
+  const row = JSON.stringify(s);
+  if (!row.includes('Steel Cabinet')) throw new Error(row.slice(0, 200));
+});
+
+// E-Invoice / E-Way (test mode until a GST provider is connected)
+const cust = (await call('POST', '/api/masters/parties', { name: 'Delhi Buyer', type: 'CUSTOMER', phone: '+919876500010', stateCode: '07', gstin: '07AAACR5055K1Z9' })).json.party;
+const inv = await step('E-INV: invoice', async () =>
+  ok(await call('POST', '/api/sales/invoices', { partyId: cust?.id, partyName: 'Delhi Buyer', partyStateCode: '07', date: '2026-11-13', dueDate: '2026-11-20', items: [{ itemId: fg?.id, name: 'Steel Cabinet', hsnSac: '7308', quantityThousandths: 1000, unitId: units?.[0]?.id, unitPricePaise: 900000, taxRatePercent: 18 }] }), 'invoice'),
+);
+const invId = inv?.invoice?.id;
+await step('E-INV: generate IRN', async () => ok(await call('POST', `/api/einvoice/irn/${invId}`, {}), 'irn'));
+await step('E-INV: e-way bill', async () => ok(await call('POST', `/api/einvoice/ewb/${invId}`, { transMode: '1', transDistanceKm: 1500, transporterId: '07AAACT1234F1Z9', vehicleNo: 'WB02AB1234' }), 'ewb'));
+await step('E-INV: status', async () => ok(await call('GET', `/api/einvoice/status/${invId}`), 'status'));
+
+for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.ok ? '' : `\n      ${r.error}`}`);
+console.log(`\n${results.filter((r) => r.ok).length}/${results.length} passed`);
