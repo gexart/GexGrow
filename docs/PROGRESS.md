@@ -105,3 +105,19 @@
 
 Not verified visually this session (Browser pane hidden): new CRM screen, Menu forms, Swiggy/Zomato dialogs, website module pages.
 Known leftover: POS shift screen still keeps opening cash in local state (₹2,000 default).
+
+## Status 2026-11-14 — live on Cloudflare (workers.dev)
+
+Live: website https://gexpro-web.gexgrow.workers.dev · app https://gexpro-app.gexgrow.workers.dev ·
+admin https://gexpro-admin.gexgrow.workers.dev · API https://gexpro-api.gexgrow.workers.dev (account gexgrow@gmail.com).
+Logins: docs/DEV_TEST_ACCOUNT.local.md (not in git).
+
+Done since Part 1: real platform admin (purchases, logins, manual subscriptions, support replies, coupons, platform
+controls), approvals gate, Hindi/Bengali menus, automations + webhooks, report builder, Projects & Timesheets,
+bank reconciliation, reorder → purchase orders, rack/bin, server-saved POS shifts, offline POS bills (idempotent),
+UPI QR, Gexart GSTIN 19AQNPC2378J1ZG, EmailJS reset codes, R2 uploads, placeholder-id safety net (FOREIGN KEY fixes),
+many real-database bug fixes. Live e2e: billing-pos 34/34, restaurant 19/19, crm 27/27, platform 7/7,
+part2-flows 35/35; unit tests 262. Browser click-through of 38 screens: no errors. Live test data removed.
+
+Open / needs owner: UrbanPiper (Swiggy/Zomato) and WhatsApp Business keys; Razorpay keys; GST data provider key;
+connect gexgrow.com; move to Workers Paid before real customers.
