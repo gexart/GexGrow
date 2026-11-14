@@ -7,7 +7,7 @@
   --paper: #F7F5F2;
   --mist: #EBEFF4;
   --canvas: #F6F7F9;
-  --card: #FFFFFF;
+  --card: 0 0% 100%; /* #FFFFFF — HSL parts: Tailwind reads hsl(var(--card)); a hex here made every card see-through */
   --text: #111827;
   --text-muted: #6B7280;
   --danger: #E5484D;
@@ -39,7 +39,7 @@
 
 .dark {
   --canvas: #0B1220;
-  --card: #111C2E;
+  --card: 217 45% 12%; /* #111C2E */
   --mist: #22314A;
   --text: #E6EAF2;
   --text-muted: #8A94A6;

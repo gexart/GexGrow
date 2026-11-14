@@ -191,7 +191,7 @@ function ManualSubscription({ businessId, current, onDone, onError }: { business
   const [method, setMethod] = React.useState('FREE');
   const [ref, setRef] = React.useState('');
   React.useEffect(() => {
-    api('/api/admin/platform').then((r: any) => setMods(r.modules)).catch(() => undefined);
+    api('/api/admin/platform').then((r: any) => setMods(r.modules.filter((m: any) => m.is_active))).catch(() => undefined);
   }, []);
   return (
     <form
