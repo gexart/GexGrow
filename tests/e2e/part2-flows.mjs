@@ -101,5 +101,14 @@ await step('PROJECTS: timesheets list', async () => {
   if (t.length !== 1) throw new Error(`got ${t.length}`);
 });
 
+// Screens that send placeholder ids (product form, expenses, purchases, manufacturing) must still save
+await step('PLACEHOLDERS: product with unit_pcs / tax_1800 (product form)', async () => {
+  ok(await call('POST', '/api/masters/items', { name: 'WEB DEV', type: 'SERVICE', salePricePaise: 66600, unitId: 'unit_pcs', taxRateId: 'tax_1800' }), 'item');
+});
+await step('PLACEHOLDERS: expense with acc_5101 / acc_1001 (expenses screen)', async () => {
+  ok(await call('POST', '/api/expenses', { categoryAccountId: 'acc_5101', paymentAccountId: 'acc_1001', amountPaise: 1500000, date: '2026-11-13', paymentMode: 'CASH', payee: 'Landlord', branchId: 'br_main' }), 'expense');
+});
+await step('PLACEHOLDERS: stock summary for wh_main (inventory screen)', async () => ok(await call('GET', '/api/inventory/summary?warehouseId=wh_main'), 'inventory'));
+
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.ok ? '' : `\n      ${r.error}`}`);
 console.log(`\n${results.filter((r) => r.ok).length}/${results.length} passed`);

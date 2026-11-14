@@ -88,14 +88,40 @@ export class ItemService {
       show_in_pos, show_in_restaurant, created_at, updated_at
     ) VALUES (${Array(31).fill('?').join(', ')})`;
 
-  create(data: ItemInput): ItemRecord {
+  /**
+   * Unit / GST rate given as a placeholder ("unit_pcs", "tax_1800", or a unit code / rate) instead of this business's
+   * record id is translated to the real id; an unknown one gives a clear message instead of a FOREIGN KEY error.
+   */
+  private resolveRefs<T extends Partial<ItemInput>>(data: T): T {
+    const out: any = { ...data };
+    const first = (q: string, ...b: unknown[]) => [...this.sql.exec(q, ...b)][0] as { id: string } | undefined;
+    if (out.unitId && !first('SELECT id FROM units WHERE id = ?', out.unitId)) {
+      const code = String(out.unitId).replace(/^unit_/i, '').toUpperCase();
+      const u = first('SELECT id FROM units WHERE UPPER(code) = ? OR UPPER(symbol) = ? ORDER BY is_default DESC LIMIT 1', code, code);
+      if (!u) throw new Error(`Unit "${code}" is not set up. Add it under Units first.`);
+      out.unitId = u.id;
+    }
+    if (out.taxRateId && !first('SELECT id FROM tax_rates WHERE id = ?', out.taxRateId)) {
+      const m = /^(?:tax_)?(\d+)$/i.exec(String(out.taxRateId));
+      let bp = m ? Number(m[1]) : NaN;
+      if (Number.isFinite(bp) && bp > 0 && bp <= 40) bp *= 100; // "tax_18" means 18%
+      const t = Number.isFinite(bp) ? first('SELECT id FROM tax_rates WHERE rate_basis_points = ? AND is_active = 1 ORDER BY is_default DESC LIMIT 1', bp) : undefined;
+      if (!t) throw new Error('This GST rate is not set up. Add it under Taxes first.');
+      out.taxRateId = t.id;
+    }
+    return out;
+  }
+
+  create(input: ItemInput): ItemRecord {
+    const data = this.resolveRefs(input);
     const id = `itm_${newId()}`;
     const now = new Date().toISOString();
     this.sql.exec(ItemService.INSERT_SQL, ...this.insertValues(id, data, now));
     return this.getById(id)!;
   }
 
-  update(id: string, data: Partial<ItemInput>): ItemRecord {
+  update(id: string, input: Partial<ItemInput>): ItemRecord {
+    const data = this.resolveRefs(input);
     const existing = this.getById(id);
     if (!existing) throw new Error(`Item ${id} not found`);
 

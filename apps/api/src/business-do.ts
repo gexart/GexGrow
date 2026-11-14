@@ -705,6 +705,26 @@ export class BusinessDO extends DurableObject {
     return listShifts((this.ctx.storage as any).sql, params);
   }
 
+  /** Real default branch / warehouse and account ids by code, for the placeholder-id safety net. */
+  async resolvePlaceholderIds(codes: string[]): Promise<{ branchId: string | null; warehouseId: string | null; accounts: Record<string, string> }> {
+    const sql = (this.ctx.storage as any).sql;
+    let branchId: string | null = null;
+    let warehouseId: string | null = null;
+    try {
+      const loc = resolveLocation(sql, {});
+      branchId = loc.branchId;
+      warehouseId = loc.warehouseId;
+    } catch {
+      /* no branch yet */
+    }
+    const accounts: Record<string, string> = {};
+    for (const code of codes.slice(0, 50)) {
+      const r = sql.exec('SELECT id FROM accounts WHERE code = ? LIMIT 1', code).toArray()[0] as { id: string } | undefined;
+      if (r) accounts[code] = r.id;
+    }
+    return { branchId, warehouseId, accounts };
+  }
+
   async resolveLocation(wanted: { branchId?: string | null; warehouseId?: string | null }): Promise<{ branchId: string; warehouseId: string | null }> {
     return resolveLocation((this.ctx.storage as any).sql, wanted);
   }

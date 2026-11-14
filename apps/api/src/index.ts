@@ -23,6 +23,7 @@ import { reportRoutes } from './routes/reports';
 import { settingsRoutes } from './routes/settings';
 import { accountRoutes, catalogRoutes, razorpayWebhook } from './routes/account';
 import { adminRoutes } from './routes/admin';
+import { placeholderIds } from './middleware/placeholder-ids';
 import { projectsRouter } from './routes/projects';
 import { notificationRoutes } from './routes/notifications';
 import { einvoiceRouter } from './routes/einvoice';
@@ -219,6 +220,7 @@ app.route('/api/business', businessRoutes);
 function mountBusiness(prefix: string, router: Hono<any>) {
   const sub = new Hono<{ Bindings: Env; Variables: GuardVariables }>();
   sub.use('*', businessGuard);
+  sub.use('*', placeholderIds);
   sub.route('/', router);
   app.route(`/api${prefix}`, sub);
 }

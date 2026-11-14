@@ -100,3 +100,18 @@ describe('offline bill upload', () => {
     expect((db.raw.prepare('SELECT COUNT(*) AS n FROM invoices').get() as any).n).toBe(0);
   });
 });
+
+describe('product form placeholders', () => {
+  it('translates unit_pcs / tax_1800 to the business real unit and GST rate (no FOREIGN KEY error)', async () => {
+    const { createSeededBusinessSql } = await import('./test-utils/business-db');
+    const { ItemService } = await import('./services/item');
+    const db = createSeededBusinessSql();
+    const svc = new ItemService(db as any);
+    const it1: any = svc.create({ name: 'WEB DEV', type: 'GOODS', unitId: 'unit_pcs', taxRateId: 'tax_1800', salePricePaise: 66600 } as any);
+    const unit = db.raw.prepare('SELECT code FROM units WHERE id = ?').get(it1.unitId ?? it1.unit_id) as any;
+    const tax = db.raw.prepare('SELECT rate_basis_points FROM tax_rates WHERE id = ?').get(it1.taxRateId ?? it1.tax_rate_id) as any;
+    expect(unit.code.toUpperCase()).toContain('PCS');
+    expect(tax.rate_basis_points).toBe(1800);
+    expect(() => svc.create({ name: 'X', type: 'GOODS', unitId: 'unit_zzz', taxRateId: 'tax_1800', salePricePaise: 1 } as any)).toThrow(/Unit "ZZZ" is not set up/);
+  });
+});
