@@ -130,5 +130,15 @@ await step('BANK: import statement + auto-match + report', async () => {
   ok(await call('GET', `/api/accounting/bank-recon/report?bankAccountId=${id}`), 'report');
 });
 
+await step('POS SHIFT: open with ₹2,000, cash sale, close counted ₹2,700 → real discrepancy', async () => {
+  const cur = ok(await call('GET', '/api/pos/shifts/current'), 'current').shift;
+  if (cur) ok(await call('POST', '/api/pos/shifts/close', { shiftId: cur.id, countedCashPaise: 0 }), 'close old');
+  const op = ok(await call('POST', '/api/pos/shifts/open', { openingCashPaise: 200000 }), 'open');
+  const item = d(ok(await call('POST', '/api/masters/items', { name: 'Shift Tea', type: 'GOODS', salePricePaise: 50000, unitId: 'unit_pcs', taxRateId: 'tax_1800' }), 'item')).item;
+  ok(await call('POST', '/api/pos/checkout', { shiftId: op.shiftId, lines: [{ itemId: item?.id, name: 'Shift Tea', quantityThousandths: 1000, unitPricePaise: 50000, taxRateBasisPoints: 1800 }], payments: [{ mode: 'CASH', amountPaise: 59000 }] }), 'sale');
+  const rep = ok(await call('POST', '/api/pos/shifts/close', { shiftId: op.shiftId, countedCashPaise: 270000 }), 'close').report;
+  if (rep.expectedCashPaise !== 259000 || rep.discrepancyPaise !== 11000) throw new Error(JSON.stringify(rep).slice(0, 200));
+});
+
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.ok ? '' : `\n      ${r.error}`}`);
 console.log(`\n${results.filter((r) => r.ok).length}/${results.length} passed`);

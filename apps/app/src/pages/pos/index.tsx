@@ -80,8 +80,47 @@ export function PosRegisterPage() {
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
   // Shift & Cash Register State
-  const [openingCashPaise] = useState(200000); // ₹2,000.00
-  const [cashInDrawerPaise, setCashInDrawerPaise] = useState(200000);
+  // The shift lives on the server: opening cash, sales and expected cash are saved, not kept in this browser
+  const [shift, setShift] = useState<any | null>(null);
+  const [shiftLoaded, setShiftLoaded] = useState(false);
+  const [openingInput, setOpeningInput] = useState('');
+  const [shiftError, setShiftError] = useState<string | null>(null);
+  const [zReport, setZReport] = useState<any | null>(null);
+  const [countedInput, setCountedInput] = useState('');
+  const openingCashPaise = Number(shift?.opening_cash_paise ?? zReport?.openingCashPaise ?? 0);
+  const [cashInDrawerPaise, setCashInDrawerPaise] = useState(0);
+  const loadShift = React.useCallback(() => {
+    api<{ shift: any }>('/api/pos/shifts/current')
+      .then((r) => {
+        setShift(r.shift ?? null);
+        setCashInDrawerPaise(Number(r.shift?.expected_cash_paise ?? r.shift?.opening_cash_paise ?? 0));
+      })
+      .catch(() => setShift(null))
+      .finally(() => setShiftLoaded(true));
+  }, []);
+  useEffect(loadShift, [loadShift]);
+  const openShift = async () => {
+    setShiftError(null);
+    try {
+      await api('/api/pos/shifts/open', { body: { openingCashPaise: Math.round(Number(openingInput || 0) * 100) } });
+      setOpeningInput('');
+      loadShift();
+    } catch (e) {
+      setShiftError(e instanceof Error ? e.message : 'Could not open the shift');
+    }
+  };
+  const closeShift = async () => {
+    if (!shift) return;
+    setShiftError(null);
+    try {
+      const r = await api<{ report: any }>('/api/pos/shifts/close', { body: { shiftId: shift.id, countedCashPaise: Math.round(Number(countedInput || 0) * 100) } });
+      setZReport(r.report);
+      setShift(null);
+      setCountedInput('');
+    } catch (e) {
+      setShiftError(e instanceof Error ? e.message : 'Could not close the shift');
+    }
+  };
   const [showShiftModal, setShowShiftModal] = useState(false);
   const [cashMovementType, setCashMovementType] = useState<'IN' | 'OUT'>('IN');
   const [cashMovementAmount, setCashMovementAmount] = useState('');
@@ -326,6 +365,7 @@ export function PosRegisterPage() {
     try {
       const res = await api<{ invoiceNo: string; totalPaise: number; receipt80mm: string }>('/api/pos/checkout', {
         body: {
+          shiftId: shift?.id,
           customerPhone: customerPhone.trim() || undefined,
           customerName: customerName.trim() || undefined,
           lines: cart.map((i) => ({
@@ -945,6 +985,21 @@ export function PosRegisterPage() {
         </DialogContent>
       </Dialog>
 
+      {/* Open the shift (saved on the server) */}
+      <Dialog open={shiftLoaded && !shift && !zReport}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Open the shift</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">Count the cash in the drawer before the first bill.</p>
+          <input aria-label="Opening cash" inputMode="decimal" autoFocus className="h-11 w-full rounded-[10px] border border-input bg-background px-3 text-lg" value={openingInput} onChange={(e) => setOpeningInput(e.target.value.replace(/[^0-9.]/g, ''))} placeholder="Opening cash ₹" />
+          {shiftError && <p role="alert" className="text-sm text-danger">{shiftError}</p>}
+          <DialogFooter>
+            <Button className="w-full" onClick={() => void openShift()}>Open shift</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Z-Report Summary Modal */}
       <Dialog open={showZReportModal} onOpenChange={setShowZReportModal}>
         <DialogContent className="max-w-md">
@@ -954,7 +1009,7 @@ export function PosRegisterPage() {
 
           <div className="space-y-3 font-mono text-xs border border-dashed border-border rounded-xl p-4 bg-muted/10">
             <div className="text-center font-bold text-sm">DAILY SHIFT SUMMARY (Z-REPORT)</div>
-            <div className="text-center text-[11px] text-muted-foreground">Register: REG-01 • Cashier: Pranay</div>
+            <div className="text-center text-[11px] text-muted-foreground">{zReport ? `Closed ${new Date().toLocaleString('en-IN')}` : 'Count the cash in the drawer and enter it below'}</div>
             <div className="border-t border-dashed border-border pt-2 space-y-1">
               <div className="flex justify-between">
                 <span>Opening Cash:</span>
@@ -962,27 +1017,30 @@ export function PosRegisterPage() {
               </div>
               <div className="flex justify-between">
                 <span>Total Shift Sales:</span>
-                <span>₹{((cashInDrawerPaise - openingCashPaise) / 100).toFixed(2)}</span>
+                <span>₹{(Number(zReport?.totalSalesPaise ?? shift?.total_sales_paise ?? 0) / 100).toFixed(2)}</span>
               </div>
               <div className="flex justify-between font-bold">
                 <span>Expected Drawer Total:</span>
-                <span>₹{(cashInDrawerPaise / 100).toFixed(2)}</span>
+                <span>₹{(Number(zReport?.expectedCashPaise ?? cashInDrawerPaise) / 100).toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-emerald-600 font-bold">
                 <span>Counted Cash:</span>
-                <span>₹{(cashInDrawerPaise / 100).toFixed(2)}</span>
+                <span>{zReport ? `₹${(Number(zReport.closingCashPaise) / 100).toFixed(2)}` : <input aria-label="Counted cash" inputMode="decimal" className="h-7 w-28 rounded border border-input bg-background px-1 text-right" value={countedInput} onChange={(e) => setCountedInput(e.target.value.replace(/[^0-9.]/g, ''))} placeholder="₹ counted" />}</span>
               </div>
               <div className="flex justify-between font-bold">
                 <span>Discrepancy:</span>
-                <span>₹0.00</span>
+                <span className={zReport && zReport.discrepancyPaise !== 0 ? 'text-danger' : ''}>{zReport ? `₹${(Number(zReport.discrepancyPaise) / 100).toFixed(2)}` : '—'}</span>
               </div>
             </div>
           </div>
 
           <DialogFooter>
-            <Button className="w-full" onClick={() => setShowZReportModal(false)}>
-              Print & Close Shift
-            </Button>
+            {shiftError && <p role="alert" className="text-sm text-danger">{shiftError}</p>}
+            {zReport ? (
+              <Button className="w-full" onClick={() => { setShowZReportModal(false); setZReport(null); }}>Done</Button>
+            ) : (
+              <Button className="w-full" disabled={!shift || !countedInput} onClick={() => void closeShift()}>Close shift</Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
