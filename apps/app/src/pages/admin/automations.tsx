@@ -130,6 +130,8 @@ export function AutomationsPage() {
         )}
       </PanelCard>
 
+      <WebhooksPanel />
+
       <PanelCard title="Recent runs">
         {runs.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nothing has run yet.</p>
@@ -145,5 +147,58 @@ export function AutomationsPage() {
         )}
       </PanelCard>
     </div>
+  );
+}
+
+/** Outgoing webhooks: POST to your system when something happens, signed so you can verify it. */
+function WebhooksPanel() {
+  const [hooks, setHooks] = React.useState<any[]>([]);
+  const [events, setEvents] = React.useState<string[]>([]);
+  const [url, setUrl] = React.useState('');
+  const [picked, setPicked] = React.useState<string[]>(['invoice.created']);
+  const [secret, setSecret] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+  const load = React.useCallback(() => {
+    api<any>('/api/platform/webhooks').then((r) => { setHooks(r.data); setEvents(r.events); }).catch((e) => setError(err(e, 'Could not load webhooks')));
+  }, []);
+  React.useEffect(load, [load]);
+  return (
+    <PanelCard title="Webhooks (send events to your other software)">
+      {error && <p role="alert" className="mb-2 text-sm text-danger">{error}</p>}
+      {secret && (
+        <p className="mb-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-xs">
+          Signing secret (shown only now, copy it to your receiving system): <code className="break-all font-mono">{secret}</code>
+        </p>
+      )}
+      <form
+        className="space-y-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setError(null);
+          api<any>('/api/platform/webhooks', { body: { url, events: picked } })
+            .then((r) => { setSecret(r.data.secret); setUrl(''); load(); })
+            .catch((e2) => setError(err(e2, 'Could not add the webhook')));
+        }}
+      >
+        <Input label="Your https:// URL" required value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://your-system.example/gexgrow" />
+        <div className="flex flex-wrap gap-2">
+          {events.map((ev) => (
+            <label key={ev} className={`cursor-pointer rounded-full border px-2.5 py-1 text-xs ${picked.includes(ev) ? 'border-primary bg-primary/10' : 'border-border'}`}>
+              <input type="checkbox" className="sr-only" checked={picked.includes(ev)} onChange={(e) => setPicked((p) => (e.target.checked ? [...p, ev] : p.filter((x) => x !== ev)))} />
+              {ev}
+            </label>
+          ))}
+        </div>
+        <div className="flex justify-end"><Button type="submit" disabled={!url || picked.length === 0}>Add webhook</Button></div>
+      </form>
+      <ul className="mt-3 divide-y divide-border text-sm">
+        {hooks.map((h) => (
+          <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <span className="break-all">{h.url} <span className="block text-xs text-muted-foreground">{h.events.join(', ')} · {h.isActive ? 'active' : 'paused after failures'}{h.failureCount ? ` · ${h.failureCount} failed` : ''}</span></span>
+            <Button size="sm" variant="secondary" onClick={() => void api(`/api/platform/webhooks/${encodeURIComponent(h.id)}`, { method: 'DELETE' }).then(load)}>Remove</Button>
+          </li>
+        ))}
+      </ul>
+    </PanelCard>
   );
 }
