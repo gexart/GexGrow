@@ -1697,6 +1697,54 @@ CREATE TABLE IF NOT EXISTS workflow_runs (
 );
 CREATE INDEX IF NOT EXISTS workflow_runs_wf_idx ON workflow_runs(workflow_id, created_at);
 
+-- Projects & timesheets
+CREATE TABLE IF NOT EXISTS projects (
+  id TEXT PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  party_id TEXT REFERENCES parties(id),
+  billing_type TEXT NOT NULL DEFAULT 'HOURLY',
+  hourly_rate_paise INTEGER NOT NULL DEFAULT 0,
+  fixed_price_paise INTEGER NOT NULL DEFAULT 0,
+  budget_hours REAL,
+  cost_rate_paise INTEGER NOT NULL DEFAULT 0,
+  start_date TEXT,
+  due_date TEXT,
+  description TEXT,
+  status TEXT NOT NULL DEFAULT 'ACTIVE',
+  created_by_id TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS project_tasks (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  assignee_name TEXT,
+  due_date TEXT,
+  estimate_hours REAL,
+  status TEXT NOT NULL DEFAULT 'TODO',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS project_tasks_project_idx ON project_tasks(project_id);
+CREATE TABLE IF NOT EXISTS timesheets (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  task_id TEXT REFERENCES project_tasks(id) ON DELETE SET NULL,
+  user_id TEXT,
+  user_name TEXT,
+  date TEXT NOT NULL,
+  minutes INTEGER NOT NULL,
+  billable INTEGER NOT NULL DEFAULT 1,
+  billed INTEGER NOT NULL DEFAULT 0,
+  invoice_no TEXT,
+  note TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS timesheets_project_idx ON timesheets(project_id, date);
+CREATE INDEX IF NOT EXISTS timesheets_date_idx ON timesheets(date);
+
 `;
 
 /**

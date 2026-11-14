@@ -84,6 +84,7 @@ import { OfflineSyncService, RegisterDeviceInput, SyncBatchInput } from './servi
 import type { Gstr2bRecord } from '@gexpro/shared';
 import type { Env } from './types';
 import { WorkflowService, type WorkflowInput } from './services/workflows';
+import { ProjectService } from './services/projects';
 import { ReportBuilderService, type ReportSpec } from './services/report-builder';
 import { ApprovalsService, CustomFieldsService, PublicApiService, AskGexGrowAiService, type ApprovalRuleInput, type CheckApprovalInput, type CustomFieldEntity } from './services/platform';
 
@@ -1195,6 +1196,41 @@ export class BusinessDO extends DurableObject {
       new WorkflowService(this.platformSql).run('TICKET_CREATED', res.id);
       return res;
     });
+  }
+
+  // --- Projects & timesheets ---
+  private get projects(): ProjectService {
+    return new ProjectService(this.platformSql);
+  }
+  async listProjects(status?: string): Promise<any[]> {
+    return this.projects.list(status);
+  }
+  async createProject(input: any, userId: string | null): Promise<any> {
+    return this.tx(() => this.projects.create(input, userId));
+  }
+  async getProject(id: string): Promise<any> {
+    return this.projects.get(id);
+  }
+  async setProjectStatus(id: string, status: any): Promise<any> {
+    return this.tx(() => this.projects.setStatus(id, status));
+  }
+  async addProjectTask(id: string, input: any): Promise<any> {
+    return this.tx(() => this.projects.addTask(id, input));
+  }
+  async setProjectTaskStatus(taskId: string, status: any): Promise<any> {
+    return this.tx(() => this.projects.setTaskStatus(taskId, status));
+  }
+  async logProjectTime(input: any, userId: string | null, userName: string | null): Promise<any> {
+    return this.tx(() => this.projects.logTime(input, userId, userName));
+  }
+  async listTimesheets(filter: any): Promise<any[]> {
+    return this.projects.timesheets(filter);
+  }
+  async deleteProjectTime(id: string): Promise<any> {
+    return this.tx(() => this.projects.deleteTime(id));
+  }
+  async markProjectBilled(id: string, invoiceNo: string): Promise<any> {
+    return this.tx(() => this.projects.markBilled(id, invoiceNo));
   }
 
   async runCustomReport(spec: ReportSpec): Promise<any> {

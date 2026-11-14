@@ -29,7 +29,7 @@ await step('signup + company + all modules', async () => {
   const s = ok(await call('POST', '/api/auth/signup', { name: 'Flows', email: `flows.${crypto.randomBytes(3).toString('hex')}@gexgrow.test`, phone: `90${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`, password: `Gx${crypto.randomBytes(5).toString('hex')}9` }), 'signup');
   token = s.accessToken;
   biz = ok(await call('POST', '/api/account/companies', { tradeName: 'Flows Pvt Ltd', businessType: 'MANUFACTURING', stateCode: '19', address: 'Kolkata', pincode: '700091' }, true), 'company').company.id;
-  ok(await call('POST', `/api/account/companies/${biz}/trial`, { modules: ['billing', 'inventory', 'accounting_pro', 'compliance', 'hr_payroll', 'manufacturing', 'integrations'] }, true), 'trial');
+  ok(await call('POST', `/api/account/companies/${biz}/trial`, { modules: ['billing', 'inventory', 'accounting_pro', 'compliance', 'hr_payroll', 'manufacturing', 'integrations', 'projects'] }, true), 'trial');
 });
 const loc = await step('locations', async () => ok(await call('GET', '/api/settings/locations'), 'locations'));
 const branchId = loc?.branches?.[0]?.id;
@@ -87,6 +87,19 @@ const invId = inv?.invoice?.id;
 await step('E-INV: generate IRN', async () => ok(await call('POST', `/api/einvoice/irn/${invId}`, {}), 'irn'));
 await step('E-INV: e-way bill', async () => ok(await call('POST', `/api/einvoice/ewb/${invId}`, { transMode: '1', transDistanceKm: 1500, transporterId: '07AAACT1234F1Z9', vehicleNo: 'WB02AB1234' }), 'ewb'));
 await step('E-INV: status', async () => ok(await call('GET', `/api/einvoice/status/${invId}`), 'status'));
+
+// Projects & timesheets
+const proj = await step('PROJECTS: create hourly project', async () => d(ok(await call('POST', '/api/projects', { name: 'ERP rollout', partyId: cust?.id, billingType: 'HOURLY', hourlyRatePaise: 150000, costRatePaise: 50000, budgetHours: 20 }), 'project')));
+const task = await step('PROJECTS: add task', async () => d(ok(await call('POST', `/api/projects/${proj?.id}/tasks`, { title: 'Data migration' }), 'task')));
+await step('PROJECTS: log billable time', async () => ok(await call('POST', '/api/projects/timesheets', { projectId: proj?.id, taskId: task?.id, date: '2026-11-13', minutes: 150, billable: true, note: 'Imported masters' }), 'time'));
+await step('PROJECTS: profit and unbilled value', async () => {
+  const p = d(ok(await call('GET', `/api/projects/${proj?.id}`), 'project')).project;
+  if (p.revenuePaise !== 375000 || p.unbilledPaise !== 375000 || p.costPaise !== 125000) throw new Error(JSON.stringify(p).slice(0, 200));
+});
+await step('PROJECTS: timesheets list', async () => {
+  const t = d(ok(await call('GET', '/api/projects/timesheets?from=2026-11-01&to=2026-11-30'), 'timesheets'));
+  if (t.length !== 1) throw new Error(`got ${t.length}`);
+});
 
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.ok ? '' : `\n      ${r.error}`}`);
 console.log(`\n${results.filter((r) => r.ok).length}/${results.length} passed`);

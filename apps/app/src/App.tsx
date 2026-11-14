@@ -43,6 +43,7 @@ import { AdminCenterPage } from './pages/admin/admin-center';
 import { ApprovalsPage } from './pages/admin/approvals';
 import { AutomationsPage } from './pages/admin/automations';
 import { ReportBuilderPage } from './pages/reports/builder';
+import { ProjectsPage, TimesheetsPage } from './pages/projects';
 import { ModuleUsersPage } from './pages/admin/module-users';
 import { SharedListPage } from './pages/admin/shared-list';
 import { NumberingSettingsPage } from './pages/admin/numbering';
@@ -115,6 +116,8 @@ export function App() {
                   <Route path="/hr/users" element={<ModuleUsersPage workspace="hr_payroll" />} />
                   <Route path="/mfg/users" element={<ModuleUsersPage workspace="manufacturing" />} />
                   <Route path="/projects/users" element={<ModuleUsersPage workspace="projects" />} />
+                  <Route path="/projects/timesheets" element={<TimesheetsPage />} />
+                  <Route path="/projects" element={<ProjectsPage />} />
                   <Route path="/pos/bills" element={<PosBillHistoryPage />} />
                   <Route path="/pos/offers" element={<PosOffersPage />} />
                   <Route path="/pos/reports" element={<PosReportsPage />} />
