@@ -235,6 +235,14 @@ accountingRoutes.post('/bank-recon/create-entry', async (c) => {
   }
 });
 
+accountingRoutes.get('/bank-recon/lines', async (c) => {
+  const stub = getStub(c);
+  const bankAccountId = c.req.query('bankAccountId');
+  if (!bankAccountId) return c.json({ error: 'bankAccountId query param is required' }, 400);
+  const lines = await (stub as any).listBankStatementLines(bankAccountId, c.req.query('status') === 'ALL');
+  return c.json({ ok: true, lines });
+});
+
 accountingRoutes.get('/bank-recon/report', async (c) => {
   const stub = getStub(c);
   const bankAccountId = c.req.query('bankAccountId');

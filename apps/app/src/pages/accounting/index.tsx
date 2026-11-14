@@ -1,3 +1,4 @@
+import { BankReconPanel } from './bank-recon';
 import { useState, useEffect } from 'react';
 import { Button, DataTable, StatusPill, ColumnDef } from '@gexpro/ui';
 import {
@@ -14,10 +15,8 @@ import {
   Lock,
   Download,
   Building,
-  UploadCloud,
   RefreshCw,
 } from 'lucide-react';
-import { parseBankStatementCsv } from '@gexpro/shared';
 import { parseGstr2bJson } from '../../lib/gstr2b';
 
 interface Account {
@@ -77,9 +76,6 @@ export function AccountingPage({
   const [voucherError, setVoucherError] = useState('');
 
   // Bank Recon state
-  const [bankReconReport, setBankReconReport] = useState<any>(null);
-  const [bankCsvText, setBankCsvText] = useState('');
-  const [reconSuccess, setReconSuccess] = useState('');
 
   // Period Lock state
   const [lockDate, setLockDate] = useState('2026-03-31');
@@ -191,42 +187,7 @@ export function AccountingPage({
   };
 
   // Handle Bank Statement Parse & Import
-  const handleImportBankCsv = async () => {
-    if (!bankCsvText.trim()) return;
-    try {
-      const parsed = parseBankStatementCsv(bankCsvText);
-      const payload = {
-        bankAccountId: 'bank_hdfc',
-        statementDate: new Date().toISOString().split('T')[0],
-        filename: 'statement_upload.csv',
-        lines: parsed.lines,
-      };
 
-      const res = await fetch('/api/accounting/bank-recon/import', {
-        method: 'POST',
-        headers: { ...getHeaders(), 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-
-      if (res.ok) {
-        setReconSuccess(`Imported ${parsed.lines.length} statement transactions successfully!`);
-        // Trigger auto match
-        const matchRes = await fetch('/api/accounting/bank-recon/auto-match', {
-          method: 'POST',
-          headers: { ...getHeaders(), 'Content-Type': 'application/json' },
-          body: JSON.stringify({ bankAccountId: 'bank_hdfc' }),
-        });
-        if (matchRes.ok) {
-          const mData = await matchRes.json();
-          setReconSuccess(
-            `Imported ${parsed.lines.length} lines. Auto-matched ${mData.result?.matchedCount} entries!`,
-          );
-        }
-      }
-    } catch (e: any) {
-      setReconSuccess(`Error: ${e.message}`);
-    }
-  };
 
   // Handle Period Lock Save
   const handleSavePeriodLock = async () => {
@@ -651,119 +612,8 @@ export function AccountingPage({
       )}
 
       {/* TAB 4: BANK RECONCILIATION */}
-      {activeTab === 'BANK_RECON' && (
-        <div className="space-y-6">
-          <div className="bg-card border border-border rounded-xl p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-              <div>
-                <h3 className="font-semibold text-sm text-foreground flex items-center gap-2">
-                  <Landmark className="h-4 w-4 text-primary" />
-                  Bank Statement Reconciliation
-                </h3>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Import statements from HDFC, SBI, ICICI, Axis or Kotak. Auto-matches within ±3 days.
-                </p>
-              </div>
+      {activeTab === 'BANK_RECON' && <BankReconPanel />}
 
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={async () => {
-                  const res = await fetch('/api/accounting/bank-recon/report?bankAccountId=bank_hdfc', {
-                    headers: getHeaders(),
-                  });
-                  if (res.ok) {
-                    const data = await res.json();
-                    setBankReconReport(data.report);
-                  }
-                }}
-              >
-                <RefreshCw className="h-4 w-4 mr-1.5" />
-                Generate Recon Report
-              </Button>
-            </div>
-
-            {reconSuccess && (
-              <div className="p-3 text-xs rounded-lg bg-emerald-500/10 text-emerald-600 font-medium">
-                {reconSuccess}
-              </div>
-            )}
-
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-muted-foreground block">
-                Paste Bank Statement CSV (or select sample)
-              </label>
-              <textarea
-                rows={4}
-                placeholder="Date,Narration,Chq/Ref No,Withdrawal(Dr),Deposit(Cr),Closing Balance&#10;10/04/2026,UPI-SWIGGY-SETTLEMENT,UPI12345,,15000.00,65000.00"
-                value={bankCsvText}
-                onChange={(e) => setBankCsvText(e.target.value)}
-                className="w-full text-xs font-mono p-3 rounded-lg border border-input bg-background"
-              />
-              <div className="flex justify-between items-center">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBankCsvText(`Date,Narration,Chq/Ref No,Withdrawal(Dr),Deposit(Cr),Closing Balance
-10/04/2026,UPI-SWIGGY-SETTLEMENT,UPI12345,,15000.00,65000.00
-12/04/2026,CHQ 000102 VENDOR PAYMENT,000102,10000.00,,55000.00
-14/04/2026,BANK CHARGES FOR SMS,,118.00,,54882.00`);
-                  }}
-                  className="text-xs text-primary hover:underline"
-                >
-                  Load Sample HDFC Statement
-                </button>
-                <Button size="sm" onClick={handleImportBankCsv}>
-                  <UploadCloud className="h-4 w-4 mr-1.5" />
-                  Import & Auto-Match
-                </Button>
-              </div>
-            </div>
-
-            {bankReconReport && (
-              <div className="mt-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-border space-y-3">
-                <h4 className="font-semibold text-xs text-foreground uppercase tracking-wider">
-                  Reconciliation Summary — {bankReconReport.bankAccountName}
-                </h4>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs font-mono">
-                  <div>
-                    <span className="text-muted-foreground block">Book Balance:</span>
-                    <span className="font-bold">
-                      ₹{(bankReconReport.bookBalancePaise / 100).toFixed(2)}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground block">Uncleared Deposits:</span>
-                    <span className="font-bold text-emerald-600">
-                      ₹{(bankReconReport.unclearedDepositsPaise / 100).toFixed(2)}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground block">Uncleared Cheques:</span>
-                    <span className="font-bold text-rose-600">
-                      ₹{(bankReconReport.unclearedPaymentsPaise / 100).toFixed(2)}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground block">Net Difference:</span>
-                    <span
-                      className={`font-bold ${
-                        bankReconReport.differencePaise === 0
-                          ? 'text-emerald-600'
-                          : 'text-amber-600'
-                      }`}
-                    >
-                      ₹{(bankReconReport.differencePaise / 100).toFixed(2)}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 5: CHEQUES & TDS */}
       {activeTab === 'CHEQUES_TDS' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="bg-card border border-border rounded-xl p-5 space-y-4">

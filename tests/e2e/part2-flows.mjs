@@ -28,7 +28,7 @@ const d = (j) => j?.data ?? j;
 await step('signup + company + all modules', async () => {
   const s = ok(await call('POST', '/api/auth/signup', { name: 'Flows', email: `flows.${crypto.randomBytes(3).toString('hex')}@gexgrow.test`, phone: `90${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`, password: `Gx${crypto.randomBytes(5).toString('hex')}9` }), 'signup');
   token = s.accessToken;
-  biz = ok(await call('POST', '/api/account/companies', { tradeName: 'Flows Pvt Ltd', businessType: 'MANUFACTURING', stateCode: '19', address: 'Kolkata', pincode: '700091', gstin: '19AABCF1234Q1ZE' }, true), 'company').company.id;
+  biz = ok(await call('POST', '/api/account/companies', { tradeName: 'Flows Pvt Ltd', businessType: 'MANUFACTURING', stateCode: '19', address: 'Kolkata', pincode: '700091', isGstRegistered: true, gstin: '19AABCF1234Q1ZE' }, true), 'company').company.id;
   ok(await call('POST', `/api/account/companies/${biz}/trial`, { modules: ['billing', 'inventory', 'accounting_pro', 'compliance', 'hr_payroll', 'manufacturing', 'integrations', 'projects', 'pos_retail', 'crm'] }, true), 'trial');
 });
 const loc = await step('locations', async () => ok(await call('GET', '/api/settings/locations'), 'locations'));
@@ -114,6 +114,20 @@ await step('POS: walk-in cash sale of a service, no customer phone (CRM on)', as
   const svc = d(ok(await call('POST', '/api/masters/items', { name: 'Consulting hour', type: 'SERVICE', salePricePaise: 66600, unitId: 'unit_pcs', taxRateId: 'tax_1800' }), 'service item')).item;
   const r = ok(await call('POST', '/api/pos/checkout', { lines: [{ itemId: svc?.id, name: 'Consulting hour', quantityThousandths: 1000, unitPricePaise: 66600, taxRateBasisPoints: 1800 }], discountPaise: 0, payments: [{ mode: 'CASH', amountPaise: 78588 }] }), 'checkout');
   if (!r.invoiceNo) throw new Error(JSON.stringify(r).slice(0, 200));
+});
+
+// Bank reconciliation
+const bank = await step('BANK: add bank account', async () => {
+  const r = ok(await call('POST', '/api/masters/banks', { name: 'HDFC Current', accountType: 'BANK', accountNumber: '50200012345678', ifsc: 'HDFC0000123', openingBalancePaise: 0 }), 'bank');
+  return r.account ?? r.bankAccount ?? r.data ?? r;
+});
+await step('BANK: import statement + auto-match + report', async () => {
+  const id = bank?.id;
+  ok(await call('POST', '/api/accounting/bank-recon/import', { bankAccountId: id, statementDate: '2026-11-14', filename: 'nov.csv', lines: [{ date: '2026-11-13', description: 'NEFT Delhi Buyer', referenceNo: 'UTR1', amountPaise: 1062000, type: 'CREDIT' }, { date: '2026-11-14', description: 'Bank charges', amountPaise: 11800, type: 'DEBIT' }] }), 'import');
+  ok(await call('POST', '/api/accounting/bank-recon/auto-match', { bankAccountId: id }), 'auto-match');
+  const lines = ok(await call('GET', `/api/accounting/bank-recon/lines?bankAccountId=${id}`), 'lines').lines;
+  if (!Array.isArray(lines) || lines.length === 0) throw new Error('no unmatched lines listed');
+  ok(await call('GET', `/api/accounting/bank-recon/report?bankAccountId=${id}`), 'report');
 });
 
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.ok ? '' : `\n      ${r.error}`}`);

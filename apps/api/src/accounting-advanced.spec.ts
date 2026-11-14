@@ -270,13 +270,13 @@ class MockAdvancedAccountingSql {
     }
 
     // 11. Bank accounts
-    if (trimmed.startsWith('SELECT account_id FROM bank_accounts WHERE id =')) {
+    if (trimmed.startsWith('SELECT account_id FROM bank_accounts WHERE id =') || trimmed.includes('AS account_id FROM bank_accounts b WHERE b.id = ?')) {
       const idMatch = trimmed.match(/WHERE id = '([^']+)'/);
       const targetId = idMatch ? idMatch[1] : bindings[0];
       const b = this.bankAccounts.find((x) => x.id === targetId);
       return this.cursor(b ? [{ account_id: b.account_id }] : []);
     }
-    if (trimmed.includes('FROM bank_accounts b JOIN accounts a ON b.account_id = a.id')) {
+    if (trimmed.includes('FROM bank_accounts b JOIN accounts a ON b.account_id = a.id') || trimmed.includes('LEFT JOIN accounts a ON a.id = COALESCE(b.chart_account_id')) {
       const idMatch = trimmed.match(/WHERE b\.id = '([^']+)'/);
       const targetId = idMatch ? idMatch[1] : bindings[0];
       const b = this.bankAccounts.find((x) => x.id === targetId) || this.bankAccounts[0];

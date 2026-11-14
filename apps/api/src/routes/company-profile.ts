@@ -98,6 +98,11 @@ companyProfileRoutes.put('/:id/profile', async (c) => {
   await c.env.DB.prepare('INSERT INTO admin_audit_logs (id, admin_user_id, action, entity, entity_id, details_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .bind(newId(), c.get('userId'), 'COMPANY_PROFILE_UPDATE', 'business', m.business_id, JSON.stringify({ fields: Object.keys(v) }), now)
     .run();
+  // Keep the business's main branch in step (GST returns, e-invoices and bills read GSTIN / state / address from it)
+  if (c.env.BUSINESS_DO) {
+    const stub = c.env.BUSINESS_DO.get(c.env.BUSINESS_DO.idFromName(m.business_id)) as any;
+    await stub.syncMainBranch({ gstin: v.gstin || null, stateCode: v.stateCode, address: v.address, phone: v.phone ?? null });
+  }
   return c.json({ success: true });
 });
 

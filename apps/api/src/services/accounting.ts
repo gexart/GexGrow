@@ -369,7 +369,7 @@ export class AccountingService {
     // 2. Fetch all journal lines on the bank account that are not yet matched
     // Find bank account in Chart of Accounts
     const bankAcc = this.sql.exec(
-      `SELECT account_id FROM bank_accounts WHERE id = ?`,
+      `SELECT COALESCE(b.chart_account_id, (SELECT id FROM accounts WHERE code = '1010' LIMIT 1)) AS account_id FROM bank_accounts b WHERE b.id = ?`,
       bankAccountId,
     ).next();
     const accountId = bankAcc.value?.account_id;
@@ -469,7 +469,7 @@ export class AccountingService {
 
     const sLine = lineRes.value;
     const bankAcc = this.sql.exec(
-      `SELECT account_id FROM bank_accounts WHERE id = ?`,
+      `SELECT COALESCE(b.chart_account_id, (SELECT id FROM accounts WHERE code = '1010' LIMIT 1)) AS account_id FROM bank_accounts b WHERE b.id = ?`,
       sLine.bank_account_id,
     ).next();
     const bankChartAccountId = bankAcc.value?.account_id;
@@ -551,9 +551,9 @@ export class AccountingService {
     differencePaise: number;
   } {
     const bankRes = this.sql.exec(
-      `SELECT b.name, b.account_id, a.balance_paise
+      `SELECT b.name, COALESCE(b.chart_account_id, (SELECT id FROM accounts WHERE code = '1010' LIMIT 1)) AS account_id, a.balance_paise
        FROM bank_accounts b
-       JOIN accounts a ON b.account_id = a.id
+       LEFT JOIN accounts a ON a.id = COALESCE(b.chart_account_id, (SELECT id FROM accounts WHERE code = '1010' LIMIT 1))
        WHERE b.id = ?`,
       bankAccountId,
     ).next();
@@ -660,7 +660,7 @@ export class AccountingService {
       // If bounce charges applied and cheque is linked to a party, post bank charge entry
       if (charges > 0 && chq.party_id && options?.branchId) {
         const bankAcc = this.sql.exec(
-          `SELECT account_id FROM bank_accounts WHERE id = ?`,
+          `SELECT COALESCE(b.chart_account_id, (SELECT id FROM accounts WHERE code = '1010' LIMIT 1)) AS account_id FROM bank_accounts b WHERE b.id = ?`,
           chq.bank_account_id,
         ).next();
         const bankChartAccountId = bankAcc.value?.account_id;

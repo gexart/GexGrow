@@ -1435,6 +1435,28 @@ export class BusinessDO extends DurableObject {
   async approvalGateCheck(kind: 'PURCHASE' | 'INVOICE', key: string, value: number, userId: string): Promise<any> {
     return this.tx(() => new ApprovalsService(this.platformSql).gateCheck(kind, key, value, userId));
   }
+  /** Bank statement lines (unmatched first) for the reconciliation screen. */
+  /** Company details changed in Settings → copy GSTIN / state / address / phone to the main branch. */
+  async syncMainBranch(v: { gstin: string | null; stateCode: string; address: string; phone: string | null }): Promise<void> {
+    const sql = (this.ctx.storage as any).sql;
+    sql.exec(
+      `UPDATE branches SET gstin = ?, state_code = ?, address = ?, phone = COALESCE(?, phone), updated_at = ? WHERE is_default = 1`,
+      v.gstin,
+      v.stateCode,
+      v.address,
+      v.phone,
+      new Date().toISOString(),
+    );
+  }
+
+  async listBankStatementLines(bankAccountId: string, all = false): Promise<any[]> {
+    return (this.ctx.storage as any).sql
+      .exec(
+        `SELECT * FROM bank_statement_lines WHERE bank_account_id = ? ${all ? '' : 'AND matched_journal_line_id IS NULL'} ORDER BY date DESC LIMIT 500`,
+        bankAccountId,
+      )
+      .toArray();
+  }
   async listApprovalRequests(status: string): Promise<any[]> {
     return new ApprovalsService(this.platformSql).listRequests(status);
   }
